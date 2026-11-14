@@ -53,6 +53,10 @@ const en = {
     addressHint: 'House, street, area and landmark',
     note: 'Anything the lab should know (optional)',
     submit: 'Send request',
+    inRecords: 'Doqto keeps a copy in your Records, unless you deleted it.',
+    openRecords: 'Open Records',
+    recordsNote:
+      'When the lab sends your report, Doqto also keeps a copy in your Records. Only you can see it, we do not share it with anyone, and you can delete it any time.',
     signIn: 'Sign in to send a request',
     errName: 'Enter the patient name.',
     errAddress: 'Enter the address for home collection.',
@@ -546,7 +550,12 @@ const en = {
     emptyAll: 'No records yet',
     emptyAllBody: 'Add a report, prescription or scan to keep it here.',
     noMatchBody: 'Try another word, or clear the filters.',
-    privacyNote: 'Your records are private. Doqto does not read them or share them with doctors.',
+    privacyNote: 'Your records are private. Doqto does not read them or share them with anyone.',
+    storageNote:
+      'We keep these so you can see them in one place. Only you can see them. Doqto does not share them with anyone, including doctors and labs. You can delete any record at any time.',
+    fromLab: 'From your lab',
+    deleteBodyLab:
+      'Your copy is removed from Doqto. The report stays in your lab booking. This cannot be undone.',
     typeOp: 'OP (outpatient)',
     typeIp: 'IP (admitted)',
     dateFrom: 'From date',

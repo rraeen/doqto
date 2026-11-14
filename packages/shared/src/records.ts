@@ -55,6 +55,10 @@ export const HealthRecordSchema = z.object({
   status: RecordStatusSchema,
   /** The Doqto booking it belongs to, when the patient linked one. */
   appointmentId: ObjectIdSchema.nullable(),
+  /** `lab`: Doqto put a copy here when the lab sent the report (6.17.0). Otherwise the patient added it. */
+  source: z.enum(['upload', 'lab']).optional(),
+  /** The lab booking a `lab` record came from. */
+  labBookingId: ObjectIdSchema.nullable().optional(),
   file: z.object({
     name: z.string(),
     contentType: z.enum(RECORD_FILE_TYPES),

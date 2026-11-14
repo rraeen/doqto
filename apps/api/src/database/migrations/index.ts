@@ -202,4 +202,6 @@ export const MIGRATIONS: Migration[] = [
       }
     },
   },
+  // A lab report copied into Records: one copy per lab booking.
+  indexMigration('0016-record-lab-booking-index', [HealthRecordDoc.name]),
 ];

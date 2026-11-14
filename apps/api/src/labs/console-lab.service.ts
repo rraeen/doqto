@@ -29,12 +29,8 @@ import { Account } from '../console-auth/account.schema';
 import { Membership } from '../console-auth/organization.schema';
 import { requirePermission, WorkspacesService } from '../console-auth/workspaces.service';
 import { STORAGE_PROVIDER, type StorageProvider } from '../integrations';
-import {
-  LabBooking,
-  LabCategory,
-  LabTest,
-  type LabBookingDocument,
-} from './lab.schema';
+import { RecordsService } from '../records/records.service';
+import { Lab, LabBooking, LabCategory, LabTest, type LabBookingDocument } from './lab.schema';
 import { toCatalogue, toConsoleBooking, toLabTest } from './lab-presenters';
 import { LabsService } from './labs.service';
 
@@ -58,11 +54,13 @@ export class ConsoleLabService {
     @InjectModel(LabCategory.name) private readonly categories: Model<LabCategory>,
     @InjectModel(LabTest.name) private readonly tests: Model<LabTest>,
     @InjectModel(LabBooking.name) private readonly bookings: Model<LabBooking>,
+    @InjectModel(Lab.name) private readonly labs: Model<Lab>,
     @InjectModel(Account.name) private readonly accounts: Model<Account>,
     @InjectModel(Membership.name) private readonly memberships: Model<Membership>,
     @Inject(STORAGE_PROVIDER) private readonly storage: StorageProvider,
     private readonly workspaces: WorkspacesService,
     private readonly patientSide: LabsService,
+    private readonly records: RecordsService,
     private readonly audit: AuditService,
     private readonly config: AppConfig,
   ) {}
@@ -102,7 +100,10 @@ export class ConsoleLabService {
     await this.scope(accountId, unitId, 'catalogue');
     const input = zodCheck(CreateLabCategoryRequestSchema, body);
     try {
-      const c = await this.categories.create({ unitId: new Types.ObjectId(unitId), name: input.name });
+      const c = await this.categories.create({
+        unitId: new Types.ObjectId(unitId),
+        name: input.name,
+      });
       return { id: c._id.toHexString(), name: c.name };
     } catch (e) {
       if ((e as { code?: number }).code === 11000) {
@@ -116,12 +117,19 @@ export class ConsoleLabService {
   private async categoryName(unitId: string, categoryId: string | null | undefined) {
     if (!categoryId) return { id: undefined, name: null };
     const c = isValidObjectId(categoryId)
-      ? await this.categories.findOne({ _id: categoryId, unitId: new Types.ObjectId(unitId) }).exec()
+      ? await this.categories
+          .findOne({ _id: categoryId, unitId: new Types.ObjectId(unitId) })
+          .exec()
       : null;
     if (!c) {
-      throw new AppException(HttpStatus.BAD_REQUEST, 'VALIDATION_FAILED', 'Some fields are invalid', {
-        issues: [{ path: 'categoryId', message: 'Choose one of your categories' }],
-      });
+      throw new AppException(
+        HttpStatus.BAD_REQUEST,
+        'VALIDATION_FAILED',
+        'Some fields are invalid',
+        {
+          issues: [{ path: 'categoryId', message: 'Choose one of your categories' }],
+        },
+      );
     }
     return { id: c._id, name: c.name };
   }
@@ -144,7 +152,12 @@ export class ConsoleLabService {
     return toLabTest(t, category.name);
   }
 
-  async updateTest(accountId: string, unitId: string, testId: string, body: unknown): Promise<LabTestDto> {
+  async updateTest(
+    accountId: string,
+    unitId: string,
+    testId: string,
+    body: unknown,
+  ): Promise<LabTestDto> {
     await this.scope(accountId, unitId, 'catalogue');
     const input = zodCheck(UpdateLabTestRequestSchema, body);
     const t = isValidObjectId(testId)
@@ -169,26 +182,40 @@ export class ConsoleLabService {
     const updated = await this.tests
       .findOneAndUpdate(
         { _id: t._id },
-        { ...(Object.keys(set).length ? { $set: set } : {}), ...(Object.keys(unset).length ? { $unset: unset } : {}) },
+        {
+          ...(Object.keys(set).length ? { $set: set } : {}),
+          ...(Object.keys(unset).length ? { $unset: unset } : {}),
+        },
         { new: true },
       )
       .exec();
-    const category = updated?.categoryId ? await this.categories.findById(updated.categoryId).exec() : null;
+    const category = updated?.categoryId
+      ? await this.categories.findById(updated.categoryId).exec()
+      : null;
     return toLabTest(updated!, category?.name ?? null);
   }
 
   // ---- bookings ------------------------------------------------------------------------------
 
   private async assignees(rows: LabBookingDocument[]) {
-    const ids = [...new Set(rows.flatMap((r) => (r.assignedToAccountId ? [r.assignedToAccountId] : [])))];
-    const accounts = ids.length ? await this.accounts.find({ _id: { $in: ids } }, { name: 1 }).exec() : [];
-    return new Map(accounts.map((a) => [a._id.toHexString(), { id: a._id.toHexString(), name: a.name }]));
+    const ids = [
+      ...new Set(rows.flatMap((r) => (r.assignedToAccountId ? [r.assignedToAccountId] : []))),
+    ];
+    const accounts = ids.length
+      ? await this.accounts.find({ _id: { $in: ids } }, { name: 1 }).exec()
+      : [];
+    return new Map(
+      accounts.map((a) => [a._id.toHexString(), { id: a._id.toHexString(), name: a.name }]),
+    );
   }
 
   private async view(rows: LabBookingDocument[]): Promise<LabConsoleBooking[]> {
     const names = await this.assignees(rows);
     return rows.map((b) =>
-      toConsoleBooking(b, b.assignedToAccountId ? (names.get(b.assignedToAccountId.toHexString()) ?? null) : null),
+      toConsoleBooking(
+        b,
+        b.assignedToAccountId ? (names.get(b.assignedToAccountId.toHexString()) ?? null) : null,
+      ),
     );
   }
 
@@ -204,7 +231,11 @@ export class ConsoleLabService {
       }
       filter.status = status;
     }
-    const rows = await this.bookings.find(filter).sort({ date: -1, createdAt: -1 }).limit(200).exec();
+    const rows = await this.bookings
+      .find(filter)
+      .sort({ date: -1, createdAt: -1 })
+      .limit(200)
+      .exec();
     return { items: await this.view(rows), reportsEnabled: this.config.labReportsEnabled };
   }
 
@@ -245,7 +276,12 @@ export class ConsoleLabService {
     );
   }
 
-  async decide(accountId: string, unitId: string, bookingId: string, body: unknown): Promise<LabConsoleBooking> {
+  async decide(
+    accountId: string,
+    unitId: string,
+    bookingId: string,
+    body: unknown,
+  ): Promise<LabConsoleBooking> {
     await this.scope(accountId, unitId, 'bookings');
     const input = zodCheck(LabBookingDecisionRequestSchema, body);
     const b = await this.load(unitId, bookingId);
@@ -257,7 +293,12 @@ export class ConsoleLabService {
     return (await this.view([updated]))[0]!;
   }
 
-  async progress(accountId: string, unitId: string, bookingId: string, body: unknown): Promise<LabConsoleBooking> {
+  async progress(
+    accountId: string,
+    unitId: string,
+    bookingId: string,
+    body: unknown,
+  ): Promise<LabConsoleBooking> {
     const input = zodCheck(LabProgressRequestSchema, body);
     const rule = {
       arrived: { perm: 'collection', from: ['accepted'], to: 'accepted' },
@@ -296,29 +337,48 @@ export class ConsoleLabService {
   async collectors(accountId: string, unitId: string): Promise<LabCollectors> {
     await this.scope(accountId, unitId, 'bookings', 'collection');
     const members = await this.memberships.find({ unitId: new Types.ObjectId(unitId) }).exec();
-    const eligible = members.filter((m) => m.role === 'owner' || m.permissions.includes('collection'));
+    const eligible = members.filter(
+      (m) => m.role === 'owner' || m.permissions.includes('collection'),
+    );
     const accounts = await this.accounts
       .find({ _id: { $in: eligible.map((m) => m.accountId) }, status: 'active' }, { name: 1 })
       .exec();
     return { items: accounts.map((a) => ({ accountId: a._id.toHexString(), name: a.name })) };
   }
 
-  async assign(accountId: string, unitId: string, bookingId: string, body: unknown): Promise<LabConsoleBooking> {
+  async assign(
+    accountId: string,
+    unitId: string,
+    bookingId: string,
+    body: unknown,
+  ): Promise<LabConsoleBooking> {
     const ws = await this.scope(accountId, unitId, 'collection', 'bookings');
     if (this.collectorOnly(ws)) throw AppException.forbidden('Not allowed for your account');
     const input = zodCheck(LabAssignRequestSchema, body);
     const b = await this.load(unitId, bookingId);
     if (b.status !== 'accepted') {
-      throw new AppException(HttpStatus.CONFLICT, 'CONFLICT', 'Collection can be assigned once the booking is accepted.', {
-        status: b.status,
-      });
+      throw new AppException(
+        HttpStatus.CONFLICT,
+        'CONFLICT',
+        'Collection can be assigned once the booking is accepted.',
+        {
+          status: b.status,
+        },
+      );
     }
     if (input.accountId) {
-      const eligible = (await this.collectors(accountId, unitId)).items.some((c) => c.accountId === input.accountId);
+      const eligible = (await this.collectors(accountId, unitId)).items.some(
+        (c) => c.accountId === input.accountId,
+      );
       if (!eligible) {
-        throw new AppException(HttpStatus.BAD_REQUEST, 'VALIDATION_FAILED', 'Some fields are invalid', {
-          issues: [{ path: 'accountId', message: 'Choose someone who collects samples' }],
-        });
+        throw new AppException(
+          HttpStatus.BAD_REQUEST,
+          'VALIDATION_FAILED',
+          'Some fields are invalid',
+          {
+            issues: [{ path: 'accountId', message: 'Choose someone who collects samples' }],
+          },
+        );
       }
       b.assignedToAccountId = new Types.ObjectId(input.accountId);
     } else {
@@ -338,12 +398,18 @@ export class ConsoleLabService {
     file: UploadedBlob,
   ): Promise<LabConsoleBooking> {
     await this.scope(accountId, unitId, 'reports');
-    if (!this.config.labReportsEnabled) throw AppException.notFound('Reports are not available yet');
+    if (!this.config.labReportsEnabled)
+      throw AppException.notFound('Reports are not available yet');
     const b = await this.load(unitId, bookingId);
     if (!['sample_collected', 'processing', 'report_ready'].includes(b.status)) {
-      throw new AppException(HttpStatus.CONFLICT, 'CONFLICT', 'A report can be added after the sample is collected.', {
-        status: b.status,
-      });
+      throw new AppException(
+        HttpStatus.CONFLICT,
+        'CONFLICT',
+        'A report can be added after the sample is collected.',
+        {
+          status: b.status,
+        },
+      );
     }
     const ext = REPORT_TYPES[file.mimetype] ?? 'bin';
     const stored = await storeOrReject(() =>
@@ -362,16 +428,34 @@ export class ConsoleLabService {
     try {
       const updated =
         b.status === 'report_ready'
-          ? await this.bookings.findOneAndUpdate({ _id: b._id }, { $set: report }, { new: true }).exec()
+          ? await this.bookings
+              .findOneAndUpdate({ _id: b._id }, { $set: report }, { new: true })
+              .exec()
           : await this.step(b, ['sample_collected', 'processing'], 'report_ready', report);
-      if (oldKey && oldKey !== stored.key) await this.storage.deletePrivate(oldKey).catch(() => undefined);
+      if (oldKey && oldKey !== stored.key)
+        await this.storage.deletePrivate(oldKey).catch(() => undefined);
       await this.record(accountId, 'lab.report.upload', updated!);
+      await this.copyToRecords(updated!, file);
       return (await this.view([updated!]))[0]!;
     } catch (e) {
       // Do not leave a file nobody can reach.
       await this.storage.deletePrivate(stored.key).catch(() => undefined);
       throw e;
     }
+  }
+
+  /** The patient's own copy in Records (ADR 0008): only they see it, and they can delete it. */
+  private async copyToRecords(b: LabBookingDocument, file: UploadedBlob): Promise<void> {
+    const lab = await this.labs.findById(b.labId, { name: 1, cityLabel: 1 }).exec();
+    await this.records.saveLabReport({
+      userId: b.patientUserId,
+      labBookingId: b._id,
+      labName: lab?.name ?? 'Lab',
+      labCity: lab?.cityLabel ?? '',
+      testNames: b.items.map((i) => i.name),
+      date: b.date,
+      file,
+    });
   }
 
   private async record(accountId: string, action: string, b: LabBookingDocument): Promise<void> {

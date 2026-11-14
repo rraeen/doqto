@@ -25,6 +25,8 @@ export interface HealthRecord {
   status: RecordStatus;
   /** A matching prescription page, when there is one. */
   appointmentId?: string;
+  /** Doqto made this copy from a lab report (the patient can delete it like any record). */
+  fromLab?: boolean;
   /** The uploaded file (records from the API); the example rows have none. */
   file?: { name: string; contentType: string; sizeBytes: number };
 }

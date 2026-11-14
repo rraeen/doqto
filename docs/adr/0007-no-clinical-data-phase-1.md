@@ -1,6 +1,6 @@
 # 0007. No clinical data in Phase 1
 
-- Status: Accepted, 2026-10-09 (TDD section 11, DB doc section 1)
+- Status: Accepted, 2026-10-09 (TDD section 11, DB doc section 1). Amended by [0008](./0008-lab-reports-in-patient-records.md) for lab reports kept in the patient's own Records.
 
 ## Context
 

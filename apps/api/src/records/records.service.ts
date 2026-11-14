@@ -10,6 +10,7 @@ import { HttpStatus, Inject, Injectable, Logger } from '@nestjs/common';
 import { InjectModel } from '@nestjs/mongoose';
 import { isValidObjectId, Model, Types, type FilterQuery } from 'mongoose';
 import { Appointment } from '../appointments/appointment.schema';
+import { LabBooking } from '../labs/lab.schema';
 import { AppException } from '../common/http/app-exception';
 import { decodeOffset, encodeOffset } from '../common/http/offset-cursor';
 import { storeOrReject, type UploadedBlob } from '../common/http/upload';
@@ -32,6 +33,8 @@ function toRecord(r: HealthRecordDocument): HealthRecord {
     date: r.date,
     status: r.status,
     appointmentId: r.appointmentId?.toHexString() ?? null,
+    source: r.labBookingId ? 'lab' : 'upload',
+    labBookingId: r.labBookingId?.toHexString() ?? null,
     file: {
       name: r.file.name,
       contentType: r.file.contentType as HealthRecord['file']['contentType'],
@@ -63,6 +66,7 @@ export class RecordsService {
   constructor(
     @InjectModel(HealthRecordDoc.name) private readonly records: Model<HealthRecordDoc>,
     @InjectModel(Appointment.name) private readonly appointments: Model<Appointment>,
+    @InjectModel(LabBooking.name) private readonly labBookings: Model<LabBooking>,
     @Inject(STORAGE_PROVIDER) private readonly storage: StorageProvider,
     private readonly config: AppConfig,
   ) {}
@@ -129,7 +133,10 @@ export class RecordsService {
     if (q.kind) filter.kind = { $in: q.kind.split(',') };
     if (q.visitType) filter.visitType = q.visitType;
     if (q.doctor) {
-      const names = q.doctor.split('|').map((n) => n.trim()).filter(Boolean);
+      const names = q.doctor
+        .split('|')
+        .map((n) => n.trim())
+        .filter(Boolean);
       filter.doctorName = { $in: names.map((n) => new RegExp(`^${escapeRegex(n)}$`, 'i')) };
     }
     if (q.from || q.to) {
@@ -181,6 +188,92 @@ export class RecordsService {
     const r = await this.owned(userId, id);
     await this.storage.deletePrivate(r.file.key);
     await this.records.deleteOne({ _id: r._id }).exec();
+    // A copy of a lab report: remember the choice, so a replaced report does not bring it back.
+    if (r.labBookingId) {
+      await this.labBookings
+        .updateOne({ _id: r.labBookingId }, { $set: { recordOptOut: true } })
+        .exec();
+    }
+  }
+
+  /**
+   * A lab sent a report: keep a copy in the patient's Records (ADR 0008). A replaced report updates
+   * the copy. Nothing is made when the patient deleted the copy before, or has no room left.
+   * Never throws into the lab's upload: the report itself is already saved.
+   */
+  async saveLabReport(input: {
+    userId: Types.ObjectId;
+    labBookingId: Types.ObjectId;
+    labName: string;
+    labCity: string;
+    testNames: string[];
+    date: string;
+    file: UploadedBlob;
+  }): Promise<void> {
+    try {
+      const booking = await this.labBookings
+        .findById(input.labBookingId, { recordOptOut: 1 })
+        .exec();
+      if (!booking || booking.recordOptOut) return;
+      const userId = input.userId.toHexString();
+      const ext = EXTENSION_BY_TYPE[input.file.mimetype] ?? 'bin';
+      const existing = await this.records.findOne({ labBookingId: input.labBookingId }).exec();
+      if (existing) {
+        const stored = await this.storage.putPrivate({
+          key: `records/${userId}/${existing._id.toHexString()}.${ext}`,
+          body: input.file.buffer,
+          contentType: input.file.mimetype,
+        });
+        const oldKey = existing.file.key;
+        existing.file = {
+          key: stored.key,
+          name: cleanFileName(input.file.originalname, `lab-report.${ext}`),
+          contentType: stored.contentType,
+          sizeBytes: stored.size,
+        };
+        await existing.save();
+        if (oldKey !== stored.key) await this.storage.deletePrivate(oldKey).catch(() => undefined);
+        return;
+      }
+      if ((await this.records.countDocuments({ userId: input.userId }).exec()) >= RECORDS_MAX) {
+        this.logger.warn('A lab report was not copied to Records: the patient is at the limit');
+        return;
+      }
+      const _id = new Types.ObjectId();
+      const stored = await this.storage.putPrivate({
+        key: `records/${userId}/${_id.toHexString()}.${ext}`,
+        body: input.file.buffer,
+        contentType: input.file.mimetype,
+      });
+      try {
+        await this.records.create({
+          _id,
+          userId: input.userId,
+          kind: 'lab',
+          visitType: 'OP',
+          title: (input.testNames.join(', ') || 'Lab report').slice(0, 120),
+          doctorName: input.labName.slice(0, 120),
+          facility: input.labCity.slice(0, 120),
+          date: input.date,
+          status: 'completed',
+          labBookingId: input.labBookingId,
+          file: {
+            key: stored.key,
+            name: cleanFileName(input.file.originalname, `lab-report.${ext}`),
+            contentType: stored.contentType,
+            sizeBytes: stored.size,
+          },
+          isDemo: this.config.isDemo,
+        });
+      } catch (e) {
+        await this.storage.deletePrivate(stored.key).catch(() => undefined);
+        throw e;
+      }
+    } catch (e) {
+      this.logger.warn(
+        `Could not copy a lab report to Records: ${e instanceof Error ? e.name : 'error'}`,
+      );
+    }
   }
 
   /** Account deletion: every record and file of the patient. */

@@ -127,6 +127,9 @@ function RecordRow({
           <span className="text-ink-muted">{r.visitType}</span>
         </div>
         {r.facility && <p className="mt-0.5 truncate text-sm text-ink-muted">{r.facility}</p>}
+        {r.fromLab && (
+          <p className="mt-1 text-xs font-semibold text-brand-700">{t('records.fromLab')}</p>
+        )}
       </div>
     </div>
   );
@@ -308,6 +311,11 @@ export function RecordsPage() {
             {t('records.title')}
           </h1>
           <p className="text-base font-medium text-brand-700 md:text-lg">{t('records.subtitle')}</p>
+          {live && !preview && (
+            <p className="max-w-2xl text-sm leading-relaxed text-ink-muted">
+              {t('records.storageNote')}
+            </p>
+          )}
         </div>
         {live && (
           <div className="grid w-full grid-cols-2 gap-3 sm:flex sm:w-auto sm:flex-wrap sm:items-center sm:gap-4">
@@ -362,7 +370,11 @@ export function RecordsPage() {
         open={toDelete !== null}
         onOpenChange={(open) => !open && setToDelete(null)}
         title={t('records.deleteTitle')}
-        description={toDelete ? `${toDelete.title}. ${t('records.deleteBody')}` : undefined}
+        description={
+          toDelete
+            ? `${toDelete.title}. ${t(toDelete.fromLab ? 'records.deleteBodyLab' : 'records.deleteBody')}`
+            : undefined
+        }
         confirmLabel={t('records.deleteConfirm')}
         cancelLabel={t('common.cancel')}
         danger

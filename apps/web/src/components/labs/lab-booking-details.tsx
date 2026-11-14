@@ -56,7 +56,10 @@ export function LabBookingDetails({ id }: { id: string }) {
         icon={FlaskConical}
         title={t('labs.detailsNotFound')}
         action={
-          <Link href="/lab-bookings" className={buttonVariants({ size: 'lg', className: 'w-auto px-10' })}>
+          <Link
+            href="/lab-bookings"
+            className={buttonVariants({ size: 'lg', className: 'w-auto px-10' })}
+          >
             {t('labs.myBookings')}
           </Link>
         }
@@ -79,13 +82,19 @@ export function LabBookingDetails({ id }: { id: string }) {
 
   return (
     <div className="space-y-6">
-      <Link href="/lab-bookings" className="inline-flex items-center gap-1 text-sm font-semibold text-brand-700">
+      <Link
+        href="/lab-bookings"
+        className="inline-flex items-center gap-1 text-sm font-semibold text-brand-700"
+      >
         <ArrowLeft className="size-4" aria-hidden /> {t('labs.myBookings')}
       </Link>
 
       <header className="neu-card space-y-3 rounded-3xl p-5">
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <Link href={`/labs/${b.lab.slug}`} className="text-xl font-bold text-ink underline-offset-4 hover:underline">
+          <Link
+            href={`/labs/${b.lab.slug}`}
+            className="text-xl font-bold text-ink underline-offset-4 hover:underline"
+          >
             {b.lab.name}
           </Link>
           <LabStatusBadge status={b.status} />
@@ -102,7 +111,9 @@ export function LabBookingDetails({ id }: { id: string }) {
         </p>
         {b.collection.address && <p className="text-sm text-ink-muted">{b.collection.address}</p>}
         {b.status === 'requested' && <p className="text-sm text-warning">{t('labs.waiting')}</p>}
-        {b.rejectReason && <p className="text-sm text-danger">{t('labs.reason', { reason: b.rejectReason })}</p>}
+        {b.rejectReason && (
+          <p className="text-sm text-danger">{t('labs.reason', { reason: b.rejectReason })}</p>
+        )}
       </header>
 
       <section className="neu-card space-y-2 rounded-3xl p-5" aria-label={t('labs.catalogueTitle')}>
@@ -121,9 +132,20 @@ export function LabBookingDetails({ id }: { id: string }) {
       </section>
 
       {b.reportReady && (
-        <Button size="lg" className="w-full" loading={opening} onClick={openReport}>
-          <Download className="size-5" aria-hidden /> {t('labs.downloadReport')}
-        </Button>
+        <div className="space-y-2">
+          <Button size="lg" className="w-full" loading={opening} onClick={openReport}>
+            <Download className="size-5" aria-hidden /> {t('labs.downloadReport')}
+          </Button>
+          <p className="text-center text-sm text-ink-muted">
+            {t('labs.inRecords')}{' '}
+            <Link
+              href="/records"
+              className="font-semibold text-brand-700 underline-offset-4 hover:underline"
+            >
+              {t('labs.openRecords')}
+            </Link>
+          </p>
+        </div>
       )}
 
       <section className="neu-card space-y-2 rounded-3xl p-5" aria-labelledby="history-title">
@@ -132,7 +154,10 @@ export function LabBookingDetails({ id }: { id: string }) {
         </h2>
         <ol className="space-y-2">
           {b.history.map((h, i) => (
-            <li key={`${h.status}-${i}`} className="flex items-center justify-between gap-3 text-sm">
+            <li
+              key={`${h.status}-${i}`}
+              className="flex items-center justify-between gap-3 text-sm"
+            >
               <LabStatusBadge status={h.status} />
               <time className="text-ink-muted" dateTime={h.at}>
                 {new Date(h.at).toLocaleString(locale === 'hi' ? 'hi-IN' : 'en-IN', {

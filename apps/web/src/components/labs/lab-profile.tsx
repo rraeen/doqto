@@ -39,13 +39,19 @@ export function LabProfile({ slug }: { slug: string }) {
   const [window, setWindow] = useState<(typeof WINDOWS)[number]>('morning');
   const [address, setAddress] = useState('');
   const [note, setNote] = useState('');
-  const [errors, setErrors] = useState<{ tests?: string; name?: string; address?: string; form?: string }>({});
+  const [errors, setErrors] = useState<{
+    tests?: string;
+    name?: string;
+    address?: string;
+    form?: string;
+  }>({});
   const money = (p: number) => formatRupees(p, locale === 'hi' ? 'hi-IN' : 'en-IN');
 
   const tests = useMemo(() => lab.data?.catalogue.tests ?? [], [lab.data]);
   const chosen = useMemo(() => tests.filter((x) => picked.includes(x.id)), [tests, picked]);
   const total = chosen.reduce((sum, x) => sum + x.pricePaise, 0);
-  const homeOk = Boolean(lab.data?.homeCollection) && chosen.length > 0 && chosen.every((x) => x.homeCollection);
+  const homeOk =
+    Boolean(lab.data?.homeCollection) && chosen.length > 0 && chosen.every((x) => x.homeCollection);
   // Group by category, the lab's own order inside each.
   const needle = filter.trim().toLowerCase();
   const groups = useMemo(() => {
@@ -53,11 +59,15 @@ export function LabProfile({ slug }: { slug: string }) {
     const visible = needle
       ? tests.filter((x) => `${x.name} ${x.categoryName ?? ''}`.toLowerCase().includes(needle))
       : tests;
-    for (const x of visible) map.set(x.categoryName ?? '', [...(map.get(x.categoryName ?? '') ?? []), x]);
-    return [...map.entries()].sort(([a], [b]) => (a === '' ? 1 : b === '' ? -1 : a.localeCompare(b)));
+    for (const x of visible)
+      map.set(x.categoryName ?? '', [...(map.get(x.categoryName ?? '') ?? []), x]);
+    return [...map.entries()].sort(([a], [b]) =>
+      a === '' ? 1 : b === '' ? -1 : a.localeCompare(b),
+    );
   }, [tests, needle]);
 
-  const toggle = (id: string) => setPicked((p) => (p.includes(id) ? p.filter((x) => x !== id) : [...p, id]));
+  const toggle = (id: string) =>
+    setPicked((p) => (p.includes(id) ? p.filter((x) => x !== id) : [...p, id]));
 
   function submit() {
     const next: typeof errors = {};
@@ -116,7 +126,10 @@ export function LabProfile({ slug }: { slug: string }) {
 
   return (
     <div className="space-y-6">
-      <Link href="/labs" className="inline-flex items-center gap-1 text-sm font-semibold text-brand-700">
+      <Link
+        href="/labs"
+        className="inline-flex items-center gap-1 text-sm font-semibold text-brand-700"
+      >
         <ArrowLeft className="size-4" aria-hidden /> {t('labs.back')}
       </Link>
 
@@ -153,7 +166,9 @@ export function LabProfile({ slug }: { slug: string }) {
           />
         )}
         {groups.length === 0 ? (
-          <p className="text-sm text-ink-muted">{tests.length === 0 ? t('labs.noTests') : t('labs.noMatch')}</p>
+          <p className="text-sm text-ink-muted">
+            {tests.length === 0 ? t('labs.noTests') : t('labs.noMatch')}
+          </p>
         ) : (
           groups.map(([category, list]) => (
             <div key={category || 'other'} className="neu-card rounded-3xl p-4">
@@ -169,18 +184,26 @@ export function LabProfile({ slug }: { slug: string }) {
                         <span className="block">
                           <span className="font-semibold">{x.name}</span>
                           {x.homeCollection && (
-                            <span className="ml-2 text-xs text-brand-700">{t('labs.homeOnlyTag')}</span>
+                            <span className="ml-2 text-xs text-brand-700">
+                              {t('labs.homeOnlyTag')}
+                            </span>
                           )}
                           {x.sampleType && (
-                            <span className="block text-xs text-ink-muted">{t('labs.sample', { text: x.sampleType })}</span>
+                            <span className="block text-xs text-ink-muted">
+                              {t('labs.sample', { text: x.sampleType })}
+                            </span>
                           )}
                           {x.preparation && (
-                            <span className="block text-xs text-ink-muted">{t('labs.prep', { text: x.preparation })}</span>
+                            <span className="block text-xs text-ink-muted">
+                              {t('labs.prep', { text: x.preparation })}
+                            </span>
                           )}
                         </span>
                       }
                     />
-                    <span className="shrink-0 text-sm font-bold text-ink">{money(x.pricePaise)}</span>
+                    <span className="shrink-0 text-sm font-bold text-ink">
+                      {money(x.pricePaise)}
+                    </span>
                   </li>
                 ))}
               </ul>
@@ -200,7 +223,8 @@ export function LabProfile({ slug }: { slug: string }) {
             {t('labs.formTitle')}
           </h2>
           <p className="text-sm text-ink-muted">
-            {t('labs.selected', { count: chosen.length })} · <strong>{t('labs.total', { amount: money(total) })}</strong>
+            {t('labs.selected', { count: chosen.length })} ·{' '}
+            <strong>{t('labs.total', { amount: money(total) })}</strong>
           </p>
           <p className="text-xs text-ink-muted">{t('labs.payAtLab')}</p>
 
@@ -224,37 +248,82 @@ export function LabProfile({ slug }: { slug: string }) {
             >
               <Field label={t('labs.name')} error={errors.name}>
                 {({ id, describedBy, invalid }) => (
-                  <Input id={id} value={name} maxLength={120} aria-describedby={describedBy} aria-invalid={invalid} onChange={(e) => setName(e.target.value)} />
+                  <Input
+                    id={id}
+                    value={name}
+                    maxLength={120}
+                    aria-describedby={describedBy}
+                    aria-invalid={invalid}
+                    onChange={(e) => setName(e.target.value)}
+                  />
                 )}
               </Field>
               <fieldset className="space-y-1">
                 <legend className="mb-1 text-sm font-medium text-ink">{t('labs.mode')}</legend>
                 <label className="flex min-h-tap items-center gap-3 text-sm">
-                  <input type="radio" name="mode" checked={mode === 'lab'} onChange={() => setMode('lab')} className="size-5 accent-brand-600" />
+                  <input
+                    type="radio"
+                    name="mode"
+                    checked={mode === 'lab'}
+                    onChange={() => setMode('lab')}
+                    className="size-5 accent-brand-600"
+                  />
                   {t('labs.modeLab')}
                 </label>
                 <label className="flex min-h-tap items-center gap-3 text-sm">
-                  <input type="radio" name="mode" checked={mode === 'home'} disabled={!homeOk} onChange={() => setMode('home')} className="size-5 accent-brand-600" />
+                  <input
+                    type="radio"
+                    name="mode"
+                    checked={mode === 'home'}
+                    disabled={!homeOk}
+                    onChange={() => setMode('home')}
+                    className="size-5 accent-brand-600"
+                  />
                   {t('labs.modeHome')}
                 </label>
-                {!homeOk && chosen.length > 0 && <p className="text-xs text-ink-muted">{t('labs.homeUnavailable')}</p>}
+                {!homeOk && chosen.length > 0 && (
+                  <p className="text-xs text-ink-muted">{t('labs.homeUnavailable')}</p>
+                )}
               </fieldset>
               {mode === 'home' && homeOk && (
-                <Field label={t('labs.address2')} hint={t('labs.addressHint')} error={errors.address}>
+                <Field
+                  label={t('labs.address2')}
+                  hint={t('labs.addressHint')}
+                  error={errors.address}
+                >
                   {({ id, describedBy, invalid }) => (
-                    <Textarea id={id} maxLength={400} aria-describedby={describedBy} aria-invalid={invalid} value={address} onChange={(e) => setAddress(e.target.value)} />
+                    <Textarea
+                      id={id}
+                      maxLength={400}
+                      aria-describedby={describedBy}
+                      aria-invalid={invalid}
+                      value={address}
+                      onChange={(e) => setAddress(e.target.value)}
+                    />
                   )}
                 </Field>
               )}
               <div className="grid gap-4 sm:grid-cols-2">
                 <Field label={t('labs.date')}>
                   {({ id }) => (
-                    <Input id={id} type="date" min={todayIst()} max={plusDays(todayIst(), 30)} value={date} onChange={(e) => setDate(e.target.value)} />
+                    <Input
+                      id={id}
+                      type="date"
+                      min={todayIst()}
+                      max={plusDays(todayIst(), 30)}
+                      value={date}
+                      onChange={(e) => setDate(e.target.value)}
+                    />
                   )}
                 </Field>
                 <Field label={t('labs.window')}>
                   {({ id }) => (
-                    <select id={id} className={inputClass} value={window} onChange={(e) => setWindow(e.target.value as typeof window)}>
+                    <select
+                      id={id}
+                      className={inputClass}
+                      value={window}
+                      onChange={(e) => setWindow(e.target.value as typeof window)}
+                    >
                       {WINDOWS.map((w) => (
                         <option key={w} value={w}>
                           {t(`labs.window_${w}` as const)}
@@ -265,13 +334,21 @@ export function LabProfile({ slug }: { slug: string }) {
                 </Field>
               </div>
               <Field label={t('labs.note')}>
-                {({ id }) => <Textarea id={id} maxLength={400} value={note} onChange={(e) => setNote(e.target.value)} />}
+                {({ id }) => (
+                  <Textarea
+                    id={id}
+                    maxLength={400}
+                    value={note}
+                    onChange={(e) => setNote(e.target.value)}
+                  />
+                )}
               </Field>
               {errors.form && (
                 <p role="alert" className="text-sm text-danger">
                   {errors.form}
                 </p>
               )}
+              <p className="text-xs leading-relaxed text-ink-muted">{t('labs.recordsNote')}</p>
               <Button type="submit" size="lg" className="w-full" loading={book.isPending}>
                 {t('labs.submit')}
               </Button>

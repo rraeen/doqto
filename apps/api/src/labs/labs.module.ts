@@ -1,5 +1,6 @@
 import { Module } from '@nestjs/common';
 import { ConsoleAuthModule } from '../console-auth/console-auth.module';
+import { RecordsModule } from '../records/records.module';
 import { ConsoleLabService } from './console-lab.service';
 import { ConsoleLabController, LabsController, MyLabBookingsController } from './labs.controller';
 import { LabsService } from './labs.service';
@@ -10,7 +11,7 @@ import { LabsService } from './labs.service';
  * application (`UnitPublishingService`).
  */
 @Module({
-  imports: [ConsoleAuthModule],
+  imports: [ConsoleAuthModule, RecordsModule],
   controllers: [LabsController, MyLabBookingsController, ConsoleLabController],
   providers: [LabsService, ConsoleLabService],
   exports: [LabsService],

@@ -101,6 +101,8 @@ export class LabBooking {
   @Prop({ type: [LabStatusEntry], default: [] }) statusHistory: LabStatusEntry[];
   /** Why the lab said no, or why the sample could not be collected. */
   @Prop() rejectReason?: string;
+  /** The patient deleted their Records copy of the report: do not make another. */
+  @Prop({ default: false }) recordOptOut?: boolean;
   /** When the collector said they reached the patient. */
   @Prop() arrivedAt?: Date;
   /** The staff member (or owner) who will collect the sample. */

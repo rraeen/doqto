@@ -35,6 +35,8 @@ export class HealthRecordDoc {
   @Prop({ required: true }) date: string;
   @Prop({ type: String, enum: RECORD_STATUSES, default: 'completed' }) status: RecordStatus;
   @Prop({ type: Types.ObjectId, ref: 'Appointment' }) appointmentId?: Types.ObjectId;
+  /** Set when Doqto made this copy from a lab report (the patient can delete it like any record). */
+  @Prop({ type: Types.ObjectId, ref: 'LabBooking' }) labBookingId?: Types.ObjectId;
   @Prop({ type: RecordFileSchema, required: true }) file: RecordFile;
   @Prop({ default: false }) isDemo: boolean;
 
@@ -46,3 +48,5 @@ export type HealthRecordDocument = HydratedDocument<HealthRecordDoc>;
 export const HealthRecordSchema = SchemaFactory.createForClass(HealthRecordDoc);
 // The list: one patient's records, newest visit first.
 HealthRecordSchema.index({ userId: 1, date: -1, _id: -1 });
+// One copy per lab booking.
+HealthRecordSchema.index({ labBookingId: 1 }, { unique: true, sparse: true });

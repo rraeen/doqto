@@ -64,6 +64,7 @@ describe('database layer (BE-03)', () => {
       '0013-chat-message-indexes',
       '0014-lab-indexes',
       '0015-list-approved-labs',
+      '0016-record-lab-booking-index',
     ]);
     const names = async (c: string) =>
       (await indexes(c)).map((i) => `${JSON.stringify(i.key)}${i.unique ? ' unique' : ''}`);

@@ -17,7 +17,7 @@ export interface PolicyContent {
 export const PRIVACY: Record<Locale, PolicyContent> = {
   en: {
     title: 'Privacy policy',
-    updated: 'Last updated: 20 October 2026',
+    updated: 'Last updated: 15 November 2026',
     intro:
       'Doqto helps you find a verified doctor, book a visit and see the live status of a clinic. This page explains what we collect, why, and the choices you have. We keep it short and in plain words.',
     sections: [
@@ -34,8 +34,19 @@ export const PRIVACY: Record<Locale, PolicyContent> = {
       {
         heading: 'What we do not collect',
         body: [
-          'In this version Doqto does not store medical records, reports, prescriptions or chat messages with doctors. Screens that show these are examples only.',
+          'We do not read your records or your messages, and we do not use them for anything other than showing them to you and the person you wrote to.',
           'We do not collect your exact location. If you choose “near me”, your device location is used to search and is not saved.',
+        ],
+      },
+      {
+        heading: 'Your health records and lab reports',
+        body: [
+          'If you add a record in Records, we store the file you uploaded so you can see and download it later.',
+          'When a lab you booked sends your test report, we also keep a copy of that report in your Records, so you have your papers in one place.',
+          'Only you can see your records. We do not share them with anyone: not with doctors, labs, clinics, pharmacies or advertisers. The lab that made a report keeps its own copy, as the law requires of labs.',
+          'You can delete any record at any time in Records. Deleting a copy of a lab report removes that copy from Doqto; the report stays in your lab booking, and we will not make a new copy of it.',
+          'If you delete your account, we delete all your records and the files.',
+          'In future you may choose to share a record with a doctor, for example with a QR code. Nothing is shared unless you choose it each time, and we will tell you before this starts.',
         ],
       },
       {
@@ -44,6 +55,7 @@ export const PRIVACY: Record<Locale, PolicyContent> = {
           'To sign you in and keep your account safe.',
           'To book, change and remind you about visits.',
           'To show you doctors and clinics in your city.',
+          'To keep your records and lab reports for you to see.',
           'To fix problems and improve the app.',
         ],
       },
@@ -95,7 +107,7 @@ export const PRIVACY: Record<Locale, PolicyContent> = {
   },
   hi: {
     title: 'गोपनीयता नीति',
-    updated: 'आख़िरी अपडेट: 20 अक्टूबर 2026',
+    updated: 'आख़िरी अपडेट: 15 नवंबर 2026',
     intro:
       'Doqto आपको सत्यापित डॉक्टर खोजने, विज़िट बुक करने और क्लिनिक का लाइव स्टेटस देखने में मदद करता है। यह पेज बताता है कि हम क्या जानकारी लेते हैं, क्यों लेते हैं और आपके पास क्या विकल्प हैं।',
     sections: [
@@ -112,8 +124,19 @@ export const PRIVACY: Record<Locale, PolicyContent> = {
       {
         heading: 'हम क्या जानकारी नहीं लेते',
         body: [
-          'इस संस्करण में Doqto मेडिकल रिकॉर्ड, रिपोर्ट, पर्चे या डॉक्टर के साथ चैट के संदेश सहेजता नहीं है। इन्हें दिखाने वाली स्क्रीन केवल उदाहरण हैं।',
+          'हम आपके रिकॉर्ड या संदेश पढ़ते नहीं हैं, और इनका उपयोग सिर्फ़ आपको और जिससे आपने बात की है उसे दिखाने के लिए करते हैं।',
           'हम आपकी सटीक लोकेशन नहीं लेते। अगर आप “मेरे पास” चुनते हैं, तो खोज के लिए डिवाइस की लोकेशन इस्तेमाल होती है और सहेजी नहीं जाती।',
+        ],
+      },
+      {
+        heading: 'आपके स्वास्थ्य रिकॉर्ड और लैब रिपोर्ट',
+        body: [
+          'अगर आप रिकॉर्ड में कोई फ़ाइल जोड़ते हैं, तो हम उसे सहेजते हैं ताकि आप बाद में देख और डाउनलोड कर सकें।',
+          'जब आपकी बुक की हुई लैब आपकी जाँच रिपोर्ट भेजती है, तो हम उसकी एक कॉपी आपके रिकॉर्ड में भी रखते हैं, ताकि आपके कागज़ात एक जगह रहें।',
+          'आपके रिकॉर्ड सिर्फ़ आप देख सकते हैं। हम इन्हें किसी के साथ साझा नहीं करते: न डॉक्टर, न लैब, न क्लिनिक, न फ़ार्मेसी, न विज्ञापनदाता। रिपोर्ट बनाने वाली लैब अपनी कॉपी खुद रखती है, जैसा कानून लैब से चाहता है।',
+          'आप रिकॉर्ड में कभी भी कोई भी रिकॉर्ड हटा सकते हैं। लैब रिपोर्ट की कॉपी हटाने पर वह कॉपी Doqto से हट जाती है; रिपोर्ट आपकी लैब बुकिंग में रहती है, और हम उसकी नई कॉपी नहीं बनाएँगे।',
+          'अगर आप अपना अकाउंट हटाते हैं, तो हम आपके सभी रिकॉर्ड और फ़ाइलें हटा देते हैं।',
+          'आगे आप चाहें तो किसी रिकॉर्ड को डॉक्टर के साथ साझा कर सकेंगे, जैसे QR कोड से। जब तक आप हर बार चुनें नहीं, कुछ साझा नहीं होगा, और यह शुरू होने से पहले हम बताएँगे।',
         ],
       },
       {
@@ -122,6 +145,7 @@ export const PRIVACY: Record<Locale, PolicyContent> = {
           'आपको साइन इन कराने और आपका अकाउंट सुरक्षित रखने के लिए।',
           'विज़िट बुक करने, बदलने और याद दिलाने के लिए।',
           'आपके शहर के डॉक्टर और क्लिनिक दिखाने के लिए।',
+          'आपके रिकॉर्ड और लैब रिपोर्ट आपको दिखाने के लिए सहेजने के लिए।',
           'समस्याएँ ठीक करने और ऐप बेहतर बनाने के लिए।',
         ],
       },

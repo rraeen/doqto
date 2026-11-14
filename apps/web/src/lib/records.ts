@@ -38,6 +38,7 @@ export function fromApiRecord(r: ApiRecord): HealthRecord {
     date: r.date,
     status: r.status,
     appointmentId: r.appointmentId ?? undefined,
+    fromLab: r.source === 'lab',
     file: r.file,
   };
 }
