@@ -1,6 +1,6 @@
 import { fireEvent, screen, waitFor } from '@testing-library/react';
 import { setupServer } from 'msw/node';
-import { OTP_LENGTH } from '@doqto/shared';
+import { OTP_LENGTH, OTP_REQUEST_LIMIT } from '@doqto/shared';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { resetMockDb } from '@/mocks/db';
 import { handlers } from '@/mocks/handlers';
@@ -82,17 +82,21 @@ describe('LoginFlow', () => {
     expect(screen.getByRole('button', { name: 'Verify' })).toHaveProperty('disabled', true);
   });
 
-  it('shows the rate limit message on the fourth request', async () => {
-    renderWithProviders(<LoginFlow otpLength={OTP_LENGTH} />);
-    for (let i = 0; i < 3; i++) {
-      await sendCodeTo('9876543210');
-      fireEvent.click(screen.getByRole('button', { name: 'Change number' }));
-    }
-    fireEvent.click(screen.getByRole('button', { name: 'Send code' }));
-    expect((await screen.findByRole('alert')).textContent).toMatch(
-      /Too many codes requested. Please wait 10 minutes/,
-    );
-  });
+  it(
+    'shows the rate limit message once the request limit is used up',
+    { timeout: 30_000 },
+    async () => {
+      renderWithProviders(<LoginFlow otpLength={OTP_LENGTH} />);
+      for (let i = 0; i < OTP_REQUEST_LIMIT; i++) {
+        await sendCodeTo('9876543210');
+        fireEvent.click(screen.getByRole('button', { name: 'Change number' }));
+      }
+      fireEvent.click(screen.getByRole('button', { name: 'Send code' }));
+      expect((await screen.findByRole('alert')).textContent).toMatch(
+        /Too many codes requested. Please wait 10 minutes/,
+      );
+    },
+  );
 });
 
 describe('safeNext', () => {

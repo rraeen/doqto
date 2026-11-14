@@ -91,6 +91,7 @@ describe('WhatsApp templates (INT-09)', () => {
       mkdirSync(path.dirname(PACK), { recursive: true });
       writeFileSync(PACK, pack);
     }
-    expect(readFileSync(PACK, 'utf8')).toBe(pack);
+    // Git on Windows may check the file out with CRLF line endings; the content is what matters.
+    expect(readFileSync(PACK, 'utf8').replaceAll('\r\n', '\n')).toBe(pack);
   });
 });

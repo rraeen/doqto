@@ -20,6 +20,7 @@ export default async function OfflinePage() {
       {/* Saved visits show up once scripts load; the page is still fine without them. */}
       <OfflineVisits />
       {/* A plain link on purpose: this page must work when no scripts have loaded. */}
+      {/* eslint-disable-next-line @next/next/no-html-link-for-pages */}
       <a href="/" className="neu-glow rounded-full px-10 py-4 text-lg font-bold">
         {t('pwa.offlineRetry')}
       </a>

@@ -1,6 +1,7 @@
 import {
   ApiErrorSchema,
   MeSchema,
+  OTP_REQUEST_LIMIT,
   OtpRequestResponseSchema,
   OtpVerifyResponseSchema,
   RefreshResponseSchema,
@@ -244,9 +245,9 @@ describe('phone OTP auth and /me (BE-04)', () => {
   });
 
   describe('rate limits', () => {
-    it('allows 3 OTP requests per phone in 10 minutes, then 429', async () => {
+    it('allows OTP_REQUEST_LIMIT requests per phone in 10 minutes, then 429', async () => {
       const phone = nextPhone();
-      for (let i = 0; i < 3; i++) await requestOtp(phone, nextIp()).expect(200);
+      for (let i = 0; i < OTP_REQUEST_LIMIT; i++) await requestOtp(phone, nextIp()).expect(200);
       const res = await requestOtp(phone, nextIp()).expect(429);
       const err = ApiErrorSchema.parse(res.body).error;
       expect(err.code).toBe('RATE_LIMITED');
@@ -272,9 +273,9 @@ describe('phone OTP auth and /me (BE-04)', () => {
       expect(codes[20]).toBe(429);
     });
 
-    it('allows 3 OTP requests per IP in 10 minutes, then 429', async () => {
+    it('allows OTP_REQUEST_LIMIT requests per IP in 10 minutes, then 429', async () => {
       const ip = '192.168.77.7';
-      for (let i = 0; i < 3; i++) await requestOtp(nextPhone(), ip).expect(200);
+      for (let i = 0; i < OTP_REQUEST_LIMIT; i++) await requestOtp(nextPhone(), ip).expect(200);
       expect(errorCode((await requestOtp(nextPhone(), ip).expect(429)).body)).toBe('RATE_LIMITED');
     });
   });

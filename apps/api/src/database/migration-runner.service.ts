@@ -1,6 +1,7 @@
 import { Inject, Injectable, Logger, OnApplicationBootstrap } from '@nestjs/common';
 import { InjectConnection } from '@nestjs/mongoose';
 import { type Connection } from 'mongoose';
+import { AppConfig } from '../config/app-config.service';
 import { type Migration } from './migrations/migration';
 
 export const MIGRATIONS_TOKEN = Symbol('MIGRATIONS');
@@ -24,6 +25,7 @@ export class MigrationRunner implements OnApplicationBootstrap {
   constructor(
     @InjectConnection() private readonly connection: Connection,
     @Inject(MIGRATIONS_TOKEN) private readonly migrations: Migration[],
+    private readonly config: AppConfig,
   ) {}
 
   async onApplicationBootstrap(): Promise<void> {
@@ -43,7 +45,7 @@ export class MigrationRunner implements OnApplicationBootstrap {
     for (const migration of this.migrations) {
       if (done.has(migration.name)) continue;
       const started = Date.now();
-      await migration.up(this.connection);
+      await migration.up(this.connection, { isDemo: this.config.isDemo });
       const durationMs = Date.now() - started;
       // Upsert so two instances racing on the same migration both succeed.
       await records.updateOne(

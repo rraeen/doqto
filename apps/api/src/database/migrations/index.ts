@@ -171,7 +171,7 @@ export const MIGRATIONS: Migration[] = [
   // now, the same way approving it today does (a lab listed already is left alone).
   {
     name: '0015-list-approved-labs',
-    async up(connection) {
+    async up(connection, context) {
       const units = connection.collection('units');
       const labs = connection.collection('labs');
       for await (const u of units.find({ kind: 'lab', status: 'verified' })) {
@@ -195,7 +195,7 @@ export const MIGRATIONS: Migration[] = [
           homeCollection: p.homeCollection === true,
           ...(typeof p.turnaroundHours === 'number' ? { turnaroundHours: p.turnaroundHours } : {}),
           isListed: true,
-          isDemo: process.env.PROVIDER_MODE === 'demo',
+          isDemo: context?.isDemo ?? false,
           createdAt: new Date(),
           updatedAt: new Date(),
         });

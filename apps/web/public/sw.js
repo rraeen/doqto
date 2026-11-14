@@ -53,7 +53,7 @@ async function staleWhileRevalidate(request) {
 // Web Push: an alert like "Your turn is near". The server sends only a title, a line of text and
 // where to go; nothing clinical is ever in a push message.
 self.addEventListener('push', (event) => {
-  let data = {};
+  let data;
   try {
     data = event.data ? event.data.json() : {};
   } catch {

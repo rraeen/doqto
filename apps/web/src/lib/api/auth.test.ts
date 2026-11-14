@@ -1,3 +1,4 @@
+import { OTP_REQUEST_LIMIT } from '@doqto/shared';
 import { setupServer } from 'msw/node';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { resetMockDb } from '@/mocks/db';
@@ -56,8 +57,8 @@ describe('auth API client against the contract mocks', () => {
     await expectApiError(verifyOtp({ phone, code: '123456' }), 'OTP_EXPIRED');
   });
 
-  it('rate limits the fourth code request in ten minutes', async () => {
-    for (let i = 0; i < 3; i++) await requestOtp(phone);
+  it('rate limits code requests past the limit in ten minutes', { timeout: 30_000 }, async () => {
+    for (let i = 0; i < OTP_REQUEST_LIMIT; i++) await requestOtp(phone);
     const err = await expectApiError(requestOtp(phone), 'RATE_LIMITED');
     expect(err.status).toBe(429);
     expect(detailNumber(err, 'retryAfterSeconds')).toBeGreaterThan(0);

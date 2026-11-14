@@ -2,7 +2,6 @@ import {
   ApiErrorSchema,
   ApplicationDetailSchema,
   ApplicationListSchema,
-  CONSOLE_ACCESS_COOKIE,
   ConsoleAccountSchema,
   ConsoleSessionSchema,
 } from '@doqto/shared';

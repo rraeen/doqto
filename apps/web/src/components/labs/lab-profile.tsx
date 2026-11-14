@@ -41,7 +41,7 @@ export function LabProfile({ slug }: { slug: string }) {
   const [errors, setErrors] = useState<{ tests?: string; name?: string; address?: string; form?: string }>({});
   const money = (p: number) => formatRupees(p, locale === 'hi' ? 'hi-IN' : 'en-IN');
 
-  const tests = lab.data?.catalogue.tests ?? [];
+  const tests = useMemo(() => lab.data?.catalogue.tests ?? [], [lab.data]);
   const chosen = useMemo(() => tests.filter((x) => picked.includes(x.id)), [tests, picked]);
   const total = chosen.reduce((sum, x) => sum + x.pricePaise, 0);
   const homeOk = Boolean(lab.data?.homeCollection) && chosen.length > 0 && chosen.every((x) => x.homeCollection);
