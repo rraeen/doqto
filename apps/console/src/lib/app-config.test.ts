@@ -6,6 +6,7 @@ import {
   areaAt,
   areasOf,
   canOpenArea,
+  isFieldCollector,
   homeFor,
   isWorkspaceType,
   workspaces,
@@ -69,6 +70,15 @@ describe('what a staff member may open', () => {
       'labBookings',
       'collection',
     ]);
+  });
+
+  it('knows a field collector: collection without bookings or reports', () => {
+    expect(isFieldCollector(staff('collection'))).toBe(true);
+    expect(isFieldCollector(staff('collection', 'catalogue'))).toBe(true);
+    expect(isFieldCollector(staff('collection', 'bookings'))).toBe(false);
+    expect(isFieldCollector(staff('collection', 'reports'))).toBe(false);
+    expect(isFieldCollector(staff('bookings'))).toBe(false);
+    expect(isFieldCollector(owner)).toBe(false);
   });
 
   it('shows one screen for each permission, and a permission opens nothing else', () => {

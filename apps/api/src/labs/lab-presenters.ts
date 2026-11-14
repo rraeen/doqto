@@ -82,6 +82,7 @@ export function toConsoleBooking(
     ...rest,
     patientPhone: b.patientPhone,
     assignedTo: assignee ? { accountId: assignee.id, name: assignee.name } : null,
+    arrivedAt: b.arrivedAt?.toISOString() ?? null,
     reportUploadedAt: b.reportUploadedAt?.toISOString() ?? null,
   };
 }

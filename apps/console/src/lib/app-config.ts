@@ -192,6 +192,19 @@ export function canOpenArea(key: AreaKey, member: Member): boolean {
   return need !== 'owner' && member.permissions.includes(need);
 }
 
+/**
+ * A field collector: staff who collect samples but manage no bookings and no reports. They see only
+ * the pickups assigned to them and cannot hand pickups to others (the API enforces both).
+ */
+export function isFieldCollector(member: Member): boolean {
+  return (
+    member.role === 'staff' &&
+    member.permissions.includes('collection') &&
+    !member.permissions.includes('bookings') &&
+    !member.permissions.includes('reports')
+  );
+}
+
 /** The screens of this type this member may open, in menu order. */
 export function allowedAreas(type: WorkspaceType, member: Member): AreaItem[] {
   return areasOf(type).filter((a) => canOpenArea(a.key, member));

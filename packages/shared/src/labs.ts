@@ -201,7 +201,7 @@ export const LabBookingSchema = z.object({
   totalPaise: z.number().int().nonnegative(),
   collection: LabCollectionSchema,
   note: z.string().nullable(),
-  /** Why the lab said no. */
+  /** Why the lab said no, or why the sample could not be collected. */
   rejectReason: z.string().nullable(),
   history: z.array(HistorySchema),
   /** The report can be downloaded when this is true. */
@@ -217,6 +217,8 @@ export type LabBookingList = z.infer<typeof LabBookingListSchema>;
 export const LabConsoleBookingSchema = LabBookingSchema.omit({ lab: true }).extend({
   patientPhone: z.string(),
   assignedTo: z.object({ accountId: ObjectIdSchema, name: z.string() }).nullable(),
+  /** When the collector said they reached the patient (6.16.0). */
+  arrivedAt: IsoDateTimeSchema.nullable().optional(),
   reportUploadedAt: IsoDateTimeSchema.nullable(),
 });
 export type LabConsoleBooking = z.infer<typeof LabConsoleBookingSchema>;
@@ -242,10 +244,25 @@ export const LabBookingDecisionRequestSchema = z
 export type LabBookingDecisionRequest = z.infer<typeof LabBookingDecisionRequestSchema>;
 
 /** The steps a lab moves a booking through after accepting it. */
-export const LAB_PROGRESS_STEPS = ['collected', 'no_show', 'processing', 'completed'] as const;
+export const LAB_PROGRESS_STEPS = ['arrived', 'collected', 'no_show', 'processing', 'completed'] as const;
+/**
+ * `arrived` only notes the time the collector reached the patient (the booking stays `accepted`).
+ * `no_show` is "could not collect" and needs the reason; the patient sees it.
+ */
 export const LabProgressRequestSchema = z
-  .object({ step: z.enum(LAB_PROGRESS_STEPS) })
-  .strict();
+  .object({
+    step: z.enum(LAB_PROGRESS_STEPS),
+    reason: z.string().trim().min(3, 'Say why the sample could not be collected').max(200).optional(),
+  })
+  .strict()
+  .refine((v) => v.step !== 'no_show' || Boolean(v.reason), {
+    path: ['reason'],
+    message: 'Say why the sample could not be collected',
+  })
+  .refine((v) => v.step === 'no_show' || v.reason === undefined, {
+    path: ['reason'],
+    message: 'A reason goes only with "could not collect"',
+  });
 export type LabProgressRequest = z.infer<typeof LabProgressRequestSchema>;
 
 /** `PUT .../bookings/:bookingId/assignee` */

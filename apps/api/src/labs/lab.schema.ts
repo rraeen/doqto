@@ -99,7 +99,10 @@ export class LabBooking {
   @Prop() note?: string;
   @Prop({ type: String, enum: LAB_BOOKING_STATUSES, required: true }) status: LabBookingStatus;
   @Prop({ type: [LabStatusEntry], default: [] }) statusHistory: LabStatusEntry[];
+  /** Why the lab said no, or why the sample could not be collected. */
   @Prop() rejectReason?: string;
+  /** When the collector said they reached the patient. */
+  @Prop() arrivedAt?: Date;
   /** The staff member (or owner) who will collect the sample. */
   @Prop({ type: Types.ObjectId, ref: 'Account' }) assignedToAccountId?: Types.ObjectId;
   @Prop() reportKey?: string;

@@ -73,7 +73,7 @@ const en = {
       rejected: 'Not accepted',
       cancelled_by_patient: 'Cancelled',
       expired: 'No answer',
-      no_show: 'Missed',
+      no_show: 'Not collected',
     },
     bookingsTitle: 'My lab bookings',
     bookingsNone: 'You have no lab bookings yet.',

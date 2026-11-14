@@ -75,7 +75,7 @@ const hi: Messages = {
       rejected: 'स्वीकार नहीं हुआ',
       cancelled_by_patient: 'रद्द',
       expired: 'जवाब नहीं मिला',
-      no_show: 'छूट गया',
+      no_show: 'नमूना नहीं लिया गया',
     },
     bookingsTitle: 'मेरी लैब बुकिंग',
     bookingsNone: 'आपकी अभी कोई लैब बुकिंग नहीं है।',

@@ -59,11 +59,13 @@ export const decideLabBooking = (
 export const progressLabBooking = (
   unitId: string,
   bookingId: string,
-  step: 'collected' | 'no_show' | 'processing' | 'completed',
+  step: 'arrived' | 'collected' | 'no_show' | 'processing' | 'completed',
+  /** Only with `no_show`: why the sample could not be collected. */
+  reason?: string,
 ): Promise<LabConsoleBooking> =>
   apiRequest(lab.progress(unitId, bookingId), {
     method: 'POST',
-    body: { step },
+    body: reason ? { step, reason } : { step },
     schema: LabConsoleBookingSchema,
   });
 

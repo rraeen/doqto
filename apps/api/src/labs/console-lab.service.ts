@@ -5,6 +5,7 @@ import {
   LabAssignRequestSchema,
   LabBookingDecisionRequestSchema,
   LabProgressRequestSchema,
+  hasPermission,
   UpdateLabTestRequestSchema,
   type LabBookingStatus,
   type LabCatalogue,
@@ -75,6 +76,14 @@ export class ConsoleLabService {
       throw AppException.forbidden('The lab opens once Doqto approves your application');
     }
     return ws;
+  }
+
+  /**
+   * A field collector: staff who may collect samples but manage no bookings and no reports. They
+   * see and work only the pickups assigned to them, and cannot hand pickups to anyone.
+   */
+  private collectorOnly(ws: Workspace): boolean {
+    return ws.role === 'staff' && !hasPermission(ws, 'bookings') && !hasPermission(ws, 'reports');
   }
 
   // ---- catalogue -----------------------------------------------------------------------------
@@ -185,9 +194,10 @@ export class ConsoleLabService {
 
   /** Newest day first. Any of the booking permissions opens the list. */
   async list(accountId: string, unitId: string, status?: string): Promise<LabConsoleBookingList> {
-    await this.scope(accountId, unitId, 'bookings', 'collection', 'reports');
+    const ws = await this.scope(accountId, unitId, 'bookings', 'collection', 'reports');
     await this.patientSide.expireStale();
     const filter: Record<string, unknown> = { unitId: new Types.ObjectId(unitId) };
+    if (this.collectorOnly(ws)) filter.assignedToAccountId = new Types.ObjectId(accountId);
     if (status) {
       if (!(LAB_BOOKING_STATUSES as readonly string[]).includes(status)) {
         throw new AppException(HttpStatus.BAD_REQUEST, 'VALIDATION_FAILED', 'Unknown status');
@@ -220,17 +230,19 @@ export class ConsoleLabService {
         { new: true },
       )
       .exec();
-    if (!updated) {
-      // Lost a race (the patient cancelled, or someone else got there first): say what it is now.
-      const now = await this.bookings.findById(b._id, { status: 1 }).exec();
-      throw new AppException(
-        HttpStatus.CONFLICT,
-        'CONFLICT',
-        'This booking has changed. Refresh to see where it is now.',
-        { status: now?.status ?? b.status },
-      );
-    }
+    if (!updated) throw await this.changed(b);
     return updated;
+  }
+
+  /** Lost a race (the patient cancelled, or someone else got there first): say what it is now. */
+  private async changed(b: LabBookingDocument): Promise<AppException> {
+    const now = await this.bookings.findById(b._id, { status: 1 }).exec();
+    return new AppException(
+      HttpStatus.CONFLICT,
+      'CONFLICT',
+      'This booking has changed. Refresh to see where it is now.',
+      { status: now?.status ?? b.status },
+    );
   }
 
   async decide(accountId: string, unitId: string, bookingId: string, body: unknown): Promise<LabConsoleBooking> {
@@ -248,15 +260,34 @@ export class ConsoleLabService {
   async progress(accountId: string, unitId: string, bookingId: string, body: unknown): Promise<LabConsoleBooking> {
     const input = zodCheck(LabProgressRequestSchema, body);
     const rule = {
+      arrived: { perm: 'collection', from: ['accepted'], to: 'accepted' },
       collected: { perm: 'collection', from: ['accepted'], to: 'sample_collected' },
       no_show: { perm: 'collection', from: ['accepted'], to: 'no_show' },
       processing: { perm: 'reports', from: ['sample_collected'], to: 'processing' },
       completed: { perm: 'bookings', from: ['report_ready'], to: 'completed' },
     } as const;
     const r = rule[input.step];
-    await this.scope(accountId, unitId, r.perm);
+    const ws = await this.scope(accountId, unitId, r.perm);
     const b = await this.load(unitId, bookingId);
-    const updated = await this.step(b, [...r.from], r.to);
+    // A field collector works only their own pickups; someone else's does not exist for them.
+    if (this.collectorOnly(ws) && b.assignedToAccountId?.toHexString() !== accountId) {
+      throw AppException.notFound('Booking not found');
+    }
+    if (input.step === 'arrived') {
+      // Notes the time only; the booking stays where it is. Pressing it again keeps the first time.
+      const updated = await this.bookings
+        .findOneAndUpdate(
+          { _id: b._id, status: { $in: [...r.from] } },
+          { $set: { arrivedAt: b.arrivedAt ?? new Date() } },
+          { new: true },
+        )
+        .exec();
+      if (!updated) throw await this.changed(b);
+      await this.record(accountId, 'lab.booking.arrived', updated);
+      return (await this.view([updated]))[0]!;
+    }
+    const extra = input.step === 'no_show' ? { rejectReason: input.reason } : {};
+    const updated = await this.step(b, [...r.from], r.to, extra);
     await this.record(accountId, `lab.booking.${r.to}`, updated);
     return (await this.view([updated]))[0]!;
   }
@@ -273,7 +304,8 @@ export class ConsoleLabService {
   }
 
   async assign(accountId: string, unitId: string, bookingId: string, body: unknown): Promise<LabConsoleBooking> {
-    await this.scope(accountId, unitId, 'collection', 'bookings');
+    const ws = await this.scope(accountId, unitId, 'collection', 'bookings');
+    if (this.collectorOnly(ws)) throw AppException.forbidden('Not allowed for your account');
     const input = zodCheck(LabAssignRequestSchema, body);
     const b = await this.load(unitId, bookingId);
     if (b.status !== 'accepted') {
