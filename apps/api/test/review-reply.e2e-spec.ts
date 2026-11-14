@@ -131,7 +131,12 @@ describe("the doctor's reply to an approved review, from the console", () => {
     const hidden = await reviewFor(d.doctorId, s, 'held_for_review');
     await reviewFor(new Types.ObjectId(), s); // another doctor's review
 
-    const res = await http().get(url(d.unitId)).set('Cookie', d.jar).expect(200);
+    // The console asks for a page size, sent as a query string.
+    const res = await http()
+      .get(url(d.unitId))
+      .query({ limit: 50 })
+      .set('Cookie', d.jar)
+      .expect(200);
     const list = DoctorReviewsConsoleSchema.parse(res.body);
     expect(list.pendingCount).toBe(1);
     expect(list.items.map((i) => i.id)).toEqual([shown.id]);

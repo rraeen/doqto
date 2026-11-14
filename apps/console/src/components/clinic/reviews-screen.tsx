@@ -47,6 +47,8 @@ export function ReviewsScreen() {
   const [text, setText] = useState('');
   const [error, setError] = useState<string>();
   const [message, setMessage] = useState<string>();
+  // When the screen opened; a reply is judged editable against it (the server decides for real).
+  const [now] = useState(() => Date.now());
 
   const send = useMutation({
     mutationFn: (v: { id: string; text: string }) => replyToReview(unitId!, v.id, v.text),
@@ -125,7 +127,6 @@ export function ReviewsScreen() {
     facilities: t('reviews.dims.facilities'),
     valueForMoney: t('reviews.dims.valueForMoney'),
   };
-  const now = Date.now();
 
   function card(r: PublicReview) {
     const until = editableUntil(r);

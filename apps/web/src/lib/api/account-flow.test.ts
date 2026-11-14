@@ -55,7 +55,7 @@ describe('account, push and transparency against the contract mocks', { timeout:
   it('exports the profile, visits and reviews, without the visit code', async () => {
     await signIn('+919811300002', 'Asha Devi');
     const open = (await getReviewEligibility()).find((x) => x.state === 'open')!;
-    const made = await createReview({
+    await createReview({
       appointmentId: open.appointmentId,
       ratings: { waitTime: 5, explanation: 5, behaviour: 5, facilities: 5, valueForMoney: 5 },
       wouldRecommend: 'yes',
