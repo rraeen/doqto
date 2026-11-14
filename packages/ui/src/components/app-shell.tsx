@@ -190,8 +190,8 @@ export function AppShell({
               {environmentTag}
             </span>
           )}
-          <div className="min-w-0 flex-1">{workspace}</div>
-          <div className="flex items-center gap-2">{topbar}</div>
+          <div className="min-w-0 flex-1 truncate pr-2 max-[380px]:invisible">{workspace}</div>
+          <div className="flex shrink-0 items-center gap-2">{topbar}</div>
         </header>
         <main id="main" className="mx-auto w-full max-w-7xl px-4 py-6 sm:px-6 lg:px-8">
           {children}

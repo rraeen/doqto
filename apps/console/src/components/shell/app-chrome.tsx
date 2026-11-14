@@ -2,6 +2,7 @@
 
 import { AppShell, type NavGroup } from '@doqto/ui/app-shell';
 import { Logo } from '@doqto/ui/logo';
+import { LayoutGrid } from 'lucide-react';
 import Link from 'next/link';
 import { isApiError } from '@doqto/api-client';
 import { Button, buttonVariants } from '@doqto/ui/button';
@@ -91,11 +92,17 @@ export function AppChrome({ type, children }: { type: WorkspaceType; children: R
       openMenuLabel={t('common.openMenu')}
       closeMenuLabel={t('common.closeMenu')}
       topbar={
-        <div className="flex items-center gap-3">
+        <div className="flex items-center gap-1 sm:gap-3">
           {account && <span className="hidden text-sm text-ink-muted sm:inline">{account.name}</span>}
           {account && (
-            <Link href={servicesPath} className={buttonVariants({ variant: 'ghost', size: 'sm' })}>
-              {t('common.allServices')}
+            <Link
+              href={servicesPath}
+              aria-label={t('common.allServices')}
+              className={buttonVariants({ variant: 'ghost', size: 'sm' })}
+            >
+              {/* A narrow phone has no room for the words; the icon keeps the way back. */}
+              <LayoutGrid className="size-4 sm:hidden" aria-hidden />
+              <span className="hidden sm:inline">{t('common.allServices')}</span>
             </Link>
           )}
           <LanguageSwitch />
