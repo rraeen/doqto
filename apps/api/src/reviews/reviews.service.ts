@@ -12,6 +12,7 @@ import {
   type DoctorReviewsPage,
   type MyReview,
   type MyReviewResponse,
+  type PublicReview,
   type ReviewEligibility,
   type ReviewEligibilityResponse,
 } from '@doqto/shared';
@@ -88,6 +89,42 @@ export function toMyReview(r: ReviewDocument, now = Date.now()): MyReview {
     canEditUntil: editable
       ? new Date(r.submittedAt.getTime() + REVIEW_EDIT_DAYS * DAY).toISOString()
       : null,
+  };
+}
+
+/** A published review as the public sees it: first name and last initial only. */
+export function toPublicReview(
+  r: Pick<
+    Review,
+    | 'ratings'
+    | 'wouldRecommend'
+    | 'visitReason'
+    | 'text'
+    | 'visitMonth'
+    | 'supersededBy'
+    | 'reply'
+    | 'publishAt'
+    | 'submittedAt'
+  > & { _id: Types.ObjectId },
+  reviewerName: string | null | undefined,
+): PublicReview {
+  return {
+    id: r._id.toHexString(),
+    reviewerName: reviewerDisplayName(reviewerName),
+    ratings: {
+      waitTime: r.ratings.waitTime,
+      explanation: r.ratings.explanation,
+      behaviour: r.ratings.behaviour,
+      facilities: r.ratings.facilities,
+      valueForMoney: r.ratings.valueForMoney,
+    },
+    wouldRecommend: r.wouldRecommend,
+    reason: r.visitReason,
+    text: r.text ?? null,
+    visitMonth: r.visitMonth,
+    earlierVisit: Boolean(r.supersededBy),
+    reply: r.reply ? { text: r.reply.text, at: r.reply.at.toISOString() } : null,
+    publishedAt: (r.publishAt ?? r.submittedAt).toISOString(),
   };
 }
 
@@ -290,9 +327,17 @@ export class ReviewsService {
     ) {
       throw AppException.notFound('Doctor not found');
     }
+    return this.publishedPage(new Types.ObjectId(doctorId), q);
+  }
+
+  /** Published reviews of one doctor, newest first (the public list and the doctor's console). */
+  async publishedPage(
+    doctorId: Types.ObjectId,
+    q: { cursor?: string; limit: number },
+  ): Promise<DoctorReviewsPage> {
     const offset = decodeOffset(q.cursor);
     const rows = await this.reviews
-      .find({ doctorId: new Types.ObjectId(doctorId), state: 'published' })
+      .find({ doctorId, state: 'published' })
       .sort({ publishAt: -1, _id: -1 })
       .skip(offset)
       .limit(q.limit + 1)
@@ -308,24 +353,7 @@ export class ReviewsService {
       ).map((u) => [u._id.toHexString(), u.name]),
     );
     return {
-      items: page.map((r) => ({
-        id: r._id.toHexString(),
-        reviewerName: reviewerDisplayName(names.get(r.patientUserId.toHexString())),
-        ratings: {
-          waitTime: r.ratings.waitTime,
-          explanation: r.ratings.explanation,
-          behaviour: r.ratings.behaviour,
-          facilities: r.ratings.facilities,
-          valueForMoney: r.ratings.valueForMoney,
-        },
-        wouldRecommend: r.wouldRecommend,
-        reason: r.visitReason,
-        text: r.text ?? null,
-        visitMonth: r.visitMonth,
-        earlierVisit: Boolean(r.supersededBy),
-        reply: r.reply ? { text: r.reply.text, at: r.reply.at.toISOString() } : null,
-        publishedAt: (r.publishAt ?? r.submittedAt).toISOString(),
-      })),
+      items: page.map((r) => toPublicReview(r, names.get(r.patientUserId.toHexString()))),
       nextCursor: rows.length > q.limit ? encodeOffset(offset + q.limit) : null,
     };
   }

@@ -1,6 +1,7 @@
 import { Module } from '@nestjs/common';
 import { JwtModule } from '@nestjs/jwt';
 import { AppConfig } from '../config/app-config.service';
+import { NotificationsModule } from '../notifications/notifications.module';
 import { ReviewsModule } from '../reviews/reviews.module';
 import { AccountCodeService } from './account-code.service';
 import { AccountSessionService } from './account-session.service';
@@ -14,6 +15,7 @@ import { PlatformAdminSyncService } from './platform-admin-sync.service';
 import { PlatformProfileChangesService } from './platform-profile-changes.service';
 import { UnitProfileService } from './unit-profile.service';
 import { UnitPublishingService } from './unit-publishing.service';
+import { UnitReviewsService } from './unit-reviews.service';
 import { UnitScheduleService } from './unit-schedule.service';
 import {
   PlatformApplicationsController,
@@ -30,6 +32,7 @@ import { WorkspacesService } from './workspaces.service';
 @Module({
   imports: [
     ReviewsModule,
+    NotificationsModule,
     JwtModule.registerAsync({
       inject: [AppConfig],
       useFactory: (config: AppConfig) => ({
@@ -59,6 +62,7 @@ import { WorkspacesService } from './workspaces.service';
     PlatformProfileChangesService,
     PlatformReviewsService,
     UnitProfileService,
+    UnitReviewsService,
     PlatformAdminSyncService,
     UnitPublishingService,
     UnitScheduleService,
