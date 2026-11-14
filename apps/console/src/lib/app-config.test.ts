@@ -71,8 +71,24 @@ describe('what a staff member may open', () => {
     ]);
   });
 
+  it('shows one screen for each permission, and a permission opens nothing else', () => {
+    for (const type of workspaceTypes) {
+      for (const p of PERMISSIONS_BY_KIND[type]) {
+        const screens = keys(type, staff(p)).filter((k) => k !== 'dashboard');
+        // every permission opens exactly the screen named for it
+        expect(screens.map((k) => AREA_PERMISSION[k])).toEqual([p]);
+      }
+    }
+  });
+
   it('never gives staff the staff, profile or settings screens, whatever they are granted', () => {
-    const everything = staff(...PERMISSIONS_BY_KIND.clinic, 'owner', 'staff', 'profile', 'settings');
+    const everything = staff(
+      ...PERMISSIONS_BY_KIND.clinic,
+      'owner',
+      'staff',
+      'profile',
+      'settings',
+    );
     for (const k of ['staff', 'profile', 'settings'] as const) {
       expect(canOpenArea(k, everything)).toBe(false);
     }

@@ -260,6 +260,11 @@ const en = {
       errFile: 'This file could not be uploaded. Use a PDF or an image up to 5 MB.',
     },
   },
+  noAccess: {
+    title: 'You do not have access to this screen',
+    body: 'The owner has not switched this on for your login. Ask the owner if you need it.',
+    back: 'Back to the dashboard',
+  },
   changePassword: {
     title: 'Choose your own password',
     intro: 'The owner gave you a temporary password. Choose one only you know before you continue.',

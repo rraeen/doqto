@@ -41,7 +41,7 @@ export function AppChrome({ type, children }: { type: WorkspaceType; children: R
   const signedOut = me.isError && isApiError(me.error) && me.error.status === 401;
   // Only an approved service opens a dashboard.
   const unit = account?.workspaces.find((w) => w.kind === type && w.status === 'verified');
-  // A staff member may open only what the owner switched on: anything else goes to the dashboard.
+  // A staff member may open only what the owner switched on: anything else shows a no-access page.
   const area = areaAt(type, pathname);
   const blocked = Boolean(unit && area && !canOpenArea(area.key, unit));
   useEffect(() => {
@@ -50,8 +50,7 @@ export function AppChrome({ type, children }: { type: WorkspaceType; children: R
     else if (account?.mustChangePassword) router.replace(changePasswordPath);
     // An account that does not have this service goes to the panel (or its only dashboard).
     else if (account && !unit) router.replace(servicesPath);
-    else if (blocked) router.replace(homeFor(type));
-  }, [signedOut, account, unit, blocked, type, router]);
+  }, [signedOut, account, unit, router]);
   async function signOut() {
     await logout().catch(() => undefined);
     queryClient.removeQueries({ queryKey: meKey });
@@ -112,12 +111,28 @@ export function AppChrome({ type, children }: { type: WorkspaceType; children: R
         </div>
       }
     >
-      {unit && !blocked && !account?.mustChangePassword ? (
+      {unit && blocked && !account?.mustChangePassword ? (
+        <NoAccess home={homeFor(type)} />
+      ) : unit && !account?.mustChangePassword ? (
         <>{children}</>
       ) : (
         <GateMessage failed={me.isError && !signedOut} />
       )}
     </AppShell>
+  );
+}
+
+/** A staff member typed or followed an address the owner has not switched on for them. */
+function NoAccess({ home }: { home: string }) {
+  const t = useT();
+  return (
+    <div role="alert" className="mx-auto max-w-md space-y-3 p-6 text-center">
+      <h1 className="text-xl font-bold text-ink">{t('noAccess.title')}</h1>
+      <p className="text-sm text-ink-muted">{t('noAccess.body')}</p>
+      <Link href={home} className={buttonVariants({ size: 'md' })}>
+        {t('noAccess.back')}
+      </Link>
+    </div>
   );
 }
 
