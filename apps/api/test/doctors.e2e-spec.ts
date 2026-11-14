@@ -672,6 +672,76 @@ describe('doctors, clinics, admin verification and search (sprint 2)', () => {
       ]);
     });
 
+    it('finds doctors by clinic name, area, street, city, state, speciality or name; every word narrows', async () => {
+      const slugs = async (q: string, extra = '') =>
+        pageSchema(DoctorListItemSchema)
+          .parse(
+            (
+              await http()
+                .get(`/api/v1/doctors?${extra}q=${encodeURIComponent(q)}`)
+                .expect(200)
+            ).body,
+          )
+          .items.map((d) => d.slug);
+
+      // the name of the clinic they work at
+      expect(await slugs('Shifa')).toEqual(expect.arrayContaining(['dr-sana-qureshi-bareilly']));
+      expect(await slugs('child care')).toEqual(
+        expect.arrayContaining(['dr-sana-qureshi-bareilly']),
+      );
+      expect(await slugs('Sharma Family Clinic')).toEqual(
+        expect.arrayContaining(['dr-rakesh-sharma-bareilly']),
+      );
+      // the street and the area
+      expect(await slugs('station road')).toEqual(
+        expect.arrayContaining(['dr-rakesh-sharma-bareilly']),
+      );
+      expect(await slugs('rajendra nagar')).toEqual(['dr-sana-qureshi-bareilly']);
+      const civil = await slugs('civil lines');
+      expect(civil).toEqual(
+        expect.arrayContaining(['dr-rakesh-sharma-bareilly', 'dr-vivek-gupta-moradabad']),
+      );
+      // the city and the state
+      const bareilly = await slugs('bareilly');
+      expect(bareilly).toEqual(expect.arrayContaining(['dr-sana-qureshi-bareilly']));
+      expect(bareilly.some((x) => x.endsWith('moradabad'))).toBe(false);
+      const state = await slugs('uttar pradesh');
+      expect(state).toEqual(
+        expect.arrayContaining(['dr-sana-qureshi-bareilly', 'dr-vivek-gupta-moradabad']),
+      );
+      // a speciality by its name, a part of it, and an everyday word
+      expect(await slugs('paediatrician')).toEqual(
+        expect.arrayContaining(['dr-sana-qureshi-bareilly']),
+      );
+      expect(await slugs('paed')).toEqual(expect.arrayContaining(['dr-sana-qureshi-bareilly']));
+      expect(await slugs('child')).toEqual(expect.arrayContaining(['dr-sana-qureshi-bareilly']));
+      // the doctor's name still works, in any case
+      expect(await slugs('RAKESH')).toEqual(['dr-rakesh-sharma-bareilly']);
+
+      // each word narrows the result
+      const narrowed = await slugs('civil lines bareilly');
+      expect(narrowed).toEqual(expect.arrayContaining(['dr-rakesh-sharma-bareilly']));
+      expect(narrowed).not.toContain('dr-vivek-gupta-moradabad');
+      expect(await slugs('rakesh moradabad')).toEqual([]);
+      expect(await slugs('paediatrician civil lines')).toEqual([]);
+      // the city and speciality filters combine with the words
+      expect(await slugs('civil', 'city=Moradabad&')).toEqual(
+        expect.arrayContaining(['dr-vivek-gupta-moradabad']),
+      );
+      expect((await slugs('civil', 'city=Moradabad&')).some((x) => x.endsWith('bareilly'))).toBe(
+        false,
+      );
+
+      // special characters are text, never a pattern; nothing matches and nothing breaks
+      expect(await slugs('.*')).toEqual([]);
+      expect(await slugs('((')).toEqual([]);
+      expect(await slugs('zzzzzz')).toEqual([]);
+      // a doctor who is not listed never shows, however the words match
+      for (const q of ['neha', 'singh', 'bareilly']) {
+        expect(await slugs(q)).not.toContain('dr-neha-singh-bareilly');
+      }
+    });
+
     it('searches near a point with distances, nearest first', async () => {
       const res = await http()
         .get('/api/v1/doctors')

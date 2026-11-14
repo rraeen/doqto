@@ -215,7 +215,12 @@ export function SearchPage({
           <span className="text-sm font-medium">
             {t('search.nameLabel')} ({t('form.optional')})
           </span>
-          <Input value={q} maxLength={60} onChange={(e) => setQ(e.target.value)} />
+          <Input
+            value={q}
+            maxLength={60}
+            placeholder={t('search.namePlaceholder')}
+            onChange={(e) => setQ(e.target.value)}
+          />
         </label>
         <div className="grid grid-cols-2 gap-2">
           <Button type="submit">

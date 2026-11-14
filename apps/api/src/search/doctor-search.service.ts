@@ -14,6 +14,7 @@ import { rankDoctors } from '../ranking/rank-doctors';
 import { Doctor, DoctorDocument } from '../doctors/doctor.schema';
 import { MIN_REVIEWS_FOR_SUMMARY, toListItem, toPublicProfile } from '../doctors/doctor.mappers';
 import { istDate } from '../common/time/ist';
+import { searchTokens, specialtyKeysFor, wordStart } from './search-text';
 import { DoctorStatusService, toDoctorStatus } from '../status/doctor-status.service';
 
 /** Ranked candidates per query. Phase 1 cities have tens of doctors, not thousands. */
@@ -45,8 +46,6 @@ function decodeCursor(cursor: string | undefined): number {
     issues: [{ path: 'cursor', message: 'Invalid cursor' }],
   });
 }
-
-const escapeRegex = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
 /** Public search and profile (BE-10). Listed doctors only. */
 @Injectable()
@@ -84,7 +83,41 @@ export class DoctorSearchService {
     }
     if (p.city) filter.city = p.city.trim().toLowerCase();
     if (p.specialty) filter.specialties = p.specialty;
-    if (p.q) filter.name = { $regex: escapeRegex(p.q), $options: 'i' };
+    if (p.q) {
+      // Every word must match something: the doctor's name, their city, a speciality, or one of
+      // their places (its name, street, area, city, district, state or pincode).
+      const words: FilterQuery<Doctor>[] = [];
+      for (const token of searchTokens(p.q)) {
+        const rx = wordStart(token);
+        const places = await this.clinics
+          .find(
+            {
+              $or: [
+                { name: rx },
+                { 'address.line1': rx },
+                { 'address.area': rx },
+                { 'address.city': rx },
+                { 'address.district': rx },
+                { 'address.state': rx },
+                { 'address.pincode': rx },
+              ],
+            },
+            { _id: 1 },
+          )
+          .limit(MAX_CANDIDATES)
+          .exec();
+        const keys = specialtyKeysFor(token);
+        words.push({
+          $or: [
+            { name: rx },
+            { city: rx },
+            ...(keys.length ? [{ specialties: { $in: keys } }] : []),
+            ...(places.length ? [{ clinicIds: { $in: places.map((c) => c._id) } }] : []),
+          ],
+        });
+      }
+      if (words.length) filter.$and = words;
+    }
 
     // Stable candidate set so the offset cursor sees the same pool on every page.
     const found = await this.doctors.find(filter).sort({ _id: 1 }).limit(MAX_CANDIDATES).exec();
