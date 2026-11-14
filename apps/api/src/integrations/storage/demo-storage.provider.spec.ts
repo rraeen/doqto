@@ -24,6 +24,18 @@ describe('DemoStorageProvider', () => {
     await rm(dir, { recursive: true, force: true });
   });
 
+  it('reads a private object back, with its type', async () => {
+    await storage.putPrivate({
+      key: 'labreports/u1/b1/r.pdf',
+      body: PDF,
+      contentType: 'application/pdf',
+    });
+    const out = await storage.readPrivate('labreports/u1/b1/r.pdf');
+    expect(out.body.equals(PDF)).toBe(true);
+    expect(out.contentType).toBe('application/pdf');
+    await expect(storage.readPrivate('../outside.pdf')).rejects.toThrow();
+  });
+
   it('writes public photos locally and returns an API URL', async () => {
     const r = await storage.putPublic({
       key: 'doctors/d1/photo.jpg',

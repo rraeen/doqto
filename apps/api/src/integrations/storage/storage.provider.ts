@@ -30,6 +30,8 @@ export interface StorageProvider extends ProviderInfo {
   putPublic(request: PutObjectRequest): Promise<PublicObject>;
   /** Removes a private object (account deletion, a record the patient deleted). Missing is fine. */
   deletePrivate(key: string): Promise<void>;
+  /** The bytes of a private object, for the API to copy it (a lab report into the patient's Records). */
+  readPrivate(key: string): Promise<{ body: Buffer; contentType: string }>;
   /** Signed URL for a private object; default lifetime SIGNED_URL_TTL_SECONDS (5 minutes). */
   signedUrl(key: string, ttlSeconds?: number): Promise<string>;
 }

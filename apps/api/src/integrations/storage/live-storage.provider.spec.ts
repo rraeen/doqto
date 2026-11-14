@@ -22,6 +22,31 @@ function fakeFetch(status = 200) {
 }
 
 describe('R2StorageProvider', () => {
+  it('reads a private object through a short signed link', async () => {
+    const calls: string[] = [];
+    const impl = (async (url: string | URL | Request) => {
+      calls.push(String(url));
+      return new Response(new Uint8Array([1, 2, 3]), {
+        status: 200,
+        headers: { 'content-type': 'application/pdf' },
+      });
+    }) as typeof fetch;
+    const p = new R2StorageProvider(r2, 300, impl);
+    const out = await p.readPrivate('labreports/u1/b1/r.pdf');
+    expect([...out.body]).toEqual([1, 2, 3]);
+    expect(out.contentType).toBe('application/pdf');
+    expect(calls[0]).toContain('doqto-private/labreports/u1/b1/r.pdf');
+    expect(calls[0]).toContain('X-Amz-Expires=60');
+  });
+
+  it('says only the status when a read fails', async () => {
+    const impl = (async () => new Response('secret details', { status: 403 })) as typeof fetch;
+    const p = new R2StorageProvider(r2, 300, impl);
+    await expect(p.readPrivate('labreports/u1/b1/r.pdf')).rejects.toThrow(
+      'R2 read failed with HTTP 403',
+    );
+  });
+
   it('PUTs photos to the public bucket with a SigV4 header and returns the public URL', async () => {
     const f = fakeFetch();
     const p = new R2StorageProvider(r2, 300, f.impl);

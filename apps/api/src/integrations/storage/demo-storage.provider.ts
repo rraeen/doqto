@@ -57,6 +57,10 @@ export class DemoStorageProvider implements StorageProvider {
     await rm(this.pathFor('private', key), { force: true });
   }
 
+  async readPrivate(key: string): Promise<{ body: Buffer; contentType: string }> {
+    return this.read('private', key);
+  }
+
   async signedUrl(key: string, ttlSeconds = this.defaultTtl, now = new Date()): Promise<string> {
     assertObjectKey(key);
     if (!Number.isInteger(ttlSeconds) || ttlSeconds <= 0 || ttlSeconds > 3600) {

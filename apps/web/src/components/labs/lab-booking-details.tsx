@@ -1,6 +1,6 @@
 'use client';
 
-import { ArrowLeft, Download, FlaskConical, LogIn } from 'lucide-react';
+import { ArrowLeft, Download, FilePlus2, FlaskConical, LogIn } from 'lucide-react';
 import Link from 'next/link';
 import { useState } from 'react';
 import { Button, buttonVariants } from '@/components/ui/button';
@@ -10,7 +10,12 @@ import { Skeleton } from '@/components/ui/skeleton';
 import { LoadError } from '@/components/ui/load-error';
 import { toast } from '@/components/ui/toast';
 import { useI18n } from '@/i18n/provider';
-import { downloadLabReport, useCancelLabBooking, useMyLabBooking } from '@/lib/labs';
+import {
+  downloadLabReport,
+  useCancelLabBooking,
+  useMyLabBooking,
+  useSaveLabReportToRecords,
+} from '@/lib/labs';
 import { formatRupees } from '@/lib/money';
 import { useMe } from '@/lib/session';
 import { LabStatusBadge } from './lab-bookings-page';
@@ -23,6 +28,7 @@ export function LabBookingDetails({ id }: { id: string }) {
   const cancel = useCancelLabBooking(id);
   const [confirming, setConfirming] = useState(false);
   const [opening, setOpening] = useState(false);
+  const saveToRecords = useSaveLabReportToRecords(id);
   const money = (p: number) => formatRupees(p, locale === 'hi' ? 'hi-IN' : 'en-IN');
 
   if (me.isPending || (me.data && q.isPending)) {
@@ -135,6 +141,20 @@ export function LabBookingDetails({ id }: { id: string }) {
         <div className="space-y-2">
           <Button size="lg" className="w-full" loading={opening} onClick={openReport}>
             <Download className="size-5" aria-hidden /> {t('labs.downloadReport')}
+          </Button>
+          <Button
+            size="lg"
+            variant="outline"
+            className="w-full"
+            loading={saveToRecords.isPending}
+            onClick={() =>
+              saveToRecords.mutate(undefined, {
+                onSuccess: () => toast.success(t('labs.savedToRecords')),
+                onError: () => toast.error(t('labs.saveToRecordsFailed')),
+              })
+            }
+          >
+            <FilePlus2 className="size-5" aria-hidden /> {t('labs.saveToRecords')}
           </Button>
           <p className="text-center text-sm text-ink-muted">
             {t('labs.inRecords')}{' '}

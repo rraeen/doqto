@@ -2,6 +2,7 @@ import {
   CreateLabBookingRequestSchema,
   LAB_PATIENT_CANCELLABLE,
   LAB_REQUEST_EXPIRY_HOURS,
+  type HealthRecord,
   type LabBooking as LabBookingDto,
   type LabBookingList,
   type LabBookingStatus,
@@ -19,6 +20,7 @@ import { zodCheck } from '../common/http/zod-check';
 import { addDays, istDate } from '../common/time/ist';
 import { AppConfig } from '../config/app-config.service';
 import { STORAGE_PROVIDER, type StorageProvider } from '../integrations';
+import { RecordsService } from '../records/records.service';
 import { User } from '../users/user.schema';
 import {
   Lab,
@@ -37,7 +39,8 @@ const REPORT_LINK_TTL_SECONDS = 300;
 /** No 0/O, 1/I: easy to read out loud. */
 const CODE_ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 
-const code = () => Array.from({ length: 6 }, () => CODE_ALPHABET[randomInt(CODE_ALPHABET.length)]).join('');
+const code = () =>
+  Array.from({ length: 6 }, () => CODE_ALPHABET[randomInt(CODE_ALPHABET.length)]).join('');
 const statusEntry = (status: LabBookingStatus, at = new Date()) => ({ status, at });
 
 /**
@@ -56,6 +59,7 @@ export class LabsService {
     @Inject(STORAGE_PROVIDER) private readonly storage: StorageProvider,
     private readonly audit: AuditService,
     private readonly config: AppConfig,
+    private readonly records: RecordsService,
   ) {}
 
   // ---- browsing (public) ---------------------------------------------------------------------
@@ -146,35 +150,61 @@ export class LabsService {
       .exec();
   }
 
-  async create(userId: string, slug: string, raw: unknown, now = new Date()): Promise<LabBookingDto> {
+  async create(
+    userId: string,
+    slug: string,
+    raw: unknown,
+    now = new Date(),
+  ): Promise<LabBookingDto> {
     const body = zodCheck(CreateLabBookingRequestSchema, raw);
     const lab = await this.listed(slug);
     await this.expireStale(now);
 
     const today = istDate(now);
     if (body.date < today || body.date > addDays(today, BOOK_AHEAD_DAYS)) {
-      throw new AppException(HttpStatus.BAD_REQUEST, 'VALIDATION_FAILED', 'Some fields are invalid', {
-        issues: [{ path: 'date', message: `Pick a day in the next ${BOOK_AHEAD_DAYS} days` }],
-      });
+      throw new AppException(
+        HttpStatus.BAD_REQUEST,
+        'VALIDATION_FAILED',
+        'Some fields are invalid',
+        {
+          issues: [{ path: 'date', message: `Pick a day in the next ${BOOK_AHEAD_DAYS} days` }],
+        },
+      );
     }
 
     const wanted = [...new Set(body.testIds)];
     const tests = await this.tests
-      .find({ _id: { $in: wanted.map((id) => new Types.ObjectId(id)) }, unitId: lab.unitId, active: true })
+      .find({
+        _id: { $in: wanted.map((id) => new Types.ObjectId(id)) },
+        unitId: lab.unitId,
+        active: true,
+      })
       .exec();
     if (tests.length !== wanted.length) {
-      throw new AppException(HttpStatus.BAD_REQUEST, 'VALIDATION_FAILED', 'Some fields are invalid', {
-        issues: [{ path: 'testIds', message: 'Some of these tests are no longer offered' }],
-      });
+      throw new AppException(
+        HttpStatus.BAD_REQUEST,
+        'VALIDATION_FAILED',
+        'Some fields are invalid',
+        {
+          issues: [{ path: 'testIds', message: 'Some of these tests are no longer offered' }],
+        },
+      );
     }
     if (body.mode === 'home' && !(lab.homeCollection && tests.every((t) => t.homeCollection))) {
-      throw new AppException(HttpStatus.BAD_REQUEST, 'VALIDATION_FAILED', 'Some fields are invalid', {
-        issues: [{ path: 'mode', message: 'Home collection is not available for these tests' }],
-      });
+      throw new AppException(
+        HttpStatus.BAD_REQUEST,
+        'VALIDATION_FAILED',
+        'Some fields are invalid',
+        {
+          issues: [{ path: 'mode', message: 'Home collection is not available for these tests' }],
+        },
+      );
     }
 
     const owner = new Types.ObjectId(userId);
-    const open = await this.bookings.countDocuments({ patientUserId: owner, status: 'requested' }).exec();
+    const open = await this.bookings
+      .countDocuments({ patientUserId: owner, status: 'requested' })
+      .exec();
     if (open >= OPEN_REQUESTS_MAX) {
       throw new AppException(
         HttpStatus.CONFLICT,
@@ -267,8 +297,36 @@ export class LabsService {
   }
 
   /** A link that works for 5 minutes. Switched off (404) while reports are not enabled. */
+  /** Keeps a copy of the report in the patient's Records, when they ask (ADR 0008). */
+  async saveReportToRecords(userId: string, id: string): Promise<HealthRecord> {
+    if (!this.config.labReportsEnabled)
+      throw AppException.notFound('Reports are not available yet');
+    const b = await this.owned(userId, id);
+    if (!b.reportKey || (b.status !== 'report_ready' && b.status !== 'completed')) {
+      throw AppException.notFound('The report is not ready yet');
+    }
+    const lab = await this.labs.findById(b.labId, { name: 1, cityLabel: 1 }).exec();
+    const file = await this.storage.readPrivate(b.reportKey);
+    const ext = b.reportKey.split('.').pop() ?? 'pdf';
+    return this.records.saveLabReportOnRequest({
+      userId: b.patientUserId,
+      labBookingId: b._id,
+      labName: lab?.name ?? 'Lab',
+      labCity: lab?.cityLabel ?? '',
+      testNames: b.items.map((i) => i.name),
+      date: b.date,
+      file: {
+        buffer: file.body,
+        mimetype: file.contentType,
+        originalname: `lab-report-${b.code}.${ext}`,
+        size: file.body.length,
+      },
+    });
+  }
+
   async reportLink(userId: string, id: string, now = new Date()): Promise<LabReportLink> {
-    if (!this.config.labReportsEnabled) throw AppException.notFound('Reports are not available yet');
+    if (!this.config.labReportsEnabled)
+      throw AppException.notFound('Reports are not available yet');
     const b = await this.owned(userId, id);
     if (!b.reportKey || (b.status !== 'report_ready' && b.status !== 'completed')) {
       throw AppException.notFound('The report is not ready yet');

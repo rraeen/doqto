@@ -1,11 +1,13 @@
 import {
   ENDPOINTS,
+  HealthRecordSchema,
   LabBookingListSchema,
   LabBookingSchema,
   LabListSchema,
   LabProfileSchema,
   LabReportLinkSchema,
   type CreateLabBookingRequest,
+  type HealthRecord,
   type LabBooking,
   type LabBookingList,
   type LabList,
@@ -45,6 +47,15 @@ export function cancelLabBooking(id: string): Promise<LabBooking> {
     method: 'POST',
     body: {},
     schema: LabBookingSchema,
+  });
+}
+
+/** Keeps a copy of the report in the patient's Records (again, if they deleted it). */
+export function saveLabReportToRecords(id: string): Promise<HealthRecord> {
+  return apiRequest(ENDPOINTS.myLabBookingToRecords(id), {
+    method: 'POST',
+    body: {},
+    schema: HealthRecordSchema,
   });
 }
 

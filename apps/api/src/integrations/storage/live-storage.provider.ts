@@ -69,6 +69,17 @@ export class R2StorageProvider implements StorageProvider {
     if (!res.ok && res.status !== 404) throw new Error(`R2 delete failed with HTTP ${res.status}`);
   }
 
+  async readPrivate(key: string): Promise<{ body: Buffer; contentType: string }> {
+    const url = await this.signedUrl(key, 60);
+    const res = await this.fetchImpl(url);
+    // Only the status; R2 error bodies can echo request details.
+    if (!res.ok) throw new Error(`R2 read failed with HTTP ${res.status}`);
+    return {
+      body: Buffer.from(await res.arrayBuffer()),
+      contentType: res.headers.get('content-type') ?? 'application/octet-stream',
+    };
+  }
+
   async signedUrl(
     key: string,
     ttlSeconds = this.defaultTtlSeconds,

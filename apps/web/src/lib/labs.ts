@@ -24,6 +24,15 @@ export async function downloadLabReport(id: string): Promise<void> {
   a.remove();
 }
 
+/** Keeps a copy of the lab report in the patient's Records, and refreshes the Records list. */
+export function useSaveLabReportToRecords(id: string) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: () => labsApi.saveLabReportToRecords(id),
+    onSuccess: () => void qc.invalidateQueries({ queryKey: ['records'] }),
+  });
+}
+
 export const labsKey = (city?: string) => ['labs', city ?? 'all'] as const;
 export const labKey = (slug: string) => ['lab', slug] as const;
 export const myLabBookingsKey = ['lab-bookings'] as const;

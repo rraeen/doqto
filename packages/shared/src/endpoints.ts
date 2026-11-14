@@ -93,6 +93,8 @@ export const ENDPOINTS = {
   myLabBookingCancel: (id: string) => `/me/lab-bookings/${id}/cancel`,
   /** `GET`: a short-lived link to the report PDF. */
   myLabBookingReport: (id: string) => `/me/lab-bookings/${id}/report`,
+  /** `POST`: keep a copy of the report in the patient's Records (again, if they deleted it). */
+  myLabBookingToRecords: (id: string) => `/me/lab-bookings/${id}/records`,
   /** The lab's side, in the console. All paths are under `console/workspaces/:id/lab`. */
   consoleLab: {
     catalogue: (id: string) => `/console/workspaces/${id}/lab/catalogue`,

@@ -247,4 +247,87 @@ describe('lab reports in the patient’s Records', () => {
     // Other patients' copies remain; this patient's is gone.
     expect(left.every((r) => String(r.labBookingId) !== b.id)).toBe(true);
   });
+
+  describe('"Save to my Records" for a report that has no copy', () => {
+    const save = (patient: Session, id: string) =>
+      http().post(`/api/v1/me/lab-bookings/${id}/records`).set('Authorization', patient.auth);
+
+    it('copies an older report on request, and asking again changes nothing', async () => {
+      const patient = await login(app);
+      const b = await collected(patient);
+      await http()
+        .put(b.url('report'))
+        .set('Cookie', ownerJar)
+        .attach('file', PDF, pdf)
+        .expect(200);
+      // As if the report was uploaded before copies were made.
+      await db
+        .collection('healthRecords')
+        .deleteMany({ labBookingId: { $exists: true }, title: 'CBC', userId: { $ne: null } });
+      expect((await records(patient)).total).toBe(0);
+
+      const made = (await save(patient, b.id).expect(200)).body as {
+        id: string;
+        source: string;
+        title: string;
+        doctorName: string;
+      };
+      expect(made).toMatchObject({ source: 'lab', title: 'CBC', doctorName: 'Records Test Lab' });
+      expect((await records(patient)).total).toBe(1);
+      const again = (await save(patient, b.id).expect(200)).body as { id: string };
+      expect(again.id).toBe(made.id);
+      expect((await records(patient)).total).toBe(1);
+      // The saved file opens.
+      await http()
+        .get(`/api/v1/me/records/${made.id}/file`)
+        .set('Authorization', patient.auth)
+        .expect(200);
+    });
+
+    it('brings back a copy the patient deleted, and a later replacement then updates it', async () => {
+      const patient = await login(app);
+      const b = await collected(patient);
+      await http()
+        .put(b.url('report'))
+        .set('Cookie', ownerJar)
+        .attach('file', PDF, pdf)
+        .expect(200);
+      const id = (await records(patient)).items[0]!.id;
+      await http()
+        .delete(`/api/v1/me/records/${id}`)
+        .set('Authorization', patient.auth)
+        .expect(204);
+      await http()
+        .put(b.url('report'))
+        .set('Cookie', ownerJar)
+        .attach('file', PDF, pdf)
+        .expect(200);
+      expect((await records(patient)).total).toBe(0);
+
+      await save(patient, b.id).expect(200);
+      expect((await records(patient)).total).toBe(1);
+      await http()
+        .put(b.url('report'))
+        .set('Cookie', ownerJar)
+        .attach('file', PNG, { filename: 'c.png', contentType: 'image/png' })
+        .expect(200);
+      const page = await records(patient);
+      expect(page.total).toBe(1);
+      expect(page.items[0]!.file.contentType).toBe('image/png');
+    });
+
+    it('is not available for another patient’s booking or one with no report yet', async () => {
+      const patient = await login(app);
+      const other = await login(app);
+      const b = await collected(patient);
+      await save(patient, b.id).expect(404);
+      await http()
+        .put(b.url('report'))
+        .set('Cookie', ownerJar)
+        .attach('file', PDF, pdf)
+        .expect(200);
+      await save(other, b.id).expect(404);
+      await http().post(`/api/v1/me/lab-bookings/${b.id}/records`).expect(401);
+    });
+  });
 });

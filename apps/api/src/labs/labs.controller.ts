@@ -1,5 +1,6 @@
 import {
   LAB_REPORT_MAX_BYTES,
+  type HealthRecord,
   type LabBooking,
   type LabBookingList,
   type LabCatalogue,
@@ -32,7 +33,11 @@ import { Throttle } from '@nestjs/throttler';
 import type { AuthUser } from '../auth/auth.types';
 import { CurrentUser, Public } from '../auth/decorators';
 import { requireFile, SingleFile, type UploadedBlob } from '../common/http/upload';
-import { ConsoleAuthGuard, CurrentConsoleUser, type ConsoleUser } from '../console-auth/console-auth.guard';
+import {
+  ConsoleAuthGuard,
+  CurrentConsoleUser,
+  type ConsoleUser,
+} from '../console-auth/console-auth.guard';
 import { ConsoleLabService } from './console-lab.service';
 import { LabsService } from './labs.service';
 
@@ -93,6 +98,13 @@ export class MyLabBookingsController {
   report(@CurrentUser() user: AuthUser, @Param('id') id: string): Promise<LabReportLink> {
     return this.labs.reportLink(user.id, id);
   }
+
+  /** Keep a copy of the report in the patient's Records (again, if they deleted it). */
+  @Post(':id/records')
+  @HttpCode(HttpStatus.OK)
+  saveToRecords(@CurrentUser() user: AuthUser, @Param('id') id: string): Promise<HealthRecord> {
+    return this.labs.saveReportToRecords(user.id, id);
+  }
 }
 
 /**
@@ -107,7 +119,10 @@ export class ConsoleLabController {
   constructor(private readonly lab: ConsoleLabService) {}
 
   @Get('catalogue')
-  catalogue(@CurrentConsoleUser() u: ConsoleUser, @Param('unitId') unitId: string): Promise<LabCatalogue> {
+  catalogue(
+    @CurrentConsoleUser() u: ConsoleUser,
+    @Param('unitId') unitId: string,
+  ): Promise<LabCatalogue> {
     return this.lab.catalogue(u.id, unitId);
   }
 
@@ -149,7 +164,10 @@ export class ConsoleLabController {
   }
 
   @Get('collectors')
-  collectors(@CurrentConsoleUser() u: ConsoleUser, @Param('unitId') unitId: string): Promise<LabCollectors> {
+  collectors(
+    @CurrentConsoleUser() u: ConsoleUser,
+    @Param('unitId') unitId: string,
+  ): Promise<LabCollectors> {
     return this.lab.collectors(u.id, unitId);
   }
 

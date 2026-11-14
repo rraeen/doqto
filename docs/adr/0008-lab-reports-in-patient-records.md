@@ -18,7 +18,7 @@ Patients expected a lab report to appear in Records. The owner's position: stori
 3. **Nobody else sees it.** The copy is visible only to the patient. Doqto does not share records with doctors, labs, clinics, pharmacies or advertisers, and does not read the files. The lab keeps the report it made on its own booking; that is the lab's record, not a share from Records.
 4. **The patient can delete it at any time.** Deleting the copy removes the file and the record from Doqto. It is not re-created if the lab later replaces the report (the booking remembers the choice). The report stays downloadable from the lab booking, which is the lab's service record; the delete message says so.
 5. **Account deletion** deletes all records and their files, including these copies.
-6. Only reports uploaded **after** this change are copied. Existing reports are not copied in bulk, because that would store health data for people who were not told.
+6. Only reports uploaded **after** this change are copied automatically. Existing reports are not copied in bulk, because that would store health data for people who were not told. A patient can ask for a copy of any report, old or deleted, with **Save a copy in my Records** on the lab booking page; asking overrides the remembered deletion.
 7. A copy that cannot be made (the patient is at the 500-record limit, storage fails) never blocks the lab's upload; it is logged without any content.
 8. Lab report upload stays behind `LAB_REPORTS_ENABLED` (on in demo, off in live until the points below are confirmed).
 

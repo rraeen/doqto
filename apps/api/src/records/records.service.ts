@@ -19,6 +19,17 @@ import { AppConfig } from '../config/app-config.service';
 import { EXTENSION_BY_TYPE, STORAGE_PROVIDER, type StorageProvider } from '../integrations';
 import { HealthRecordDoc, HealthRecordDocument } from './record.schema';
 
+/** What a copy of a lab report needs. */
+export interface LabReportCopy {
+  userId: Types.ObjectId;
+  labBookingId: Types.ObjectId;
+  labName: string;
+  labCity: string;
+  testNames: string[];
+  date: string;
+  file: UploadedBlob;
+}
+
 const escapeRegex = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 const LINK_TTL_SECONDS = 300;
 
@@ -197,82 +208,102 @@ export class RecordsService {
   }
 
   /**
+   * The patient asked for a copy of a lab report (a report from before copies were made, or one they
+   * deleted and want back). Their request overrides the remembered deletion. Errors are shown to
+   * them, not hidden: a full Records list is a conflict.
+   */
+  async saveLabReportOnRequest(input: LabReportCopy): Promise<HealthRecord> {
+    await this.labBookings
+      .updateOne({ _id: input.labBookingId }, { $set: { recordOptOut: false } })
+      .exec();
+    await this.copyLabReport(input, true);
+    const made = await this.records.findOne({ labBookingId: input.labBookingId }).exec();
+    if (!made) throw AppException.notFound('Record not found');
+    return toRecord(made);
+  }
+
+  /**
    * A lab sent a report: keep a copy in the patient's Records (ADR 0008). A replaced report updates
    * the copy. Nothing is made when the patient deleted the copy before, or has no room left.
    * Never throws into the lab's upload: the report itself is already saved.
    */
-  async saveLabReport(input: {
-    userId: Types.ObjectId;
-    labBookingId: Types.ObjectId;
-    labName: string;
-    labCity: string;
-    testNames: string[];
-    date: string;
-    file: UploadedBlob;
-  }): Promise<void> {
+  async saveLabReport(input: LabReportCopy): Promise<void> {
     try {
       const booking = await this.labBookings
         .findById(input.labBookingId, { recordOptOut: 1 })
         .exec();
       if (!booking || booking.recordOptOut) return;
-      const userId = input.userId.toHexString();
-      const ext = EXTENSION_BY_TYPE[input.file.mimetype] ?? 'bin';
-      const existing = await this.records.findOne({ labBookingId: input.labBookingId }).exec();
-      if (existing) {
-        const stored = await this.storage.putPrivate({
-          key: `records/${userId}/${existing._id.toHexString()}.${ext}`,
-          body: input.file.buffer,
-          contentType: input.file.mimetype,
-        });
-        const oldKey = existing.file.key;
-        existing.file = {
-          key: stored.key,
-          name: cleanFileName(input.file.originalname, `lab-report.${ext}`),
-          contentType: stored.contentType,
-          sizeBytes: stored.size,
-        };
-        await existing.save();
-        if (oldKey !== stored.key) await this.storage.deletePrivate(oldKey).catch(() => undefined);
-        return;
-      }
-      if ((await this.records.countDocuments({ userId: input.userId }).exec()) >= RECORDS_MAX) {
-        this.logger.warn('A lab report was not copied to Records: the patient is at the limit');
-        return;
-      }
-      const _id = new Types.ObjectId();
-      const stored = await this.storage.putPrivate({
-        key: `records/${userId}/${_id.toHexString()}.${ext}`,
-        body: input.file.buffer,
-        contentType: input.file.mimetype,
-      });
-      try {
-        await this.records.create({
-          _id,
-          userId: input.userId,
-          kind: 'lab',
-          visitType: 'OP',
-          title: (input.testNames.join(', ') || 'Lab report').slice(0, 120),
-          doctorName: input.labName.slice(0, 120),
-          facility: input.labCity.slice(0, 120),
-          date: input.date,
-          status: 'completed',
-          labBookingId: input.labBookingId,
-          file: {
-            key: stored.key,
-            name: cleanFileName(input.file.originalname, `lab-report.${ext}`),
-            contentType: stored.contentType,
-            sizeBytes: stored.size,
-          },
-          isDemo: this.config.isDemo,
-        });
-      } catch (e) {
-        await this.storage.deletePrivate(stored.key).catch(() => undefined);
-        throw e;
-      }
+      await this.copyLabReport(input, false);
     } catch (e) {
       this.logger.warn(
         `Could not copy a lab report to Records: ${e instanceof Error ? e.name : 'error'}`,
       );
+    }
+  }
+
+  /** Makes or updates the copy. With `loud`, a full Records list is an error instead of a skip. */
+  private async copyLabReport(input: LabReportCopy, loud: boolean): Promise<void> {
+    const userId = input.userId.toHexString();
+    const ext = EXTENSION_BY_TYPE[input.file.mimetype] ?? 'bin';
+    const fileName = cleanFileName(input.file.originalname, `lab-report.${ext}`);
+    const existing = await this.records.findOne({ labBookingId: input.labBookingId }).exec();
+    if (existing) {
+      const stored = await this.storage.putPrivate({
+        key: `records/${userId}/${existing._id.toHexString()}.${ext}`,
+        body: input.file.buffer,
+        contentType: input.file.mimetype,
+      });
+      const oldKey = existing.file.key;
+      existing.file = {
+        key: stored.key,
+        name: fileName,
+        contentType: stored.contentType,
+        sizeBytes: stored.size,
+      };
+      await existing.save();
+      if (oldKey !== stored.key) await this.storage.deletePrivate(oldKey).catch(() => undefined);
+      return;
+    }
+    if ((await this.records.countDocuments({ userId: input.userId }).exec()) >= RECORDS_MAX) {
+      if (loud) {
+        throw new AppException(
+          HttpStatus.CONFLICT,
+          'CONFLICT',
+          `You can keep up to ${RECORDS_MAX} records. Delete some to add more.`,
+        );
+      }
+      this.logger.warn('A lab report was not copied to Records: the patient is at the limit');
+      return;
+    }
+    const _id = new Types.ObjectId();
+    const stored = await this.storage.putPrivate({
+      key: `records/${userId}/${_id.toHexString()}.${ext}`,
+      body: input.file.buffer,
+      contentType: input.file.mimetype,
+    });
+    try {
+      await this.records.create({
+        _id,
+        userId: input.userId,
+        kind: 'lab',
+        visitType: 'OP',
+        title: (input.testNames.join(', ') || 'Lab report').slice(0, 120),
+        doctorName: input.labName.slice(0, 120),
+        facility: input.labCity.slice(0, 120),
+        date: input.date,
+        status: 'completed',
+        labBookingId: input.labBookingId,
+        file: {
+          key: stored.key,
+          name: fileName,
+          contentType: stored.contentType,
+          sizeBytes: stored.size,
+        },
+        isDemo: this.config.isDemo,
+      });
+    } catch (e) {
+      await this.storage.deletePrivate(stored.key).catch(() => undefined);
+      throw e;
     }
   }
 

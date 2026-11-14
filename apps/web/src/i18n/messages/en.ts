@@ -54,6 +54,9 @@ const en = {
     note: 'Anything the lab should know (optional)',
     submit: 'Send request',
     inRecords: 'Doqto keeps a copy in your Records, unless you deleted it.',
+    saveToRecords: 'Save a copy in my Records',
+    savedToRecords: 'Saved in your Records.',
+    saveToRecordsFailed: 'Could not save to Records. Please try again.',
     openRecords: 'Open Records',
     recordsNote:
       'When the lab sends your report, Doqto also keeps a copy in your Records. Only you can see it, we do not share it with anyone, and you can delete it any time.',
