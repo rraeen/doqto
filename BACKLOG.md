@@ -385,7 +385,7 @@ Size: **S** is about half a day, **M** is one to two days. "Deps" lists stories 
 
 **BE-33 Eligibility.** `GET /reviews/eligibility` lists appointments that are verified, past `reviewUnlockAt` and within 30 days, plus when the rest unlock; creating a review before unlock is rejected.
 
-**BE-34 Submit and score.** `POST /reviews` validates five 1 to 5 ratings, recommend, visit reason from a non-clinical list, optional text 20 to 1000 chars; runs every rule-based signal from TDD 5.5; bands under 40 publish, 40 to 69 publish with `countsInSummary: false`, 70+ held; earlier reviews by the same patient for the same doctor marked superseded; edit limits per TDD 5.2.
+**BE-34 Submit and score.** `POST /reviews` validates five 1 to 5 ratings, recommend, visit reason from a non-clinical list, optional text 20 to 1000 chars; runs every rule-based signal from TDD 5.5; every review is held for admin approval (ADR 0009; originally bands under 40 publish, 40 to 69 publish with `countsInSummary: false`, 70+ held); earlier reviews by the same patient for the same doctor marked superseded; edit limits per TDD 5.2.
 
 **BE-35 Rating summary job.** Recomputes `ratingSummary` from published, counted, non-superseded reviews with the Bayesian formula (C = 10, city mean, 12-month recency half-life); fewer than 5 counted shows "New on Doqto"; never written by any doctor-callable API (test).
 
