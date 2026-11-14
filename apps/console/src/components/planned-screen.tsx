@@ -18,9 +18,8 @@ export function PlannedScreen({ type, area }: { type: WorkspaceType; area: AreaK
       <PlannedPanel
         icon={item?.icon}
         title={t('common.plannedNote')}
-        phase={
-          <StatusChip tone="info">{t('common.planned', { phase: item?.phase ?? '' })}</StatusChip>
-        }
+        description={type === 'pharmacy' ? t('common.pharmacyNote') : undefined}
+        phase={<StatusChip tone="info">{t('common.planned')}</StatusChip>}
       />
     </>
   );

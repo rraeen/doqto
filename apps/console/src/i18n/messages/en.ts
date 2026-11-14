@@ -9,8 +9,10 @@ const en = {
     goHome: 'Go to the console home',
     somethingWrong: 'Something went wrong.',
     retry: 'Try again',
-    planned: 'Planned for phase {phase}',
-    plannedNote: 'This screen is not built yet. Nothing here is real data.',
+    planned: 'Coming soon',
+    plannedNote: 'This screen is not open yet. Nothing here is real data.',
+    pharmacyNote:
+      'Pharmacy ordering opens after clinics and labs are live. Your application, approval status and staff logins already work.',
     signOut: 'Sign out',
     allServices: 'All services',
     loading: 'Loading…',

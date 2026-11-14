@@ -1,4 +1,6 @@
 import { PERMISSIONS_BY_KIND } from '@doqto/shared';
+import { existsSync } from 'node:fs';
+import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import {
   AREA_PERMISSION,
@@ -120,5 +122,25 @@ describe('what a staff member may open', () => {
     expect(areaAt('clinic', '/clinic/queue/')?.key).toBe('queue');
     expect(areaAt('lab', '/lab/bookings/abc')?.key).toBe('labBookings');
     expect(areaAt('lab', '/lab/unknown')).toBeUndefined();
+  });
+});
+
+describe('the menus', () => {
+  it('only link to screens that exist, for every kind of service', () => {
+    const missing: string[] = [];
+    for (const type of workspaceTypes) {
+      for (const a of areasOf(type)) {
+        const page = join(
+          process.cwd(),
+          'src',
+          'app',
+          '(app)',
+          ...a.href.split('/').filter(Boolean),
+          'page.tsx',
+        );
+        if (!existsSync(page)) missing.push(a.href);
+      }
+    }
+    expect(missing).toEqual([]);
   });
 });
