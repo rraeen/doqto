@@ -704,6 +704,9 @@ const en = {
     offlineTitle: 'You are offline',
     offlineBody: 'Check your internet connection. Pages you opened before may still work.',
     offlineRetry: 'Try again',
+    offlineWorksTitle: 'What still works without internet',
+    offlineWorks: 'Your upcoming visits and their visit codes, saved on this phone (shown below).',
+    offlineNeeds: 'Search, booking, messages and records need a connection.',
   },
   install: {
     title: 'Get the Doqto app',

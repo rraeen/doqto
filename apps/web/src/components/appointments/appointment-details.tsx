@@ -16,6 +16,7 @@ import { Badge } from '@/components/ui/badge';
 import { buttonVariants } from '@/components/ui/button';
 import { EmptyState } from '@/components/ui/empty-state';
 import { Skeleton } from '@/components/ui/skeleton';
+import { LoadError } from '@/components/ui/load-error';
 import { useI18n } from '@/i18n/provider';
 import { STATUS_LABEL, STATUS_TONE, type AppointmentCardData } from '@/lib/appointments-view';
 import { formatRupees } from '@/lib/money';
@@ -80,7 +81,7 @@ function Row({ icon: Icon, children }: { icon: typeof MapPin; children: React.Re
 export function AppointmentDetails({ id }: { id: string }) {
   const { t, locale } = useI18n();
   const tag = locale === 'hi' ? 'hi-IN' : 'en-IN';
-  const { me, all, isPending } = useAppointments();
+  const { me, all, isPending, error, retry } = useAppointments();
   const whenOf = useWhen();
   const a = all.find((x) => x.id === id);
 
@@ -92,6 +93,7 @@ export function AppointmentDetails({ id }: { id: string }) {
       </div>
     );
   }
+  if (error) return <LoadError error={error} onRetry={retry} />;
   if (!me.data) {
     return (
       <EmptyState

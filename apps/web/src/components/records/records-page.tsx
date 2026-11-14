@@ -25,6 +25,7 @@ import { Button, buttonVariants } from '@/components/ui/button';
 import { ConfirmSheet } from '@/components/ui/confirm-sheet';
 import { EmptyState } from '@/components/ui/empty-state';
 import { Skeleton } from '@/components/ui/skeleton';
+import { LoadError } from '@/components/ui/load-error';
 import { toast } from '@/components/ui/toast';
 import { useI18n } from '@/i18n/provider';
 import { env } from '@/lib/env';
@@ -221,6 +222,8 @@ export function RecordsPage() {
         ))}
       </div>
     );
+  } else if (me.isError) {
+    body = <LoadError error={me.error} onRetry={() => void me.refetch()} />;
   } else if (!signedIn) {
     body = (
       <EmptyState

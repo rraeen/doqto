@@ -9,6 +9,7 @@ import { Avatar } from '@/components/ui/avatar';
 import { Button, buttonVariants } from '@/components/ui/button';
 import { EmptyState } from '@/components/ui/empty-state';
 import { Skeleton } from '@/components/ui/skeleton';
+import { LoadError } from '@/components/ui/load-error';
 import { toast } from '@/components/ui/toast';
 import { useI18n } from '@/i18n/provider';
 import { cn } from '@/lib/cn';
@@ -118,6 +119,7 @@ export function ChatView({ id, specialties }: { id: string; specialties: Record<
   if (me.isPending || (signedIn && state === 'loading')) {
     return <Skeleton className="h-[28rem] w-full rounded-xl" aria-busy />;
   }
+  if (me.isError) return <LoadError error={me.error} onRetry={() => void me.refetch()} />;
   if (!signedIn) {
     return (
       <EmptyState

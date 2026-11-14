@@ -24,6 +24,7 @@ import Link from 'next/link';
 import { Button, buttonVariants } from '@/components/ui/button';
 import { EmptyState } from '@/components/ui/empty-state';
 import { Skeleton } from '@/components/ui/skeleton';
+import { LoadError } from '@/components/ui/load-error';
 import { useI18n } from '@/i18n/provider';
 import type { AppointmentCardData } from '@/lib/appointments-view';
 import { cn } from '@/lib/cn';
@@ -228,7 +229,7 @@ function Detail({ a }: { a: AppointmentCardData }) {
 
 export function PrescriptionView({ id }: { id: string }) {
   const { t } = useI18n();
-  const { me, all, isPending } = useAppointments();
+  const { me, all, isPending, error, retry } = useAppointments();
   const appointment = all.find((x) => x.id === id);
 
   let body;
@@ -239,6 +240,8 @@ export function PrescriptionView({ id }: { id: string }) {
         <Skeleton className="h-48 w-full rounded-xl" />
       </div>
     );
+  } else if (error) {
+    body = <LoadError error={error} onRetry={retry} />;
   } else if (!me.data) {
     body = (
       <EmptyState

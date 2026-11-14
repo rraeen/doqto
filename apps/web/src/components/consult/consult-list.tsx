@@ -8,6 +8,7 @@ import { Avatar } from '@/components/ui/avatar';
 import { buttonVariants } from '@/components/ui/button';
 import { EmptyState } from '@/components/ui/empty-state';
 import { Skeleton } from '@/components/ui/skeleton';
+import { LoadError } from '@/components/ui/load-error';
 import { useI18n } from '@/i18n/provider';
 import { cn } from '@/lib/cn';
 import { useChats } from '@/lib/chat';
@@ -110,6 +111,8 @@ export function ConsultList({ specialties }: { specialties: Record<string, strin
         ))}
       </div>
     );
+  } else if (me.isError) {
+    body = <LoadError error={me.error} onRetry={() => void me.refetch()} />;
   } else if (!signedIn) {
     body = (
       <EmptyState
@@ -126,7 +129,7 @@ export function ConsultList({ specialties }: { specialties: Record<string, strin
       />
     );
   } else if (chats.isError) {
-    body = <EmptyState icon={MessageCircle} title={t('consult.loadFailed')} />;
+    body = <LoadError error={chats.error} onRetry={() => void chats.refetch()} />;
   } else if (items.length === 0) {
     body = (
       <EmptyState

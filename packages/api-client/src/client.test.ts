@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { createApiClient } from './client';
-import { ApiError, ContractError } from './errors';
+import { ApiError, ContractError, isNetworkError, isTimeoutError } from './errors';
 import { z } from 'zod';
 
 const schema = z.object({ ok: z.literal(true) });
@@ -62,5 +62,38 @@ describe('createApiClient', () => {
     await expect(api.apiRequest('/x', { schema })).resolves.toEqual({ ok: true });
     expect(fetchMock).toHaveBeenCalledTimes(3);
     expect(String(fetchMock.mock.calls[1]?.[0])).toContain('/console/auth/refresh');
+  });
+
+  it('gives up on a connection that never answers, as a network error the screen can retry', async () => {
+    vi.useFakeTimers();
+    vi.spyOn(globalThis, 'fetch').mockImplementation(
+      (_url, init) =>
+        new Promise((_resolve, reject) => {
+          init?.signal?.addEventListener('abort', () => reject(init.signal?.reason));
+        }),
+    );
+    const client = createApiClient({ apiUrl: '/api/v1', timeoutMs: 5_000 });
+    const result = client.apiRequest('/me', { schema }).catch((e: unknown) => e);
+    await vi.advanceTimersByTimeAsync(5_001);
+    const err = await result;
+    expect(isTimeoutError(err)).toBe(true);
+    expect(isNetworkError(err)).toBe(true);
+    vi.useRealTimers();
+  });
+
+  it('does not call a person-cancelled request a timeout', async () => {
+    vi.spyOn(globalThis, 'fetch').mockImplementation(
+      (_url, init) =>
+        new Promise((_resolve, reject) => {
+          init?.signal?.addEventListener('abort', () => reject(init.signal?.reason));
+        }),
+    );
+    const client = createApiClient({ apiUrl: '/api/v1' });
+    const stop = new AbortController();
+    const result = client
+      .apiRequest('/me', { schema, signal: stop.signal })
+      .catch((e: unknown) => e);
+    stop.abort(new DOMException('cancelled', 'AbortError'));
+    expect(isTimeoutError(await result)).toBe(false);
   });
 });

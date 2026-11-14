@@ -11,6 +11,7 @@ import { Button, buttonVariants } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
 import { EmptyState } from '@/components/ui/empty-state';
 import { Field, Input, Textarea, inputClass } from '@/components/ui/input';
+import { LoadError } from '@/components/ui/load-error';
 import { Skeleton } from '@/components/ui/skeleton';
 import { toast } from '@/components/ui/toast';
 import { useI18n } from '@/i18n/provider';
@@ -93,6 +94,10 @@ export function LabProfile({ slug }: { slug: string }) {
         <Skeleton className="h-64 w-full rounded-3xl" />
       </div>
     );
+  }
+  // A lab that cannot be loaded is not "no labs": say so and offer a retry. Only a 404 is "not found".
+  if (lab.isError && !(isApiError(lab.error) && lab.error.status === 404)) {
+    return <LoadError error={lab.error} onRetry={() => void lab.refetch()} />;
   }
   if (lab.isError || !lab.data) {
     return (

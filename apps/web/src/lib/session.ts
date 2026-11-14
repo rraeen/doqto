@@ -3,7 +3,7 @@
 import type { Me } from '@doqto/shared';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { authApi } from './api/lazy';
-import { isApiError } from './api/errors';
+import { isApiError, isTimeoutError } from './api/errors';
 import { clearOfflineVisits } from './offline-card';
 
 export const meQueryKey = ['me'] as const;
@@ -21,6 +21,12 @@ export function useMe() {
       }
     },
     staleTime: 5 * 60_000,
+    // After a failed check (server down, no network) do not ask again every time another part of
+    // the screen mounts: each ask turns the query back into "loading" and blanks the page. The
+    // person retries with a button, or the next focus of the tab.
+    retryOnMount: false,
+    // One more try is enough for the check that gates the whole app; the person can retry by hand.
+    retry: (count, err) => count < 1 && !isApiError(err) && !isTimeoutError(err),
   });
 }
 

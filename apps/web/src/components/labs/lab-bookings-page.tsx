@@ -7,6 +7,7 @@ import { Badge } from '@/components/ui/badge';
 import { buttonVariants } from '@/components/ui/button';
 import { EmptyState } from '@/components/ui/empty-state';
 import { Skeleton } from '@/components/ui/skeleton';
+import { LoadError } from '@/components/ui/load-error';
 import { useI18n } from '@/i18n/provider';
 import { useMyLabBookings } from '@/lib/labs';
 import { formatRupees } from '@/lib/money';
@@ -78,6 +79,8 @@ export function LabBookingsPage() {
           <Skeleton className="h-24 w-full rounded-3xl" />
           <Skeleton className="h-24 w-full rounded-3xl" />
         </div>
+      ) : me.isError ? (
+        <LoadError error={me.error} onRetry={() => void me.refetch()} />
       ) : !me.data ? (
         <EmptyState
           icon={LogIn}
@@ -89,9 +92,7 @@ export function LabBookingsPage() {
           }
         />
       ) : list.isError ? (
-        <p role="alert" className="text-sm text-danger">
-          {t('common.somethingWrong')}
-        </p>
+        <LoadError error={list.error} onRetry={() => void list.refetch()} />
       ) : (list.data?.items.length ?? 0) === 0 ? (
         <EmptyState
           icon={FlaskConical}

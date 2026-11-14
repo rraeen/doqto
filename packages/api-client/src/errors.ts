@@ -28,9 +28,14 @@ export function isApiError(err: unknown, code?: ErrorCode): err is ApiError {
   return err instanceof ApiError && (code === undefined || err.code === code);
 }
 
-/** Network failure (offline, DNS, CORS) before any HTTP response. */
+/** The request took longer than the client waits (a very slow or hung connection). */
+export function isTimeoutError(err: unknown): boolean {
+  return err instanceof Error && err.name === 'TimeoutError';
+}
+
+/** Network failure (offline, DNS, CORS, or too slow to answer) before any HTTP response. */
 export function isNetworkError(err: unknown): boolean {
-  return err instanceof TypeError;
+  return err instanceof TypeError || isTimeoutError(err);
 }
 
 export function detailNumber(err: ApiError, key: string): number | undefined {

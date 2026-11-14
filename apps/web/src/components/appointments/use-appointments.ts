@@ -57,5 +57,8 @@ export function useAppointments() {
     all,
     sample,
     isPending: me.isPending || Boolean(me.data && list.isPending),
+    /** Set when the session check or the list failed and there is nothing else to show. */
+    error: all.length === 0 && (me.isError || list.isError) ? (me.isError ? me.error : list.error) : null,
+    retry: () => void (me.isError ? me.refetch() : list.refetch()),
   };
 }

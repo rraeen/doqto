@@ -17,6 +17,13 @@ export default async function OfflinePage() {
         <h1 className="text-2xl font-bold text-ink md:text-3xl">{t('pwa.offlineTitle')}</h1>
         <p className="mx-auto max-w-sm text-ink-muted">{t('pwa.offlineBody')}</p>
       </div>
+      <section className="mx-auto max-w-sm space-y-2 text-left">
+        <h2 className="text-base font-bold text-ink">{t('pwa.offlineWorksTitle')}</h2>
+        <ul className="list-disc space-y-1 pl-5 text-sm text-ink-muted">
+          <li>{t('pwa.offlineWorks')}</li>
+          <li>{t('pwa.offlineNeeds')}</li>
+        </ul>
+      </section>
       {/* Saved visits show up once scripts load; the page is still fine without them. */}
       <OfflineVisits />
       {/* A plain link on purpose: this page must work when no scripts have loaded. */}

@@ -7,6 +7,7 @@ import { Button, buttonVariants } from '@/components/ui/button';
 import { ConfirmSheet } from '@/components/ui/confirm-sheet';
 import { EmptyState } from '@/components/ui/empty-state';
 import { Skeleton } from '@/components/ui/skeleton';
+import { LoadError } from '@/components/ui/load-error';
 import { toast } from '@/components/ui/toast';
 import { useI18n } from '@/i18n/provider';
 import { downloadLabReport, useCancelLabBooking, useMyLabBooking } from '@/lib/labs';
@@ -32,6 +33,7 @@ export function LabBookingDetails({ id }: { id: string }) {
       </div>
     );
   }
+  if (me.isError) return <LoadError error={me.error} onRetry={() => void me.refetch()} />;
   if (!me.data) {
     return (
       <EmptyState

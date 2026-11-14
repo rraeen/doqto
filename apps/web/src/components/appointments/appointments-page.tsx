@@ -27,6 +27,7 @@ import { Badge } from '@/components/ui/badge';
 import { Button, buttonVariants } from '@/components/ui/button';
 import { EmptyState } from '@/components/ui/empty-state';
 import { Skeleton } from '@/components/ui/skeleton';
+import { LoadError } from '@/components/ui/load-error';
 import { useI18n } from '@/i18n/provider';
 import {
   STATUS_LABEL,
@@ -212,7 +213,7 @@ function Tabs({
 
 export function AppointmentsPage() {
   const { t } = useI18n();
-  const { me, all, isPending } = useAppointments();
+  const { me, all, isPending, error, retry } = useAppointments();
   const params = useSearchParams();
   const [tabPicked, setTab] = useState<AppointmentTab>('upcoming');
   // `?q=` opens the list already filtered, e.g. by a doctor's id (from the Home page).
@@ -238,6 +239,8 @@ export function AppointmentsPage() {
         ))}
       </div>
     );
+  } else if (error) {
+    body = <LoadError error={error} onRetry={retry} />;
   } else if (!me.data) {
     body = (
       <EmptyState

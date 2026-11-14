@@ -6,6 +6,7 @@ import { NotificationsBell } from '@/components/shell/notifications-bell';
 import { AppFooter } from '@/components/shell/app-footer';
 import { AppHeader } from '@/components/shell/app-header';
 import { PatientNav, PatientTopNav } from '@/components/shell/navs';
+import { Skeleton } from '@/components/ui/skeleton';
 import { useMe } from '@/lib/session';
 import { HomeDashboard } from './home-dashboard';
 import { MobilePatientHeader } from '@/components/shell/mobile-patient-header';
@@ -38,7 +39,14 @@ function SignedInHome() {
 export function HomeSwitch({ landing }: { landing: ReactNode }) {
   const me = useMe();
   if (me.isPending) {
-    return <div className="min-h-dvh bg-surface" aria-busy aria-live="polite" />;
+    // Checking the session: a skeleton, never an empty screen.
+    return (
+      <div className="min-h-dvh space-y-4 bg-surface px-4 pt-24" aria-busy aria-live="polite">
+        <Skeleton className="h-12 w-2/3" />
+        <Skeleton className="h-40 w-full rounded-3xl" />
+        <Skeleton className="h-28 w-full rounded-3xl" />
+      </div>
+    );
   }
   if (!me.data) return landing;
   return <SignedInHome />;

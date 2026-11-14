@@ -23,6 +23,11 @@ export interface ApiClientConfig {
    * rewrite on the demo deployment).
    */
   apiUrl: string;
+  /**
+   * How long to wait for an answer before giving up, so a hung connection turns into an error the
+   * screen can show with a retry. Uploads wait three times as long. Default 20 seconds.
+   */
+  timeoutMs?: number;
   /** localStorage key that the tab which last rotated the refresh cookie writes to. */
   refreshMarkKey?: string;
   /** Web Lock name shared by the tabs of one origin while a refresh runs. */
@@ -140,6 +145,19 @@ export function createApiClient(config: ApiClientConfig): ApiClient {
   }
 
   async function apiRequest<T>(path: string, opts: RequestOptions<T>): Promise<T> {
+    // One clock for the whole call (a refresh and the retry after it included). Not
+    // `AbortSignal.any`/`timeout`: older Android browsers do not have them.
+    const controller = new AbortController();
+    const waitMs = (config.timeoutMs ?? 20_000) * (opts.formData ? 3 : 1);
+    const timer = setTimeout(() => {
+      const timedOut = new Error('The request took too long');
+      timedOut.name = 'TimeoutError';
+      controller.abort(timedOut);
+    }, waitMs);
+    const callerAborted = () => controller.abort(opts.signal?.reason);
+    if (opts.signal?.aborted) callerAborted();
+    else opts.signal?.addEventListener('abort', callerAborted, { once: true });
+
     const send = () =>
       fetch(buildUrl(path, opts.query), {
         method: opts.method ?? 'GET',
@@ -147,20 +165,25 @@ export function createApiClient(config: ApiClientConfig): ApiClient {
         credentials: 'include',
         headers: opts.body === undefined ? undefined : { 'Content-Type': 'application/json' },
         body: opts.formData ?? (opts.body === undefined ? undefined : JSON.stringify(opts.body)),
-        signal: opts.signal,
+        signal: controller.signal,
       });
 
-    const sentAt = Date.now();
-    let res = await send();
-    if (res.status === 401 && !opts.noRefresh && (await refreshSession(sentAt))) {
-      res = await send();
-    }
-    if (!res.ok) throw await toApiError(res);
+    try {
+      const sentAt = Date.now();
+      let res = await send();
+      if (res.status === 401 && !opts.noRefresh && (await refreshSession(sentAt))) {
+        res = await send();
+      }
+      if (!res.ok) throw await toApiError(res);
 
-    const data: unknown = res.status === 204 ? undefined : await res.json();
-    const parsed = opts.schema.safeParse(data);
-    if (!parsed.success) throw new ContractError(path, parsed.error.issues);
-    return parsed.data;
+      const data: unknown = res.status === 204 ? undefined : await res.json();
+      const parsed = opts.schema.safeParse(data);
+      if (!parsed.success) throw new ContractError(path, parsed.error.issues);
+      return parsed.data;
+    } finally {
+      clearTimeout(timer);
+      opts.signal?.removeEventListener('abort', callerAborted);
+    }
   }
 
   return { buildUrl, apiRequest, refreshNow: () => refreshSession(Number.MAX_SAFE_INTEGER) };

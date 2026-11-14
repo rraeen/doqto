@@ -22,6 +22,7 @@ import { useMemo, useState, type ReactNode } from 'react';
 import { useAppointments } from '@/components/appointments/use-appointments';
 import { Button, buttonVariants } from '@/components/ui/button';
 import { EmptyState } from '@/components/ui/empty-state';
+import { LoadError } from '@/components/ui/load-error';
 import { Input } from '@/components/ui/input';
 import { toast } from '@/components/ui/toast';
 import { useI18n } from '@/i18n/provider';
@@ -227,6 +228,8 @@ export function BookingConfirm({ specialties }: { specialties: Record<string, st
       />
     );
   }
+
+  if (me.isError) return <LoadError error={me.error} onRetry={() => void me.refetch()} />;
 
   if (!me.data) {
     return (

@@ -16,6 +16,7 @@ import { PageTitle } from '@/components/shell/page';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import { EmptyState } from '@/components/ui/empty-state';
+import { LoadError } from '@/components/ui/load-error';
 import { Skeleton } from '@/components/ui/skeleton';
 import { useI18n } from '@/i18n/provider';
 import { cn } from '@/lib/cn';
@@ -113,15 +114,7 @@ export function NotificationsPage() {
           ))}
         </div>
       ) : list.isError ? (
-        <EmptyState
-          icon={Bell}
-          title={t('common.somethingWrong')}
-          action={
-            <Button variant="outline" onClick={() => void list.refetch()}>
-              {t('common.retry')}
-            </Button>
-          }
-        />
+        <LoadError error={list.error} onRetry={() => void list.refetch()} />
       ) : items.length === 0 ? (
         <EmptyState
           icon={Bell}
