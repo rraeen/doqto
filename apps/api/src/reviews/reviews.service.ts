@@ -70,6 +70,20 @@ export function toMyReview(r: ReviewDocument, now = Date.now()): MyReview {
     waitedMinutes: r.waitedMinutesReported ?? null,
     state: r.state,
     submittedAt,
+    rejection:
+      r.state === 'hidden' && r.rejection
+        ? { reason: r.rejection.reason, note: r.rejection.note ?? null }
+        : null,
+    reply: r.reply
+      ? {
+          text: r.reply.text,
+          at: r.reply.at.toISOString(),
+          canEditUntil:
+            r.reply.editableUntil && r.reply.editableUntil.getTime() > now
+              ? r.reply.editableUntil.toISOString()
+              : null,
+        }
+      : null,
     editedAt: r.editedAt?.toISOString() ?? null,
     canEditUntil: editable
       ? new Date(r.submittedAt.getTime() + REVIEW_EDIT_DAYS * DAY).toISOString()
@@ -184,7 +198,6 @@ export class ReviewsService {
         countsInSummary: verdict.countsInSummary,
         visitMonth: ended.toISOString().slice(0, 7),
         submittedAt: now,
-        ...(verdict.state === 'published' ? { publishAt: now } : {}),
         fraud: { ...scored, scoredAt: now },
         isDemo: this.config.isDemo,
       });
@@ -237,9 +250,10 @@ export class ReviewsService {
             ...(body.waitedMinutes !== undefined
               ? { waitedMinutesReported: body.waitedMinutes }
               : {}),
-            ...(verdict.state === 'published' ? { publishAt: r.publishAt ?? now } : {}),
           },
           $unset: {
+            // An edit goes back to the admin, so an old rejection no longer applies.
+            rejection: 1,
             ...(body.text ? {} : { text: 1 }),
             ...(body.waitedMinutes !== undefined ? {} : { waitedMinutesReported: 1 }),
           },

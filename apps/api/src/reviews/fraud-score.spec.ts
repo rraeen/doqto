@@ -22,7 +22,7 @@ describe('review scoring (TDD 5.5)', () => {
   it('scores an ordinary review 0 and publishes it counting', () => {
     const r = scoreReview(clean);
     expect(r).toEqual({ score: 0, signals: [] });
-    expect(verdictFor(r.score)).toEqual({ state: 'published', countsInSummary: true });
+    expect(verdictFor(r.score)).toEqual({ state: 'held_for_review', countsInSummary: false });
   });
 
   it('adds points per signal', () => {
@@ -40,11 +40,10 @@ describe('review scoring (TDD 5.5)', () => {
     );
   });
 
-  it('bands: under 40 counts, 40 to 69 shows but weighs nothing, 70 and over is held', () => {
-    expect(verdictFor(39)).toEqual({ state: 'published', countsInSummary: true });
-    expect(verdictFor(40)).toEqual({ state: 'published', countsInSummary: false });
-    expect(verdictFor(69)).toEqual({ state: 'published', countsInSummary: false });
-    expect(verdictFor(70)).toEqual({ state: 'held_for_review', countsInSummary: false });
+  it('the score is only a hint: every review waits for an admin, at any score', () => {
+    for (const score of [0, 39, 40, 69, 70, 100]) {
+      expect(verdictFor(score)).toEqual({ state: 'held_for_review', countsInSummary: false });
+    }
   });
 
   it('holds a review that carries a phone number or a link', () => {

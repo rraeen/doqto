@@ -2,8 +2,9 @@ import type { ReviewRatings } from '@doqto/shared';
 
 /**
  * Rule-based review scoring (TDD 5.5). No machine learning: every signal adds fixed points.
- * Under 40 the review is published and counts; 40 to 69 it is published but counts for nothing
- * until an admin clears it; 70 and over it is held and not shown. Nothing here looks at who a
+ * The score is a hint for the admin who approves each review; it never publishes one. Under 40
+ * a review may count in the doctor's summary once approved; from 40 up it is approved but
+ * counts for nothing until an admin clears it. Nothing here looks at who a
  * doctor is or whether they pay (TDD 5.8): the inputs are the review, the reviewer and the
  * doctor's recent review activity.
  */
@@ -68,11 +69,14 @@ export function scoreReview(i: ScoreInput): ScoreResult {
   return { score, signals };
 }
 
-export type ReviewVerdict = { state: 'published' | 'held_for_review'; countsInSummary: boolean };
+export type ReviewVerdict = { state: 'held_for_review'; countsInSummary: false };
 
-export function verdictFor(score: number): ReviewVerdict {
-  if (score >= FRAUD_HOLD_FROM) return { state: 'held_for_review', countsInSummary: false };
-  return { state: 'published', countsInSummary: score < FRAUD_PUBLISH_BELOW };
+/**
+ * Every review waits for an admin, at any score. The score is only a hint shown in the admin
+ * queue; it never publishes a review.
+ */
+export function verdictFor(_score: number): ReviewVerdict {
+  return { state: 'held_for_review', countsInSummary: false };
 }
 
 // ---------------------------------------------------------------- text similarity
