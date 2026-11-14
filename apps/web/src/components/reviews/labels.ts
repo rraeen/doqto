@@ -1,4 +1,10 @@
-import type { RatingDimension, ReportReason, VisitReason, WouldRecommend } from '@doqto/shared';
+import type {
+  RatingDimension,
+  RejectionReason,
+  ReportReason,
+  VisitReason,
+  WouldRecommend,
+} from '@doqto/shared';
 import type { MessageKey } from '@/i18n/translate';
 
 export const DIMENSION_KEY: Record<RatingDimension, MessageKey> = {
@@ -30,4 +36,13 @@ export const REPORT_KEY: Record<ReportReason, MessageKey> = {
   personal_info: 'reviews.reportPersonal',
   spam: 'reviews.reportSpam',
   other: 'reviews.reportOther',
+};
+
+/** Why the Doqto team did not publish a review, in the patient's words. */
+export const REJECTION_KEY: Record<RejectionReason, MessageKey> = {
+  not_a_visit: 'reviews.rejNotAVisit',
+  personal_info: 'reviews.rejPersonal',
+  abusive: 'reviews.rejAbusive',
+  spam: 'reviews.rejSpam',
+  other: 'reviews.rejOther',
 };

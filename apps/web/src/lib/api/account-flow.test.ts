@@ -1,6 +1,6 @@
 import { setupServer } from 'msw/node';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
-import { mockConfig, resetMockDb } from '@/mocks/db';
+import { mockConfig, putReview, resetMockDb, reviewById } from '@/mocks/db';
 import { handlers } from '@/mocks/handlers';
 import {
   deleteMyAccount,
@@ -55,7 +55,7 @@ describe('account, push and transparency against the contract mocks', { timeout:
   it('exports the profile, visits and reviews, without the visit code', async () => {
     await signIn('+919811300002', 'Asha Devi');
     const open = (await getReviewEligibility()).find((x) => x.state === 'open')!;
-    await createReview({
+    const made = await createReview({
       appointmentId: open.appointmentId,
       ratings: { waitTime: 5, explanation: 5, behaviour: 5, facilities: 5, valueForMoney: 5 },
       wouldRecommend: 'yes',
@@ -71,13 +71,15 @@ describe('account, push and transparency against the contract mocks', { timeout:
   it('deletes the account: signed out for good, name blanked, reviews kept as Verified patient', async () => {
     await signIn('+919811300003', 'Asha Devi');
     const open = (await getReviewEligibility()).find((x) => x.state === 'open')!;
-    await createReview({
+    const made = await createReview({
       appointmentId: open.appointmentId,
       ratings: { waitTime: 5, explanation: 5, behaviour: 5, facilities: 5, valueForMoney: 5 },
       wouldRecommend: 'yes',
       reason: 'checkup',
       text: 'The doctor explained everything clearly and kindly.',
     });
+    // The Doqto team approves it, then the patient deletes the account.
+    putReview({ ...reviewById(made.id)!, state: 'published', publishedAt: new Date().toISOString() });
     await deleteMyAccount();
 
     expect(await codeOf(getMe())).toBe('UNAUTHENTICATED');

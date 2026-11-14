@@ -24,6 +24,7 @@ import { useI18n } from '@/i18n/provider';
 import { cn } from '@/lib/cn';
 import { useNow } from '@/lib/use-now';
 import { DIMENSION_KEY, REASON_KEY, RECOMMEND_KEY } from './labels';
+import { ReviewStatus } from './review-status';
 import { StarRating, StarsStatic } from './star-rating';
 import { reviewEditable, useMyReview, useReviewEligibility, useSubmitReview } from './use-reviews';
 
@@ -227,11 +228,7 @@ export function ReviewPage({ appointmentId }: { appointmentId: string }) {
             <CheckCircle2 className="size-6 text-brand-700" aria-hidden />
             {t('reviews.yourReview')}
           </h1>
-          {existing.state === 'held_for_review' && (
-            <p className="rounded-xl bg-warning-bg px-4 py-2 text-sm font-medium text-warning">
-              {t('reviews.beingChecked')}
-            </p>
-          )}
+          <ReviewStatus review={existing} />
           <ul className="space-y-2">
             {RATING_DIMENSIONS.map((dim) => (
               <li key={dim} className="flex items-center justify-between gap-3 text-sm">
@@ -300,6 +297,7 @@ export function ReviewPage({ appointmentId }: { appointmentId: string }) {
           </p>
         )}
       </header>
+      {existing && <ReviewStatus review={existing} />}
 
       <section className="neu-card space-y-5 rounded-3xl p-5 sm:p-7">
         {RATING_DIMENSIONS.map((dim: RatingDimension) => (

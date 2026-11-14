@@ -123,6 +123,8 @@ export const handlersAccount = [
       waitedMinutes: r.waitedMinutes,
       state: r.state,
       submittedAt: r.submittedAt,
+      rejection: null,
+      reply: null,
       editedAt: r.editedAt,
       canEditUntil: null,
     }));

@@ -1,6 +1,6 @@
 import { setupServer } from 'msw/node';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
-import { mockConfig, resetMockDb } from '@/mocks/db';
+import { mockConfig, putReview, resetMockDb, reviewById } from '@/mocks/db';
 import { handlers } from '@/mocks/handlers';
 import { requestOtp, updateMe, verifyOtp } from './auth';
 import { searchDoctors } from './doctors';
@@ -25,6 +25,12 @@ afterAll(() => {
   mockConfig.seedPastVisits = true;
   server.close();
 });
+
+/** What an admin approval does on the real server: the review goes public. */
+function approve(id: string) {
+  const r = reviewById(id)!;
+  putReview({ ...r, state: 'published', publishedAt: new Date().toISOString() });
+}
 
 async function signIn(phone: string, name?: string) {
   await requestOtp(phone);
@@ -62,16 +68,20 @@ describe('reviews against the contract mocks', { timeout: 30_000 }, () => {
     expect(Date.parse(locked.unlocksAt) - Date.parse(locked.visitEndedAt)).toBe(24 * 3_600_000);
   });
 
-  it('publishes a review of an open visit, once, under first name and last initial', async () => {
+  it('holds a review for the Doqto team, then shows it under first name and last initial once approved', async () => {
     await signIn('+919811200002', 'Asha Devi');
     const open = await find('open');
     const before = await getDoctorReviews(open.doctor.id);
 
     const review = await createReview({ appointmentId: open.appointmentId, ...good });
-    expect(review.state).toBe('published');
+    expect(review).toMatchObject({ state: 'held_for_review', rejection: null, reply: null });
     expect(review.canEditUntil).not.toBeNull();
     expect((await find('reviewed')).reviewId).toBe(review.id);
+    // The patient sees it at once; the public does not until it is approved.
+    expect((await getMyReview(open.appointmentId))?.id).toBe(review.id);
+    expect((await getDoctorReviews(open.doctor.id)).items).toHaveLength(before.items.length);
 
+    approve(review.id);
     const after = await getDoctorReviews(open.doctor.id);
     expect(after.items).toHaveLength(before.items.length + 1);
     expect(after.items[0]).toMatchObject({ reviewerName: 'Asha D.', earlierVisit: false });

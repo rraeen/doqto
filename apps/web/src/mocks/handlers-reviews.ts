@@ -17,7 +17,6 @@ import {
   type ReviewEligibility,
 } from '@doqto/shared';
 import { delay, http, HttpResponse } from 'msw';
-import { looksRisky } from '@/lib/demo-reviews';
 import * as db from './db';
 import { apiError, ok, parseBody, unauthenticated, url } from './respond';
 
@@ -34,6 +33,8 @@ function toMyReview(x: db.MockReview, now: number): MyReview {
     waitedMinutes: x.waitedMinutes,
     state: x.state,
     submittedAt: x.submittedAt,
+    rejection: null,
+    reply: null,
     editedAt: x.editedAt,
     canEditUntil: editable
       ? new Date(Date.parse(x.submittedAt) + REVIEW_EDIT_DAYS * 86_400_000).toISOString()
@@ -110,7 +111,8 @@ export const handlersReviews = [
       );
     }
     const iso = new Date(now).toISOString();
-    const held = looksRisky(body.data.text);
+    // Every review waits for the Doqto team, as it does on the real server.
+    const held = true;
     const review: db.MockReview = {
       id: db.objectIdForMocks(),
       appointmentId: appt.id,
@@ -148,7 +150,8 @@ export const handlersReviews = [
     if (!canEditReview({ submittedAt: existing.submittedAt, editedAt: existing.editedAt, now })) {
       return apiError(409, 'CONFLICT', 'This review can no longer be edited');
     }
-    const held = looksRisky(body.data.text);
+    // Every review waits for the Doqto team, as it does on the real server.
+    const held = true;
     const updated: db.MockReview = {
       ...existing,
       ratings: body.data.ratings,

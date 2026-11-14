@@ -16,7 +16,7 @@ import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tansta
 import { useMemo } from 'react';
 import { useAppointments } from '@/components/appointments/use-appointments';
 import { reviewsApi } from '@/lib/api/lazy';
-import { looksRisky, saveDemoReview, toPublicReview, useDemoReviews } from '@/lib/demo-reviews';
+import { saveDemoReview, toPublicReview, useDemoReviews } from '@/lib/demo-reviews';
 import { env } from '@/lib/env';
 import { sampleReviews, SAMPLE_REVIEWED_SLUG } from '@/lib/sample-reviews';
 import { useMe } from '@/lib/session';
@@ -113,7 +113,10 @@ export function useSubmitReview() {
         reason: body.reason,
         text: body.text ?? null,
         waitedMinutes: body.waitedMinutes ?? null,
-        state: looksRisky(body.text) ? 'held_for_review' : 'published',
+        // Every review waits for the Doqto team, as it does on the real server.
+        state: 'held_for_review',
+        rejection: null,
+        reply: null,
         submittedAt: existing?.submittedAt ?? nowIso,
         editedAt: existing ? nowIso : null,
         canEditUntil: existing
