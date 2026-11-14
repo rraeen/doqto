@@ -9,7 +9,7 @@ The console's "Clinic" service is really one doctor with one practice. Real clin
 ## Decision
 
 1. Keep the **doctor service** as it is, and rename its internal kind from `clinic` to `doctor`.
-2. Add a separate **facility service** (kind `facility`, labelled Clinic or Hospital) that applies, is verified, and owns one or more places.
+2. Add a separate **facility service** (kind `facility`, shown to people as **Hospital / Clinic**) that applies, is verified, and owns one or more places.
 3. Link them with an **affiliation** the doctor accepts, that either side can end, and that carries the doctor's consent for what the facility's front desk may do (`none`, `view`, `queue`, `manage`).
 4. Bookings, queue, chat and reviews stay with the doctor, tagged with the place. Front-desk access is a delegation scoped to one place, checked in one `PlaceAccess` service. Chat, earnings and anything clinical are never delegated.
 5. Public listings are derived from affiliations, never edited by hand.

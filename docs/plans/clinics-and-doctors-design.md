@@ -24,7 +24,7 @@ The usual way this goes wrong is to bolt "many doctors" onto a model that assume
 ## 3. Vocabulary
 
 - **Doctor service** (internal kind `doctor`). One person: registration number, qualifications, profile, photo, own login and staff. Today's console "Clinic" service is this. It is renamed (section 11).
-- **Facility service** (internal kind `facility`, shown as "Clinic" or "Hospital"). A legal entity that applies, is verified by Doqto and owns places. The label is chosen from `facilityType`.
+- **Facility service** (internal kind `facility`, always shown as **Hospital / Clinic** in English, and **अस्पताल / क्लिनिक** in Hindi). A legal entity that applies, is verified by Doqto and owns places. The name is the same for every facility; `facilityType` (clinic, polyclinic, hospital, nursing home) is only a detail on its page.
 - **Place** (existing collection `clinics`). An address where patients are seen: name, address, geo, phone, photos. A doctor's own practice is a place owned by the doctor service; a facility's branch is a place owned by the facility service. The collection keeps its name to avoid a risky rename; the word "place" is used in new code and screens.
 - **Affiliation** (new). A doctor works at a facility's place.
 - **Front desk**. The facility's own staff who run reception.
@@ -169,7 +169,7 @@ Public data is derived, never edited by hand (same principle as today's `UnitPub
 
 1. **Expand.** Shared contract accepts both `clinic` and `doctor` for a service kind. New `affiliations` collection and indexes (migration). No behaviour change.
 2. **Rename.** A migration changes `units.kind` from `clinic` to `doctor`; the API and console treat `clinic` as an alias of `doctor` for one release. The console route `/clinic` becomes `/doctor`, with a redirect from the old address so bookmarks and the sign-in return links keep working. Labels everywhere change to "Doctor". Existing tests move with it. About 32 source files mention the kind; the work is mechanical and covered by the existing suites.
-3. **Add the facility kind** with its own route `/facility` (so it never collides with the old `/clinic` address), apply form, approval and profile.
+3. **Add the facility kind** (shown as Hospital / Clinic) with its own route `/facility` (so it never collides with the old `/clinic` address), apply form, approval and profile.
 4. **Affiliations**, the doctor's Clinics screen, per-place schedules.
 5. **Patient side**: facility pages, search, booking at a chosen place.
 6. **Front desk** with `PlaceAccess` and the consent levels.
