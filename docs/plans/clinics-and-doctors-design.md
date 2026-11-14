@@ -129,8 +129,21 @@ Public data is derived, never edited by hand (same principle as today's `UnitPub
 
 - **Facility approved** → publish the facility listing and its places (`isListed` from verified and complete, as for doctors).
 - **Affiliation activated or ended, doctor or facility suspended** → one function recomputes (a) the doctor's `clinicIds` and the places shown on the doctor card and page, and (b) the facility page's doctor list. Run in the same step as the change, with the rollback pattern already used for profile changes.
-- **Search**: results can be doctors or facilities. A facility card shows name, address, photo, number of doctors and the earliest slot among its doctors. A doctor card shows every place. The facility page lists linked doctors with photo, speciality and next slot.
-- Visibility needs `active` affiliation **and** doctor listed **and** facility listed. `consent.frontDesk = none` still lists the doctor.
+- **Search by name** (requirement, 15 Nov 2026): a patient can find a Hospital / Clinic by its name, and a doctor by the name of the place they work at. See section 7.1.
+- **Cards**: a facility card shows name, address, photo, number of doctors and the earliest slot among its doctors. A doctor card shows every place. The facility page lists linked doctors with photo, speciality and next slot.
+### 7.1 Search by hospital or clinic name
+
+Today `GET /doctors?q=` matches the **doctor's name only** (a case-insensitive match on `name`). A patient who types "Sharma Clinic" or "City Hospital" finds nothing, even for a solo doctor. The target:
+
+- One search box matches, in this order: the name of a **Hospital / Clinic**, the name of a **place** (this includes a solo doctor's own clinic name), the **doctor's name**, and the **speciality** words. A short query of two or more characters, as today.
+- Results are **typed**: a "Hospitals and clinics" group and a "Doctors" group. Searching a facility's name returns the facility **and the doctors who work there**, so the patient can choose either.
+- Matching is forgiving and safe: case and accent insensitive, matches the start of any word ("sharma" finds "Dr Sharma's Clinic"), special characters are text and never a pattern (the same rule as lab search), and Hindi names match the Hindi text a facility entered.
+- Names come from a derived **`searchNames`** field kept with each listing (doctor name, place names, facility name), rebuilt when a name changes or an affiliation changes, so a query never has to join collections. It is a plain indexed field now and can move to a search service later without changing the API.
+- Filters keep working together with the name: city, speciality and near-me narrow the matches.
+- API: `GET /doctors?q=` also matches place names (backward compatible); new `GET /facilities?q=&city=`; and one `GET /search?q=` that returns both groups for the main search box. The same query shape and error rules as today.
+- A facility's **slug** includes the city (like labs), so two "City Clinic" entries in different cities do not clash. A name is not required to be unique.
+
+Visibility needs `active` affiliation **and** doctor listed **and** facility listed. `consent.frontDesk = none` still lists the doctor.
 
 ## 8. What belongs to whom
 
@@ -195,6 +208,7 @@ Branches managed by one chain account; inviting a doctor who has not registered 
 - Affiliations: state machine table test (every transition allowed and refused), duplicate and re-invite rules, only approved parties, rate limit.
 - Authorization: matrix of 4 conditions × 4 levels × every queue action, including another place of the same doctor and another doctor of the same facility.
 - Publishing: link, end, suspend and restore each produce exactly the listings expected (no stale doctor on a clinic page).
+- Search: a facility name finds the facility and its doctors; a solo doctor is found by their clinic's name; accents, case, word-start and Hindi match; special characters like `.*` and `(` are plain text; a hidden or unapproved facility never appears; filters combine with the name.
 - Patient: booking at each of two places uses that place's schedule and queue; leaving a clinic keeps existing bookings.
 - Browser: facility owner, doctor and receptionist at 390px, English and Hindi.
 
