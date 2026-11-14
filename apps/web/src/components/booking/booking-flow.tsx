@@ -456,7 +456,7 @@ export function BookingFlow({ specialties }: { specialties: Record<string, strin
                         : { y: shownMonth.y, m: shownMonth.m - 1 },
                     )
                   }
-                  className="flex size-11 items-center justify-center rounded-full text-ink hover:text-brand-600 disabled:opacity-30"
+                  className="flex size-11 items-center justify-center rounded-full text-ink hover:text-brand-600 disabled:text-ink-muted disabled:hover:text-ink-muted"
                 >
                   <ChevronLeft className="size-5" aria-hidden />
                 </button>
