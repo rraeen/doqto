@@ -37,12 +37,21 @@ export const ENDPOINTS = {
     profileChanges: '/platform/profile-changes',
     profileChange: (id: string) => `/platform/profile-changes/${id}`,
     profileChangeDecision: (id: string) => `/platform/profile-changes/${id}/decision`,
+    /** `GET`: reviews waiting for approval (`?state=held_for_review|reported`). */
+    reviews: '/platform/reviews',
+    reviewApprove: (id: string) => `/platform/reviews/${id}/approve`,
+    reviewReject: (id: string) => `/platform/reviews/${id}/reject`,
   },
   /** The services (clinic, lab, pharmacy) an account applied for, with their approval status. */
   consoleWorkspaces: '/console/workspaces',
   /** `POST`: apply for one or more services with their forms. */
   consoleApplications: '/console/applications',
   consoleWorkspace: (id: string) => `/console/workspaces/${id}`,
+  /** `GET`: the doctor's approved reviews and how many wait for approval. */
+  consoleReviews: (id: string) => `/console/workspaces/${id}/reviews`,
+  /** `PUT`: the doctor's one reply to an approved review. */
+  consoleReviewReply: (id: string, reviewId: string) =>
+    `/console/workspaces/${id}/reviews/${reviewId}/reply`,
   /** `GET` / `PUT`: the weekly hours of an approved clinic or doctor service. */
   consoleSchedule: (id: string) => `/console/workspaces/${id}/schedule`,
   /** `GET`: one day of an approved clinic's bookings (`?date=`, today by default). */

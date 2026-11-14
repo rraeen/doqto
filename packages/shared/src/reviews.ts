@@ -146,6 +146,21 @@ export const MyReviewSchema = z.object({
   editedAt: IsoDateTimeSchema.nullable(),
   /** Until when the patient can still edit; `null` once used or past. */
   canEditUntil: IsoDateTimeSchema.nullable(),
+  /** Why an admin did not publish it; only set when `state` is `hidden`. */
+  rejection: z
+    .object({
+      reason: z.enum(['not_a_visit', 'personal_info', 'abusive', 'spam', 'other']),
+      note: z.string().nullable(),
+    })
+    .nullable(),
+  /** The doctor's reply, once there is one. */
+  reply: z
+    .object({
+      text: z.string(),
+      at: IsoDateTimeSchema,
+      canEditUntil: IsoDateTimeSchema.nullable(),
+    })
+    .nullable(),
 });
 export type MyReview = z.infer<typeof MyReviewSchema>;
 
@@ -198,3 +213,71 @@ export type ReportReason = z.infer<typeof ReportReasonSchema>;
 /** `POST /reviews/:id/report`: anyone signed in can flag a review for the admins. */
 export const ReportReviewRequestSchema = z.object({ reason: ReportReasonSchema }).strict();
 export type ReportReviewRequest = z.infer<typeof ReportReviewRequestSchema>;
+
+// ---------------------------------------------------------------- moderation (admin approves)
+
+/** Why an admin did not publish a review. The patient sees this. */
+export const REJECTION_REASONS = [
+  'not_a_visit',
+  'personal_info',
+  'abusive',
+  'spam',
+  'other',
+] as const;
+export const RejectionReasonSchema = z.enum(REJECTION_REASONS);
+export type RejectionReason = z.infer<typeof RejectionReasonSchema>;
+
+export const REJECTION_NOTE_MAX = 500;
+
+/** `POST /platform/reviews/:id/reject`. */
+export const RejectReviewRequestSchema = z
+  .object({
+    reason: RejectionReasonSchema,
+    note: z.string().trim().max(REJECTION_NOTE_MAX).optional(),
+  })
+  .strict();
+export type RejectReviewRequest = z.infer<typeof RejectReviewRequestSchema>;
+
+export const ADMIN_REVIEW_FILTERS = ['held_for_review', 'reported'] as const;
+export const AdminReviewFilterSchema = z.enum(ADMIN_REVIEW_FILTERS);
+export type AdminReviewFilter = z.infer<typeof AdminReviewFilterSchema>;
+
+/** One review in the admin queue, with the fraud score as a hint (it never publishes). */
+export const AdminReviewItemSchema = z.object({
+  id: ObjectIdSchema,
+  doctor: z.object({ id: ObjectIdSchema, name: z.string(), slug: z.string() }),
+  reviewerName: z.string(),
+  ratings: ReviewRatingsSchema,
+  wouldRecommend: WouldRecommendSchema,
+  reason: VisitReasonSchema,
+  text: z.string().nullable(),
+  state: ReviewStateSchema,
+  fraudScore: z.number(),
+  fraudSignals: z.array(z.string()),
+  reportCount: z.number().int(),
+  submittedAt: IsoDateTimeSchema,
+});
+export type AdminReviewItem = z.infer<typeof AdminReviewItemSchema>;
+
+export const AdminReviewListSchema = pageSchema(AdminReviewItemSchema);
+export type AdminReviewList = z.infer<typeof AdminReviewListSchema>;
+
+// ---------------------------------------------------------------- doctor reply
+
+export const REPLY_MAX = 1000;
+/** The doctor can change a reply for this long after posting it. */
+export const REPLY_EDIT_HOURS = 48;
+
+/** `PUT /console/workspaces/:id/reviews/:reviewId/reply`. */
+export const ReplyToReviewRequestSchema = z
+  .object({ text: z.string().trim().min(2).max(REPLY_MAX) })
+  .strict();
+export type ReplyToReviewRequest = z.infer<typeof ReplyToReviewRequestSchema>;
+
+/** What the doctor sees: approved reviews, and only a count of those still waiting. */
+export const DoctorReviewsConsoleSchema = z.object({
+  pendingCount: z.number().int().nonnegative(),
+  items: z.array(PublicReviewSchema),
+  nextCursor: z.string().nullable(),
+});
+export type DoctorReviewsConsole = z.infer<typeof DoctorReviewsConsoleSchema>;
