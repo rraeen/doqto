@@ -145,7 +145,7 @@ const en = {
     generic: 'Something went wrong. Please try again.',
   },
   kindLabel: {
-    clinic: 'Doctor or clinic',
+    doctor: 'Doctor',
     lab: 'Lab',
     pharmacy: 'Pharmacy',
   },

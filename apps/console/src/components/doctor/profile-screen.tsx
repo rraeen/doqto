@@ -116,14 +116,14 @@ export function ProfileScreen() {
   }
 
   const { current, pending, listed } = q.data;
-  const base = fromProfile('clinic', pending?.profile ?? current.profile);
+  const base = fromProfile('doctor', pending?.profile ?? current.profile);
   const values = edits ?? base;
   const photoUrl = pending?.photoUrl ?? current.photoUrl;
 
   function onSubmit(e: FormEvent) {
     e.preventDefault();
-    const profile = toProfile('clinic', values);
-    const res = checkUnitProfile('clinic', profile);
+    const profile = toProfile('doctor', values);
+    const res = checkUnitProfile('doctor', profile);
     if (!res.ok) {
       setErrors(
         Object.fromEntries(
@@ -155,7 +155,7 @@ export function ProfileScreen() {
   }
 
   const fieldNames = (pending?.changedFields ?? [])
-    .map((k) => t(('form.clinic.' + k) as Parameters<typeof t>[0]))
+    .map((k) => t(('form.doctor.' + k) as Parameters<typeof t>[0]))
     .concat(pending?.photoChanged ? [t('myProfile.newPhoto')] : [])
     .join(', ');
 
@@ -256,10 +256,10 @@ export function ProfileScreen() {
         <Panel title={t('myProfile.detailsTitle')} description={t('myProfile.detailsHint')}>
           <form onSubmit={onSubmit} noValidate className="space-y-4">
             <div className="grid gap-4 sm:grid-cols-2">
-              {UNIT_FORMS.clinic.map((f) => (
+              {UNIT_FORMS.doctor.map((f) => (
                 <FormFieldInput
                   key={f.key}
-                  kind="clinic"
+                  kind="doctor"
                   field={f}
                   locale={locale}
                   value={values[f.key]}

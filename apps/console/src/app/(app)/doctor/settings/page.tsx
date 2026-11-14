@@ -5,7 +5,7 @@ export default function Page() {
   return (
     <>
       <ServicesSettings />
-      <PlannedScreen type="clinic" area="settings" />
+      <PlannedScreen type="doctor" area="settings" />
     </>
   );
 }

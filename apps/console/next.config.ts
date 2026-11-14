@@ -33,6 +33,12 @@ const nextConfig: NextConfig = {
   distDir: process.env.NEXT_DIST_DIR || '.next',
   headers: async () => [{ source: '/:path*', headers: securityHeaders }],
   allowedDevOrigins: devOrigins,
+  // The doctor's screens moved from /clinic to /doctor (a Hospital / Clinic is a separate service
+  // that gets its own address later). Old bookmarks and sign-in return links keep working.
+  redirects: async () => [
+    { source: '/clinic', destination: '/doctor', permanent: false },
+    { source: '/clinic/:path*', destination: '/doctor/:path*', permanent: false },
+  ],
   rewrites: async () =>
     apiProxyTarget
       ? [{ source: '/api/v1/:path*', destination: `${apiProxyTarget}/api/v1/:path*` }]

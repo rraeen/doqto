@@ -62,7 +62,7 @@ describe('authErrorKey', () => {
 
 describe('landingFor', () => {
   const ws = (
-    kind: 'clinic' | 'lab' | 'pharmacy',
+    kind: 'doctor' | 'lab' | 'pharmacy',
     status: 'pending' | 'verified' | 'changes_requested' = 'verified',
   ) => ({
     id: 'a'.repeat(24),
@@ -77,14 +77,14 @@ describe('landingFor', () => {
 
   it('goes straight to the dashboard when exactly one service is approved', () => {
     expect(landingFor([ws('lab')])).toBe('/lab');
-    expect(landingFor([ws('pharmacy'), ws('clinic', 'pending')])).toBe('/pharmacy');
+    expect(landingFor([ws('pharmacy'), ws('doctor', 'pending')])).toBe('/pharmacy');
   });
 
   it('shows the panel when nothing is approved yet, or several services are', () => {
     expect(landingFor([])).toBe('/services');
-    expect(landingFor([ws('clinic', 'pending')])).toBe('/services');
+    expect(landingFor([ws('doctor', 'pending')])).toBe('/services');
     expect(landingFor([ws('lab', 'changes_requested')])).toBe('/services');
-    expect(landingFor([ws('clinic'), ws('lab')])).toBe('/services');
+    expect(landingFor([ws('doctor'), ws('lab')])).toBe('/services');
   });
 });
 

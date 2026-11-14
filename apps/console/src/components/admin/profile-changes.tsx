@@ -24,7 +24,7 @@ import { FORM_LABELS } from '@/lib/form-labels';
 import { formatWhen } from './requests-list';
 
 function label(key: string): string {
-  return FORM_LABELS.clinic[key] ?? key;
+  return FORM_LABELS.doctor[key] ?? key;
 }
 
 function show(key: string, value: unknown): string {

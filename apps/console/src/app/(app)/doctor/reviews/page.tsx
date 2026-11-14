@@ -1,5 +1,5 @@
 import { PlannedScreen } from '@/components/planned-screen';
 
 export default function Page() {
-  return <PlannedScreen type="clinic" area="reviews" />;
+  return <PlannedScreen type="doctor" area="reviews" />;
 }

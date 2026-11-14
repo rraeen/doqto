@@ -23,7 +23,7 @@ export function changedFields(
   after: Record<string, unknown>,
 ): string[] {
   const norm = (v: unknown) => JSON.stringify(v ?? null);
-  return UNIT_FORMS.clinic.map((f) => f.key).filter((k) => norm(before[k]) !== norm(after[k]));
+  return UNIT_FORMS.doctor.map((f) => f.key).filter((k) => norm(before[k]) !== norm(after[k]));
 }
 
 /**
@@ -42,7 +42,7 @@ export class UnitProfileService {
   /** The approved clinic service of this account; anything else cannot have a public profile. */
   private async own(accountId: string, unitId: string): Promise<UnitDocument> {
     const ws = await this.workspaces.open(accountId, unitId);
-    if (ws.kind !== 'clinic') throw AppException.notFound('This service has no doctor profile');
+    if (ws.kind !== 'doctor') throw AppException.notFound('This service has no doctor profile');
     // The public profile (name, fees, registration, photo) is the owner's alone.
     requireOwner(ws);
     if (ws.status !== 'verified') {
@@ -93,7 +93,7 @@ export class UnitProfileService {
   ): Promise<MyProfile> {
     const unit = await this.own(accountId, unitId);
     const { profile } = zodCheck(SaveProfileRequestSchema, raw);
-    const res = checkUnitProfile('clinic', profile);
+    const res = checkUnitProfile('doctor', profile);
     if (!res.ok) {
       throw new AppException(
         HttpStatus.BAD_REQUEST,

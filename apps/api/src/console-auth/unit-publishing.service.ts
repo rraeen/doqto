@@ -47,7 +47,7 @@ export class UnitPublishingService {
    * that lacks something the patient listing needs is sent back for changes instead of approved.
    */
   assertPublishable(unit: Pick<UnitDocument, 'kind' | 'profile'>): void {
-    if (unit.kind !== 'clinic' && unit.kind !== 'lab') return;
+    if (unit.kind !== 'doctor' && unit.kind !== 'lab') return;
     const res = checkUnitProfile(unit.kind, unit.profile ?? {});
     if (!res.ok) {
       throw new AppException(
@@ -66,13 +66,13 @@ export class UnitPublishingService {
       else await this.unpublishLab(unit);
       return;
     }
-    if (unit.kind !== 'clinic') return;
+    if (unit.kind !== 'doctor') return;
     if (unit.status === 'verified') await this.publishClinic(unit, ownerAccountId);
     else await this.unpublish(unit);
   }
 
   private async publishClinic(unit: UnitDocument, ownerAccountId: Types.ObjectId): Promise<void> {
-    const res = checkUnitProfile('clinic', unit.profile ?? {});
+    const res = checkUnitProfile('doctor', unit.profile ?? {});
     if (!res.ok) throw new Error('Approved clinic application is incomplete');
     const p = res.profile as Record<string, string | number | undefined>;
     const name = String(p.displayName);

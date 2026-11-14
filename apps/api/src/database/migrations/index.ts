@@ -204,4 +204,11 @@ export const MIGRATIONS: Migration[] = [
   },
   // A lab report copied into Records: one copy per lab booking.
   indexMigration('0016-record-lab-booking-index', [HealthRecordDoc.name]),
+  // The doctor service was called `clinic` (ADR 0009): rename it. Safe to run again.
+  {
+    name: '0017-rename-clinic-units-to-doctor',
+    async up(connection) {
+      await connection.collection('units').updateMany({ kind: 'clinic' }, { $set: { kind: 'doctor' } });
+    },
+  },
 ];

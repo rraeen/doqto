@@ -54,7 +54,7 @@ export class ConsoleClinicService {
   /** `anyOf`: the permissions that open this action; an owner always passes. */
   private async scope(accountId: string, unitId: string, ...anyOf: string[]) {
     const unit = await this.workspaces.open(accountId, unitId);
-    if (unit.kind !== 'clinic') throw AppException.notFound('This service has no bookings');
+    if (unit.kind !== 'doctor') throw AppException.notFound('This service has no bookings');
     requirePermission(unit, ...anyOf);
     if (unit.status !== 'verified') {
       throw AppException.forbidden('Bookings open once Doqto approves your application');

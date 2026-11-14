@@ -18,7 +18,7 @@ import { getMe, logout, meKey } from '@/lib/auth';
 import { unitStatusTone } from '@/lib/unit-status';
 
 export const SERVICE_ICONS: Record<WorkspaceType, LucideIcon> = {
-  clinic: Stethoscope,
+  doctor: Stethoscope,
   lab: FlaskConical,
   pharmacy: Pill,
 };

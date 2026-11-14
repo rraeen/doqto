@@ -1,6 +1,7 @@
 import {
   PHOTO_MAX_BYTES,
   WORKSPACE_TYPES,
+  normalizeKind,
   type MyProfile,
   type Schedule,
   type Workspace,
@@ -23,7 +24,7 @@ import {
 } from '@nestjs/common';
 import { ApiConsumes } from '@nestjs/swagger';
 import { ApiProperty, ApiTags } from '@nestjs/swagger';
-import { Type } from 'class-transformer';
+import { Transform, Type } from 'class-transformer';
 import {
   ArrayMaxSize,
   ArrayMinSize,
@@ -42,7 +43,11 @@ import { UnitScheduleService } from './unit-schedule.service';
 import { WorkspacesService } from './workspaces.service';
 
 export class ApplicationItemDto {
-  @ApiProperty({ enum: WORKSPACE_TYPES })
+  @ApiProperty({
+    enum: WORKSPACE_TYPES,
+    description: 'The old name `clinic` is still accepted and means `doctor`',
+  })
+  @Transform(({ value }: { value: unknown }) => normalizeKind(value))
   @IsIn(WORKSPACE_TYPES)
   kind!: WorkspaceType;
 
@@ -54,7 +59,7 @@ export class ApplicationItemDto {
 }
 
 export class SaveProfileDto {
-  @ApiProperty({ description: 'The whole clinic form (packages/shared unit-forms)' })
+  @ApiProperty({ description: 'The whole doctor form (packages/shared unit-forms)' })
   @IsObject()
   profile!: Record<string, unknown>;
 }

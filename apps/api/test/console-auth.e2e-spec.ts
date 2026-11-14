@@ -31,7 +31,9 @@ function cookieJar(res: request.Response): string[] {
   return raw.map((c) => c.split(';')[0]!).filter((c) => !c.endsWith('='));
 }
 const cookieNames = (res: request.Response) =>
-  ((res.headers['set-cookie'] as unknown as string[] | undefined) ?? []).map((c) => c.split('=')[0]);
+  ((res.headers['set-cookie'] as unknown as string[] | undefined) ?? []).map(
+    (c) => c.split('=')[0],
+  );
 
 describe('console sign-in: register, verify, login, reset (providers)', () => {
   let app: INestApplication;
@@ -77,7 +79,9 @@ describe('console sign-in: register, verify, login, reset (providers)', () => {
       expect(session.account.workspaces).toEqual([]);
       expect(res.body).not.toHaveProperty('accessToken');
       expect(JSON.stringify(res.body)).not.toMatch(/passwordHash|scrypt/);
-      expect(cookieNames(res)).toEqual(expect.arrayContaining([CONSOLE_ACCESS_COOKIE, CONSOLE_REFRESH_COOKIE]));
+      expect(cookieNames(res)).toEqual(
+        expect.arrayContaining([CONSOLE_ACCESS_COOKIE, CONSOLE_REFRESH_COOKIE]),
+      );
     });
 
     it('works with a phone number too, and lower-cases emails', async () => {
@@ -109,7 +113,7 @@ describe('console sign-in: register, verify, login, reset (providers)', () => {
     it.each([
       ['a weak password', { password: 'short1' }],
       ['a password without a number', { password: 'onlyletterslong' }],
-      ['services at sign-up (chosen after sign-in now)', { services: ['clinic'] }],
+      ['services at sign-up (chosen after sign-in now)', { services: ['doctor'] }],
       ['an invalid identifier', { identifier: 'not-a-contact' }],
       ['unknown fields', { role: 'admin' }],
     ])('rejects %s', async (_name, extra) => {
@@ -153,7 +157,9 @@ describe('console sign-in: register, verify, login, reset (providers)', () => {
     it('answers a wrong password and an unknown account the same way', async () => {
       const { identifier } = await registered();
       const wrong = await post('login', { identifier, password: 'Wrong-password-1' }).expect(401);
-      const unknown = await post('login', { identifier: nextEmail(), password: PASSWORD }).expect(401);
+      const unknown = await post('login', { identifier: nextEmail(), password: PASSWORD }).expect(
+        401,
+      );
       expect(errorCode(wrong.body)).toBe('INVALID_CREDENTIALS');
       expect(ApiErrorSchema.parse(unknown.body).error.message).toBe(
         ApiErrorSchema.parse(wrong.body).error.message,
@@ -178,7 +184,9 @@ describe('console sign-in: register, verify, login, reset (providers)', () => {
 
     it('does not let a suspended account in', async () => {
       const { identifier } = await registered();
-      await db.collection('accounts').updateOne({ email: identifier }, { $set: { status: 'suspended' } });
+      await db
+        .collection('accounts')
+        .updateOne({ email: identifier }, { $set: { status: 'suspended' } });
       const res = await post('login', { identifier, password: PASSWORD }).expect(403);
       expect(errorCode(res.body)).toBe('ACCOUNT_SUSPENDED');
     });
@@ -194,14 +202,19 @@ describe('console sign-in: register, verify, login, reset (providers)', () => {
 
     it('a console token does not open patient routes, and a patient token does not open the console', async () => {
       const { res } = await registered();
-      const access = cookieJar(res).find((c) => c.startsWith(`${CONSOLE_ACCESS_COOKIE}=`))!
+      const access = cookieJar(res)
+        .find((c) => c.startsWith(`${CONSOLE_ACCESS_COOKIE}=`))!
         .split('=')[1]!;
       // The patient guard reads Authorization: Bearer; hand it the console token.
       await http().get('/api/v1/me').set('Authorization', `Bearer ${access}`).expect(401);
       await http().get('/api/v1/me').set('Cookie', cookieJar(res)).expect(401);
 
       const phone = `+9198${String(30_000_000 + ++seq).slice(-8)}`;
-      await http().post('/api/v1/auth/otp/request').set('X-Forwarded-For', nextIp()).send({ phone }).expect(200);
+      await http()
+        .post('/api/v1/auth/otp/request')
+        .set('X-Forwarded-For', nextIp())
+        .send({ phone })
+        .expect(200);
       const patient = await http()
         .post('/api/v1/auth/otp/verify')
         .set('X-Forwarded-For', nextIp())
@@ -217,13 +230,19 @@ describe('console sign-in: register, verify, login, reset (providers)', () => {
     it('refresh rotates the token; the old one is refused and ends the session when reused', async () => {
       const { jar } = await registered();
       const refreshJar = jar.filter((c) => c.startsWith(`${CONSOLE_REFRESH_COOKIE}=`));
-      const first = await http().post('/api/v1/console/auth/refresh').set('Cookie', refreshJar).expect(200);
+      const first = await http()
+        .post('/api/v1/console/auth/refresh')
+        .set('Cookie', refreshJar)
+        .expect(200);
       ConsoleRefreshResponseSchema.parse(first.body);
       const newJar = cookieJar(first).filter((c) => c.startsWith(`${CONSOLE_REFRESH_COOKIE}=`));
       expect(newJar[0]).not.toBe(refreshJar[0]);
 
       // The old token shown again straight away is a parallel refresh: refused, session kept.
-      const raced = await http().post('/api/v1/console/auth/refresh').set('Cookie', refreshJar).expect(401);
+      const raced = await http()
+        .post('/api/v1/console/auth/refresh')
+        .set('Cookie', refreshJar)
+        .expect(401);
       expect(ApiErrorSchema.parse(raced.body).error.details).toMatchObject({ raced: true });
       await http().post('/api/v1/console/auth/refresh').set('Cookie', newJar).expect(200);
     });
@@ -232,7 +251,10 @@ describe('console sign-in: register, verify, login, reset (providers)', () => {
       const { jar } = await registered();
       const refreshJar = jar.filter((c) => c.startsWith(`${CONSOLE_REFRESH_COOKIE}=`));
       await http().post('/api/v1/console/auth/logout').set('Cookie', refreshJar).expect(204);
-      const res = await http().post('/api/v1/console/auth/refresh').set('Cookie', refreshJar).expect(401);
+      const res = await http()
+        .post('/api/v1/console/auth/refresh')
+        .set('Cookie', refreshJar)
+        .expect(401);
       expect(errorCode(res.body)).toBe('REFRESH_INVALID');
     });
 
@@ -263,18 +285,36 @@ describe('console sign-in: register, verify, login, reset (providers)', () => {
     it('answers the same for an unknown account and sends nothing', async () => {
       const sent = await post('forgot-password', { identifier: nextEmail() }).expect(200);
       CodeSentResponseSchema.parse(sent.body);
-      expect(await db.collection('accountCodes').countDocuments({ purpose: 'reset' })).toBeGreaterThanOrEqual(0);
+      expect(
+        await db.collection('accountCodes').countDocuments({ purpose: 'reset' }),
+      ).toBeGreaterThanOrEqual(0);
     });
 
     it('refuses a wrong or reused code and a weak new password', async () => {
       const { identifier } = await registered();
       await post('forgot-password', { identifier }).expect(200);
-      const bad = await post('reset-password', { identifier, code: '000000', newPassword: 'Monsoon2027y' }).expect(400);
+      const bad = await post('reset-password', {
+        identifier,
+        code: '000000',
+        newPassword: 'Monsoon2027y',
+      }).expect(400);
       expect(errorCode(bad.body)).toBe('OTP_INVALID');
-      const weak = await post('reset-password', { identifier, code: DEMO_CODE, newPassword: 'weak' }).expect(400);
+      const weak = await post('reset-password', {
+        identifier,
+        code: DEMO_CODE,
+        newPassword: 'weak',
+      }).expect(400);
       expect(errorCode(weak.body)).toBe('VALIDATION_FAILED');
-      await post('reset-password', { identifier, code: DEMO_CODE, newPassword: 'Monsoon2027y' }).expect(204);
-      const again = await post('reset-password', { identifier, code: DEMO_CODE, newPassword: 'Another2028z' }).expect(400);
+      await post('reset-password', {
+        identifier,
+        code: DEMO_CODE,
+        newPassword: 'Monsoon2027y',
+      }).expect(204);
+      const again = await post('reset-password', {
+        identifier,
+        code: DEMO_CODE,
+        newPassword: 'Another2028z',
+      }).expect(400);
       expect(errorCode(again.body)).toBe('OTP_EXPIRED');
     });
 
@@ -285,14 +325,18 @@ describe('console sign-in: register, verify, login, reset (providers)', () => {
       }
       await post('login', { identifier, password: PASSWORD }, '10.21.0.2').expect(429);
       await post('forgot-password', { identifier }).expect(200);
-      await post('reset-password', { identifier, code: DEMO_CODE, newPassword: 'Monsoon2027y' }).expect(204);
+      await post('reset-password', {
+        identifier,
+        code: DEMO_CODE,
+        newPassword: 'Monsoon2027y',
+      }).expect(204);
       await post('login', { identifier, password: 'Monsoon2027y' }, '10.21.0.3').expect(200);
     });
   });
 
   describe('applying for services', () => {
     const forms = {
-      clinic: {
+      doctor: {
         displayName: 'Dr Asha Rao',
         specialty: 'general_physician',
         qualifications: 'MBBS, MD',
@@ -333,7 +377,12 @@ describe('console sign-in: register, verify, login, reset (providers)', () => {
       http()
         .post('/api/v1/console/applications')
         .set('Cookie', jar)
-        .send({ applications: kinds.map((kind) => ({ kind, profile: { ...forms[kind], ...tweak[kind] } })) });
+        .send({
+          applications: kinds.map((kind) => ({
+            kind,
+            profile: { ...forms[kind], ...tweak[kind] },
+          })),
+        });
     const setStatus = async (identifier: string, kind: Kind, status: string) => {
       const acct = await db.collection('accounts').findOne({ email: identifier });
       const ms = await db.collection('memberships').find({ accountId: acct?._id }).toArray();
@@ -342,22 +391,45 @@ describe('console sign-in: register, verify, login, reset (providers)', () => {
         .updateOne({ _id: { $in: ms.map((m) => m.unitId) }, kind }, { $set: { status } });
     };
 
+    it('still accepts the old name "clinic" for one release, and says doctor everywhere', async () => {
+      const { jar } = await registered();
+      const res = await http()
+        .post('/api/v1/console/applications')
+        .set('Cookie', jar)
+        .send({ applications: [{ kind: 'clinic', profile: forms.doctor }] })
+        .expect(201);
+      expect((res.body as { kind: string }[]).map((u) => u.kind)).toEqual(['doctor']);
+      const mine = await http().get('/api/v1/console/workspaces').set('Cookie', jar).expect(200);
+      expect((mine.body as { kind: string }[]).map((w) => w.kind)).toEqual(['doctor']);
+    });
+
+    it('refuses a kind that is not a service', async () => {
+      const { jar } = await registered();
+      await http()
+        .post('/api/v1/console/applications')
+        .set('Cookie', jar)
+        .send({ applications: [{ kind: 'hospital', profile: forms.doctor }] })
+        .expect(400);
+    });
+
     it('a new account has applied for nothing yet, and its organization exists', async () => {
       const { jar, res, identifier } = await registered();
       expect(ConsoleSessionSchema.parse(res.body).account.workspaces).toEqual([]);
       const list = await http().get('/api/v1/console/workspaces').set('Cookie', jar).expect(200);
       expect(list.body).toEqual([]);
       const acct = await db.collection('accounts').findOne({ email: identifier });
-      expect(await db.collection('organizations').countDocuments({ ownerAccountId: acct?._id })).toBe(1);
+      expect(
+        await db.collection('organizations').countDocuments({ ownerAccountId: acct?._id }),
+      ).toBe(1);
     });
 
     it('applies for several services with one request; each is pending and named from its form', async () => {
       const { jar } = await registered();
-      const res = await apply(jar, ['pharmacy', 'clinic', 'lab']).expect(201);
+      const res = await apply(jar, ['pharmacy', 'doctor', 'lab']).expect(201);
       const workspaces = (res.body as unknown[]).map((w) => WorkspaceSchema.parse(w));
       // Always in the same order, whatever order they were sent in.
       expect(workspaces.map((w) => [w.kind, w.status, w.name])).toEqual([
-        ['clinic', 'pending', 'Dr Asha Rao'],
+        ['doctor', 'pending', 'Dr Asha Rao'],
         ['lab', 'pending', 'Rao Diagnostics'],
         ['pharmacy', 'pending', 'Rao Medicals'],
       ]);
@@ -370,7 +442,7 @@ describe('console sign-in: register, verify, login, reset (providers)', () => {
 
     it('checks every form and saves nothing when one is wrong', async () => {
       const { jar } = await registered();
-      const res = await apply(jar, ['clinic', 'lab'], {
+      const res = await apply(jar, ['doctor', 'lab'], {
         lab: { registrationNumber: '', testsOffered: undefined, surprise: 1 },
       }).expect(400);
       const issues = ApiErrorSchema.parse(res.body).error.details?.issues as { path: string }[];
@@ -385,7 +457,8 @@ describe('console sign-in: register, verify, login, reset (providers)', () => {
 
     it('rejects an empty request, an unknown kind and the same service twice', async () => {
       const { jar } = await registered();
-      const post = (body: object) => http().post('/api/v1/console/applications').set('Cookie', jar).send(body);
+      const post = (body: object) =>
+        http().post('/api/v1/console/applications').set('Cookie', jar).send(body);
       await post({ applications: [] }).expect(400);
       await post({ applications: [{ kind: 'hospital', profile: {} }] }).expect(400);
       await post({
@@ -407,7 +480,9 @@ describe('console sign-in: register, verify, login, reset (providers)', () => {
       await apply(jar, ['lab']).expect(409);
 
       await setStatus(identifier, 'lab', 'changes_requested');
-      const fixed = await apply(jar, ['lab'], { lab: { labName: 'Rao Diagnostics Centre' } }).expect(201);
+      const fixed = await apply(jar, ['lab'], {
+        lab: { labName: 'Rao Diagnostics Centre' },
+      }).expect(201);
       expect(WorkspaceSchema.parse((fixed.body as unknown[])[0])).toMatchObject({
         status: 'pending',
         name: 'Rao Diagnostics Centre',
@@ -416,21 +491,31 @@ describe('console sign-in: register, verify, login, reset (providers)', () => {
 
     it('later, from settings, the owner applies for more services in the same organization', async () => {
       const { jar } = await registered();
-      const first = await apply(jar, ['clinic']).expect(201);
+      const first = await apply(jar, ['doctor']).expect(201);
       const second = await apply(jar, ['pharmacy']).expect(201);
       const all = (second.body as unknown[]).map((w) => WorkspaceSchema.parse(w));
-      expect(all.map((w) => w.kind)).toEqual(['clinic', 'pharmacy']);
-      expect(all[0]!.organizationId).toBe(WorkspaceSchema.parse((first.body as unknown[])[0]).organizationId);
+      expect(all.map((w) => w.kind)).toEqual(['doctor', 'pharmacy']);
+      expect(all[0]!.organizationId).toBe(
+        WorkspaceSchema.parse((first.body as unknown[])[0]).organizationId,
+      );
       expect(all[1]!.organizationId).toBe(all[0]!.organizationId);
     });
 
     it('opens a service with its form answers only for a member of it', async () => {
       const first = await registered();
       const second = await registered();
-      const [mine] = (await apply(first.jar, ['clinic']).expect(201)).body as { id: string }[];
-      const ok = await http().get(`/api/v1/console/workspaces/${mine!.id}`).set('Cookie', first.jar).expect(200);
-      expect(WorkspaceDetailSchema.parse(ok.body).profile).toMatchObject({ registrationNumber: 'KMC-12345' });
-      const other = await http().get(`/api/v1/console/workspaces/${mine!.id}`).set('Cookie', second.jar).expect(404);
+      const [mine] = (await apply(first.jar, ['doctor']).expect(201)).body as { id: string }[];
+      const ok = await http()
+        .get(`/api/v1/console/workspaces/${mine!.id}`)
+        .set('Cookie', first.jar)
+        .expect(200);
+      expect(WorkspaceDetailSchema.parse(ok.body).profile).toMatchObject({
+        registrationNumber: 'KMC-12345',
+      });
+      const other = await http()
+        .get(`/api/v1/console/workspaces/${mine!.id}`)
+        .set('Cookie', second.jar)
+        .expect(404);
       expect(errorCode(other.body)).toBe('NOT_FOUND');
       await http().get('/api/v1/console/workspaces/not-an-id').set('Cookie', first.jar).expect(404);
     });
@@ -454,7 +539,9 @@ describe('console sign-in: register, verify, login, reset (providers)', () => {
     const units = await db.collection('units').find({ name: 'Old Lab' }).toArray();
     expect(units).toHaveLength(1);
     expect(units[0]).toMatchObject({ kind: 'lab', status: 'draft' });
-    expect(await db.collection('memberships').countDocuments({ accountId: _id, role: 'owner' })).toBe(1);
+    expect(
+      await db.collection('memberships').countDocuments({ accountId: _id, role: 'owner' }),
+    ).toBe(1);
     expect((await db.collection('accounts').findOne({ _id }))?.accountType).toBeUndefined();
     const jar = (await post('login', { identifier: email, password: 'x' }).expect(401)).status;
     expect(jar).toBe(401);
@@ -462,11 +549,33 @@ describe('console sign-in: register, verify, login, reset (providers)', () => {
 
   it('migration 0012 sends back approved clinics that lack what the patient listing needs, and only those', async () => {
     const org = new Types.ObjectId();
-    const base = { organizationId: org, kind: 'clinic', status: 'verified', createdAt: new Date(), updatedAt: new Date() };
+    // As the data was before the rename: the doctor service was called `clinic`.
+    const base = {
+      organizationId: org,
+      kind: 'clinic',
+      status: 'verified',
+      createdAt: new Date(),
+      updatedAt: new Date(),
+    };
     const full = { registrationYear: 2012, state: 'Karnataka', pincode: '580020' };
-    const old = await db.collection('units').insertOne({ ...base, name: 'Old Verified Clinic', profile: { displayName: 'Old Verified Clinic' } });
-    const ok = await db.collection('units').insertOne({ ...base, organizationId: new Types.ObjectId(), name: 'Complete Verified Clinic', profile: { ...full } });
-    const lab = await db.collection('units').insertOne({ ...base, kind: 'lab', name: 'Old Verified Lab', profile: {} });
+    const old = await db
+      .collection('units')
+      .insertOne({
+        ...base,
+        name: 'Old Verified Clinic',
+        profile: { displayName: 'Old Verified Clinic' },
+      });
+    const ok = await db
+      .collection('units')
+      .insertOne({
+        ...base,
+        organizationId: new Types.ObjectId(),
+        name: 'Complete Verified Clinic',
+        profile: { ...full },
+      });
+    const lab = await db
+      .collection('units')
+      .insertOne({ ...base, kind: 'lab', name: 'Old Verified Lab', profile: {} });
     const migration = MIGRATIONS.find((m) => m.name === '0012-reopen-unlistable-clinics')!;
     await migration.up(db);
     await migration.up(db); // safe to run twice
@@ -477,6 +586,46 @@ describe('console sign-in: register, verify, login, reset (providers)', () => {
     });
     expect((await get(ok.insertedId))?.status).toBe('verified');
     expect((await get(lab.insertedId))?.status).toBe('verified');
+  });
+
+  it('migration 0017 renames the old clinic service to doctor, leaves the others, and is safe to run twice', async () => {
+    const base = { status: 'verified', createdAt: new Date(), updatedAt: new Date() };
+    const old = await db
+      .collection('units')
+      .insertOne({
+        ...base,
+        organizationId: new Types.ObjectId(),
+        kind: 'clinic',
+        name: 'Old Doctor Service',
+        profile: {},
+      });
+    const lab = await db
+      .collection('units')
+      .insertOne({
+        ...base,
+        organizationId: new Types.ObjectId(),
+        kind: 'lab',
+        name: 'A Lab',
+        profile: {},
+      });
+    const pharmacy = await db
+      .collection('units')
+      .insertOne({
+        ...base,
+        organizationId: new Types.ObjectId(),
+        kind: 'pharmacy',
+        name: 'A Pharmacy',
+        profile: {},
+      });
+    const migration = MIGRATIONS.find((m) => m.name === '0017-rename-clinic-units-to-doctor')!;
+    await migration.up(db);
+    await migration.up(db); // safe to run twice
+    const kind = async (id: Types.ObjectId) =>
+      (await db.collection('units').findOne({ _id: id }))?.kind;
+    expect(await kind(old.insertedId)).toBe('doctor');
+    expect(await kind(lab.insertedId)).toBe('lab');
+    expect(await kind(pharmacy.insertedId)).toBe('pharmacy');
+    expect(await db.collection('units').countDocuments({ kind: 'clinic' })).toBe(0);
   });
 
   it('limits code requests per phone or email', async () => {

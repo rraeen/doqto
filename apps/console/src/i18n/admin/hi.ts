@@ -147,7 +147,7 @@ const hi: Messages = {
     generic: 'कुछ गड़बड़ हो गई। कृपया दोबारा कोशिश करें।',
   },
   kindLabel: {
-    clinic: 'डॉक्टर या क्लिनिक',
+    doctor: 'डॉक्टर',
     lab: 'लैब',
     pharmacy: 'फ़ार्मेसी',
   },

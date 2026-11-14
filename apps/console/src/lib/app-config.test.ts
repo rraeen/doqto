@@ -17,7 +17,7 @@ import {
 
 describe('workspaces', () => {
   it('sends each account type to its own dashboard', () => {
-    expect(homeFor('clinic')).toBe('/clinic');
+    expect(homeFor('doctor')).toBe('/doctor');
     expect(homeFor('lab')).toBe('/lab');
     expect(homeFor('pharmacy')).toBe('/pharmacy');
   });
@@ -44,7 +44,7 @@ describe('workspaces', () => {
   });
 
   it('gives a pharmacy no clinic screens and a lab no pharmacy screens', () => {
-    const keys = (t: 'clinic' | 'lab' | 'pharmacy') => areasOf(t).map((a) => a.key);
+    const keys = (t: 'doctor' | 'lab' | 'pharmacy') => areasOf(t).map((a) => a.key);
     expect(keys('pharmacy')).not.toContain('appointments');
     expect(keys('pharmacy')).toContain('orders');
     expect(keys('lab')).not.toContain('orders');
@@ -55,7 +55,7 @@ describe('workspaces', () => {
 describe('what a staff member may open', () => {
   const owner = { role: 'owner' as const, permissions: [] };
   const staff = (...permissions: string[]) => ({ role: 'staff' as const, permissions });
-  const keys = (type: 'clinic' | 'lab' | 'pharmacy', m: Parameters<typeof allowedAreas>[1]) =>
+  const keys = (type: 'doctor' | 'lab' | 'pharmacy', m: Parameters<typeof allowedAreas>[1]) =>
     allowedAreas(type, m).map((a) => a.key);
 
   it('lets the owner open everything', () => {
@@ -65,8 +65,8 @@ describe('what a staff member may open', () => {
   });
 
   it('gives staff the dashboard and only the screens that were switched on', () => {
-    expect(keys('clinic', staff())).toEqual(['dashboard']);
-    expect(keys('clinic', staff('queue', 'messages'))).toEqual(['dashboard', 'queue', 'messages']);
+    expect(keys('doctor', staff())).toEqual(['dashboard']);
+    expect(keys('doctor', staff('queue', 'messages'))).toEqual(['dashboard', 'queue', 'messages']);
     expect(keys('lab', staff('bookings', 'collection'))).toEqual([
       'dashboard',
       'labBookings',
@@ -95,7 +95,7 @@ describe('what a staff member may open', () => {
 
   it('never gives staff the staff, profile or settings screens, whatever they are granted', () => {
     const everything = staff(
-      ...PERMISSIONS_BY_KIND.clinic,
+      ...PERMISSIONS_BY_KIND.doctor,
       'owner',
       'staff',
       'profile',
@@ -117,9 +117,9 @@ describe('what a staff member may open', () => {
   });
 
   it('finds the screen a path belongs to', () => {
-    expect(areaAt('clinic', '/clinic')?.key).toBe('dashboard');
-    expect(areaAt('clinic', '/clinic/queue')?.key).toBe('queue');
-    expect(areaAt('clinic', '/clinic/queue/')?.key).toBe('queue');
+    expect(areaAt('doctor', '/doctor')?.key).toBe('dashboard');
+    expect(areaAt('doctor', '/doctor/queue')?.key).toBe('queue');
+    expect(areaAt('doctor', '/doctor/queue/')?.key).toBe('queue');
     expect(areaAt('lab', '/lab/bookings/abc')?.key).toBe('labBookings');
     expect(areaAt('lab', '/lab/unknown')).toBeUndefined();
   });

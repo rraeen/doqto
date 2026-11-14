@@ -9,7 +9,7 @@
 import { z } from 'zod';
 import { IST_DATE_REGEX } from './common';
 import { SPECIALTIES } from './specialties';
-import { WORKSPACE_TYPES, type WorkspaceType } from './console-auth';
+import { WORKSPACE_TYPES, WorkspaceTypeInputSchema, type WorkspaceType } from './console-auth';
 
 export type FormFieldType = 'text' | 'textarea' | 'number' | 'select' | 'boolean' | 'date';
 
@@ -43,7 +43,7 @@ const area = (key: string, required = true, extra: Partial<FormField> = {}): For
 const bool = (key: string): FormField => ({ key, type: 'boolean', required: true });
 
 export const UNIT_FORMS: Record<WorkspaceType, readonly FormField[]> = {
-  clinic: [
+  doctor: [
     text('displayName', true, { maxLength: 120 }),
     {
       key: 'specialty',
@@ -91,7 +91,7 @@ export const UNIT_FORMS: Record<WorkspaceType, readonly FormField[]> = {
 
 /** The profile field that names the service in lists. */
 export const UNIT_NAME_FIELD: Record<WorkspaceType, string> = {
-  clinic: 'displayName',
+  doctor: 'displayName',
   lab: 'labName',
   pharmacy: 'storeName',
 };
@@ -101,7 +101,10 @@ function fieldSchema(f: FormField): z.ZodType {
   switch (f.type) {
     case 'text':
     case 'textarea': {
-      let str = z.string().trim().max(f.maxLength ?? (f.type === 'text' ? 200 : 1000));
+      let str = z
+        .string()
+        .trim()
+        .max(f.maxLength ?? (f.type === 'text' ? 200 : 1000));
       if (f.pattern) str = str.regex(new RegExp(`^${f.pattern}$`), 'Not in the expected format');
       s = f.required ? str.min(1, 'Required') : str;
       break;
@@ -143,7 +146,8 @@ export function cleanProfile(kind: WorkspaceType, raw: Record<string, unknown>) 
     out[f.key] = v;
   }
   // Keep unknown keys so the strict schema reports them.
-  for (const k of Object.keys(raw)) if (!(k in out) && !UNIT_FORMS[kind].some((f) => f.key === k)) out[k] = raw[k];
+  for (const k of Object.keys(raw))
+    if (!(k in out) && !UNIT_FORMS[kind].some((f) => f.key === k)) out[k] = raw[k];
   return out;
 }
 
@@ -172,10 +176,17 @@ export function checkUnitProfile(
 export const ApplyRequestSchema = z
   .object({
     applications: z
-      .array(z.object({ kind: z.enum(WORKSPACE_TYPES), profile: z.record(z.string(), z.unknown()) }).strict())
+      .array(
+        z
+          .object({ kind: WorkspaceTypeInputSchema, profile: z.record(z.string(), z.unknown()) })
+          .strict(),
+      )
       .min(1)
       .max(WORKSPACE_TYPES.length)
-      .refine((a) => new Set(a.map((x) => x.kind)).size === a.length, 'Apply for each service once'),
+      .refine(
+        (a) => new Set(a.map((x) => x.kind)).size === a.length,
+        'Apply for each service once',
+      ),
   })
   .strict();
 export type ApplyRequest = z.infer<typeof ApplyRequestSchema>;

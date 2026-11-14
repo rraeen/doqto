@@ -1,6 +1,6 @@
 # Clinics and doctors: the long-term model
 
-**Status:** Proposed, 2026-11-15, for the product owner's approval. Decision record: [ADR 0009](../adr/0009-doctor-and-facility-are-separate-services.md).
+**Status:** Accepted for building, 2026-11-15. Step 2 of section 11 (the rename to `doctor`) is built. Decision record: [ADR 0009](../adr/0009-doctor-and-facility-are-separate-services.md).
 **Related:** [console and partner platform plan](./console-and-partner-platform-plan.md), [ADR 0007](../adr/0007-no-clinical-data-phase-1.md), [ADR 0008](../adr/0008-lab-reports-in-patient-records.md).
 
 ## 1. The decision in one paragraph

@@ -5,6 +5,7 @@ import {
   APPLICATION_DECISIONS,
   UNIT_STATUSES,
   WORKSPACE_TYPES,
+  normalizeKind,
   type ApplicationDetail,
   type ApplicationList,
   type UnitStatus,
@@ -28,6 +29,7 @@ import { Optional } from '../common/http/optional';
 import { PlatformApplicationsService } from './platform-applications.service';
 import { PlatformProfileChangesService } from './platform-profile-changes.service';
 import { CurrentPlatformUser, PlatformAuthGuard, type PlatformUser } from './platform-auth.guard';
+import { Transform } from 'class-transformer';
 import { AppException } from '../common/http/app-exception';
 
 export class ApplicationsQueryDto {
@@ -36,8 +38,12 @@ export class ApplicationsQueryDto {
   @IsIn(UNIT_STATUSES)
   status?: UnitStatus;
 
-  @ApiPropertyOptional({ enum: WORKSPACE_TYPES })
+  @ApiPropertyOptional({
+    enum: WORKSPACE_TYPES,
+    description: 'The old name `clinic` is still accepted and means `doctor`',
+  })
   @Optional()
+  @Transform(({ value }: { value: unknown }) => normalizeKind(value))
   @IsIn(WORKSPACE_TYPES)
   kind?: WorkspaceType;
 }

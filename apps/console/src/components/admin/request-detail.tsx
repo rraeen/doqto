@@ -154,7 +154,7 @@ export function RequestDetail({ id }: { id: string }) {
             : t(authErrorKey(decide.error))}
         </p>
       )}
-      {a.status === 'verified' && a.kind === 'clinic' && (
+      {a.status === 'verified' && a.kind === 'doctor' && (
         <p className="mb-4 text-sm text-success">{t('request.listed')}</p>
       )}
 

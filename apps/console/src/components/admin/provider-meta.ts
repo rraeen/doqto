@@ -16,9 +16,9 @@ export const KIND_SINGULAR = {
   pharmacies: 'kinds.pharmacy',
 } as const;
 
-/** The service an application is for (clinic or doctor, lab, pharmacy). */
+/** The service an application is for (doctor, lab, pharmacy). */
 export const KIND_ICON_BY_SERVICE: Record<WorkspaceType, LucideIcon> = {
-  clinic: Stethoscope,
+  doctor: Stethoscope,
   lab: FlaskConical,
   pharmacy: Pill,
 };

@@ -62,10 +62,16 @@ describe('staff logins: the owner creates them and chooses what they can use', (
     app = await createTestApp();
     db = app.get<Connection>(getConnectionToken());
     const identifier = nextEmail('admin');
-    await post('console/auth/register', { name: 'Admin', identifier, password: PASSWORD }).expect(201);
+    await post('console/auth/register', { name: 'Admin', identifier, password: PASSWORD }).expect(
+      201,
+    );
     await post('console/auth/verify', { identifier, code: DEMO_CODE }).expect(200);
-    await db.collection('accounts').updateOne({ email: identifier }, { $set: { platformRole: 'admin' } });
-    adminJar = cookieJar(await post('console/auth/login', { identifier, password: PASSWORD }).expect(200));
+    await db
+      .collection('accounts')
+      .updateOne({ email: identifier }, { $set: { platformRole: 'admin' } });
+    adminJar = cookieJar(
+      await post('console/auth/login', { identifier, password: PASSWORD }).expect(200),
+    );
   });
   afterAll(async () => {
     await db.dropDatabase();
@@ -73,15 +79,19 @@ describe('staff logins: the owner creates them and chooses what they can use', (
   });
 
   /** An owner with an approved service of each kind asked for. */
-  async function owner(kinds: ('clinic' | 'lab')[] = ['clinic']) {
+  async function owner(kinds: ('doctor' | 'lab')[] = ['doctor']) {
     const identifier = nextEmail('owner');
-    await post('console/auth/register', { name: 'Owner', identifier, password: PASSWORD }).expect(201);
-    const jar = cookieJar(await post('console/auth/verify', { identifier, code: DEMO_CODE }).expect(200));
+    await post('console/auth/register', { name: 'Owner', identifier, password: PASSWORD }).expect(
+      201,
+    );
+    const jar = cookieJar(
+      await post('console/auth/verify', { identifier, code: DEMO_CODE }).expect(200),
+    );
     await http()
       .post('/api/v1/console/applications')
       .set('Cookie', jar)
       .send({
-        applications: kinds.map((kind) => ({ kind, profile: kind === 'clinic' ? clinic : lab })),
+        applications: kinds.map((kind) => ({ kind, profile: kind === 'doctor' ? clinic : lab })),
       })
       .expect(201);
     const list = ApplicationListSchema.parse(
@@ -109,7 +119,7 @@ describe('staff logins: the owner creates them and chooses what they can use', (
 
   it('creates a staff login; the staff signs in by username and must pick a new password first', async () => {
     const o = await owner();
-    const res = await create(o.jar, o.ids.clinic!, {
+    const res = await create(o.jar, o.ids.doctor!, {
       name: 'Meena Front Desk',
       username: 'meena.desk',
       password: STAFF_PASSWORD,
@@ -120,7 +130,8 @@ describe('staff logins: the owner creates them and chooses what they can use', (
       permissions: ['queue', 'appointments'],
       mustChangePassword: true,
     });
-    const hash = (await db.collection('accounts').findOne({ username: 'meena.desk' }))!.passwordHash;
+    const hash = (await db.collection('accounts').findOne({ username: 'meena.desk' }))!
+      .passwordHash;
     expect(hash).not.toContain(STAFF_PASSWORD);
 
     // Any letter case works at sign-in.
@@ -130,7 +141,7 @@ describe('staff logins: the owner creates them and chooses what they can use', (
     expect(account.workspaces).toHaveLength(1);
     expect(account.workspaces[0]).toMatchObject({
       role: 'staff',
-      kind: 'clinic',
+      kind: 'doctor',
       permissions: ['queue', 'appointments'],
     });
 
@@ -153,13 +164,15 @@ describe('staff logins: the owner creates them and chooses what they can use', (
       (await http().get('/api/v1/console/auth/me').set('Cookie', jar).expect(200)).body,
     );
     expect(me.mustChangePassword).toBe(false);
-    await post('console/auth/login', { identifier: 'meena.desk', password: STAFF_PASSWORD }).expect(401);
+    await post('console/auth/login', { identifier: 'meena.desk', password: STAFF_PASSWORD }).expect(
+      401,
+    );
     await staffLogin('meena.desk', 'Another2026pass');
   });
 
   it('staff can use only what was switched on; the owner can use everything', async () => {
     const o = await owner();
-    const unit = o.ids.clinic!;
+    const unit = o.ids.doctor!;
     await create(o.jar, unit, {
       name: 'Queue Only',
       username: 'queue.only',
@@ -170,16 +183,21 @@ describe('staff logins: the owner creates them and chooses what they can use', (
     const base = `/api/v1/console/workspaces/${unit}`;
 
     // Allowed: the day sheet (queue is enough for it).
-    await http().get(`${base}/appointments`).set('Cookie', jar).expect((r) => {
-      if (r.status === 403) throw new Error('queue should open the day sheet');
-    });
+    await http()
+      .get(`${base}/appointments`)
+      .set('Cookie', jar)
+      .expect((r) => {
+        if (r.status === 403) throw new Error('queue should open the day sheet');
+      });
     // Not allowed: confirming bookings, messages, schedule and the profile.
     const denied = async (req: request.Test) => {
       const r = await req;
       expect(r.status).toBe(403);
       expect(errorCode(r.body)).toBe('FORBIDDEN');
     };
-    await denied(http().post(`${base}/appointments/000000000000000000000000/confirm`).set('Cookie', jar));
+    await denied(
+      http().post(`${base}/appointments/000000000000000000000000/confirm`).set('Cookie', jar),
+    );
     await denied(http().get(`${base}/chats`).set('Cookie', jar));
     await denied(http().get(`${base}/schedule`).set('Cookie', jar));
     await denied(http().get(`${base}/profile`).set('Cookie', jar));
@@ -188,7 +206,12 @@ describe('staff logins: the owner creates them and chooses what they can use', (
     // Never reachable for staff: managing staff.
     await denied(http().get(`${base}/staff`).set('Cookie', jar));
     await denied(
-      create(jar, unit, { name: 'Sneaky', username: 'sneaky.one', password: STAFF_PASSWORD, permissions: [] }),
+      create(jar, unit, {
+        name: 'Sneaky',
+        username: 'sneaky.one',
+        password: STAFF_PASSWORD,
+        permissions: [],
+      }),
     );
     // The owner still has all of it.
     await http().get(`${base}/schedule`).set('Cookie', o.jar).expect(200);
@@ -198,7 +221,7 @@ describe('staff logins: the owner creates them and chooses what they can use', (
 
   it('permissions can be changed and take effect on the next request', async () => {
     const o = await owner();
-    const unit = o.ids.clinic!;
+    const unit = o.ids.doctor!;
     const made = StaffMemberSchema.parse(
       (
         await create(o.jar, unit, {
@@ -222,7 +245,7 @@ describe('staff logins: the owner creates them and chooses what they can use', (
 
   it('refuses permissions that do not belong to this kind of service, and taken usernames', async () => {
     const o = await owner();
-    const unit = o.ids.clinic!;
+    const unit = o.ids.doctor!;
     const bad = await create(o.jar, unit, {
       name: 'Wrong Kind',
       username: 'wrong.kind',
@@ -230,12 +253,27 @@ describe('staff logins: the owner creates them and chooses what they can use', (
       permissions: ['reports'],
     }).expect(400);
     expect(errorCode(bad.body)).toBe('VALIDATION_FAILED');
-    await create(o.jar, unit, { name: 'X', username: 'bad name', password: STAFF_PASSWORD, permissions: [] }).expect(400);
-    await create(o.jar, unit, { name: 'Weak', username: 'weak.pass', password: 'short', permissions: [] }).expect(400);
+    await create(o.jar, unit, {
+      name: 'X',
+      username: 'bad name',
+      password: STAFF_PASSWORD,
+      permissions: [],
+    }).expect(400);
+    await create(o.jar, unit, {
+      name: 'Weak',
+      username: 'weak.pass',
+      password: 'short',
+      permissions: [],
+    }).expect(400);
 
-    await create(o.jar, unit, { name: 'First', username: 'taken.name', password: STAFF_PASSWORD, permissions: [] }).expect(201);
+    await create(o.jar, unit, {
+      name: 'First',
+      username: 'taken.name',
+      password: STAFF_PASSWORD,
+      permissions: [],
+    }).expect(201);
     const other = await owner();
-    const dup = await create(other.jar, other.ids.clinic!, {
+    const dup = await create(other.jar, other.ids.doctor!, {
       name: 'Second',
       username: 'taken.name',
       password: STAFF_PASSWORD,
@@ -243,12 +281,15 @@ describe('staff logins: the owner creates them and chooses what they can use', (
     }).expect(409);
     expect(errorCode(dup.body)).toBe('CONFLICT');
     // Staff of a business belong to that business only.
-    await http().get(`/api/v1/console/workspaces/${unit}/staff`).set('Cookie', other.jar).expect(404);
+    await http()
+      .get(`/api/v1/console/workspaces/${unit}/staff`)
+      .set('Cookie', other.jar)
+      .expect(404);
   });
 
   it('one staff login can serve two services of the same owner, each with its own permissions', async () => {
-    const o = await owner(['clinic', 'lab']);
-    await create(o.jar, o.ids.clinic!, {
+    const o = await owner(['doctor', 'lab']);
+    await create(o.jar, o.ids.doctor!, {
       name: 'Both Desks',
       username: 'both.desks',
       password: STAFF_PASSWORD,
@@ -265,14 +306,14 @@ describe('staff logins: the owner creates them and chooses what they can use', (
     const { res } = await staffLogin('both.desks');
     const ws = ConsoleSessionSchema.parse(res.body).account.workspaces;
     expect(ws.map((w) => [w.kind, w.permissions])).toEqual([
-      ['clinic', ['queue']],
+      ['doctor', ['queue']],
       ['lab', ['bookings', 'collection']],
     ]);
   });
 
   it('the owner resets a password; removing the last service switches the login off', async () => {
     const o = await owner();
-    const unit = o.ids.clinic!;
+    const unit = o.ids.doctor!;
     const made = StaffMemberSchema.parse(
       (
         await create(o.jar, unit, {
@@ -291,7 +332,9 @@ describe('staff logins: the owner creates them and chooses what they can use', (
       .expect(204);
     // Old sessions are gone and the old password no longer works.
     await http().post('/api/v1/console/auth/refresh').set('Cookie', jar).expect(401);
-    await post('console/auth/login', { identifier: 'reset.me', password: STAFF_PASSWORD }).expect(401);
+    await post('console/auth/login', { identifier: 'reset.me', password: STAFF_PASSWORD }).expect(
+      401,
+    );
     const again = await staffLogin('reset.me', 'Fresh2026reset');
     expect(ConsoleSessionSchema.parse(again.res.body).account.mustChangePassword).toBe(true);
 
@@ -299,7 +342,10 @@ describe('staff logins: the owner creates them and chooses what they can use', (
       .delete(`/api/v1/console/workspaces/${unit}/staff/${made.accountId}`)
       .set('Cookie', o.jar)
       .expect(204);
-    const gone = await post('console/auth/login', { identifier: 'reset.me', password: 'Fresh2026reset' });
+    const gone = await post('console/auth/login', {
+      identifier: 'reset.me',
+      password: 'Fresh2026reset',
+    });
     expect(gone.status).toBe(403);
     expect(errorCode(gone.body)).toBe('ACCOUNT_SUSPENDED');
     const list = (

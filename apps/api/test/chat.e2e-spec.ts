@@ -83,12 +83,12 @@ describe('chat between a patient and the doctor of a booking', () => {
     await http()
       .post('/api/v1/console/applications')
       .set('Cookie', rao.jar)
-      .send({ applications: [{ kind: 'clinic', profile: { ...clinic, displayName: name } }] })
+      .send({ applications: [{ kind: 'doctor', profile: { ...clinic, displayName: name } }] })
       .expect(201);
     const list = ApplicationListSchema.parse(
       (
         await http()
-          .get('/api/v1/platform/applications?kind=clinic')
+          .get('/api/v1/platform/applications?kind=doctor')
           .set('Cookie', adminJar)
           .expect(200)
       ).body,

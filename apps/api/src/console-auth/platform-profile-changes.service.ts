@@ -33,7 +33,7 @@ export class PlatformProfileChangesService {
   /** Waiting changes, the oldest first. */
   async list(): Promise<ProfileChangeList> {
     const units = await this.units
-      .find({ kind: 'clinic', status: 'verified', 'pendingChange.status': 'pending' })
+      .find({ kind: 'doctor', status: 'verified', 'pendingChange.status': 'pending' })
       .sort({ 'pendingChange.submittedAt': 1 })
       .limit(200)
       .exec();
@@ -79,7 +79,7 @@ export class PlatformProfileChangesService {
       if (r.matchedCount === 0) throw this.alreadyDecided();
     } else {
       // The answers were checked when saved, but the form may have grown since: check again.
-      const res = checkUnitProfile('clinic', change.profile);
+      const res = checkUnitProfile('doctor', change.profile);
       if (!res.ok) {
         throw new AppException(
           HttpStatus.BAD_REQUEST,
@@ -142,7 +142,7 @@ export class PlatformProfileChangesService {
       ? await this.units
           .findOne({
             _id: unitId,
-            kind: 'clinic',
+            kind: 'doctor',
             status: 'verified',
             'pendingChange.status': 'pending',
           })

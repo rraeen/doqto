@@ -17,7 +17,7 @@ import {
   type LucideIcon,
 } from 'lucide-react';
 
-export const workspaceTypes = ['clinic', 'lab', 'pharmacy'] as const;
+export const workspaceTypes = ['doctor', 'lab', 'pharmacy'] as const;
 export type WorkspaceType = (typeof workspaceTypes)[number];
 
 export function isWorkspaceType(value: unknown): value is WorkspaceType {
@@ -69,7 +69,7 @@ export const environmentTag: string | undefined = undefined;
 /** Public pages and the sign-in flow. */
 export const loginPath = '/login';
 export const registerPath = '/register';
-/** The panel of services (clinic, lab, pharmacy): choose one, or set one up. */
+/** The panel of services (doctor, lab, pharmacy): choose one, or set one up. */
 export const servicesPath = '/services';
 /** A staff member with a temporary password chooses their own here before anything else. */
 export const changePasswordPath = '/change-password';
@@ -78,29 +78,29 @@ export const adminPath = '/admin';
 /** The application form: apply for services, first time or later from Settings. */
 export const applyPath = '/apply';
 
-/** One navigation per workspace type, so a pharmacy never sees clinic screens. */
+/** One navigation per workspace type, so a pharmacy never sees a doctor's screens. */
 export const workspaces: Record<WorkspaceType, WorkspaceConfig> = {
-  clinic: {
-    type: 'clinic',
-    basePath: '/clinic',
+  doctor: {
+    type: 'doctor',
+    basePath: '/doctor',
     groups: [
       {
         labelKey: 'groups.practice',
         items: [
-          { key: 'dashboard', href: '/clinic', icon: LayoutDashboard, phase: '2C' },
-          { key: 'appointments', href: '/clinic/appointments', icon: CalendarCheck, phase: '2C' },
-          { key: 'queue', href: '/clinic/queue', icon: ListOrdered, phase: '2C' },
-          { key: 'messages', href: '/clinic/messages', icon: MessageCircle, phase: '2C' },
-          { key: 'schedule', href: '/clinic/schedule', icon: CalendarClock, phase: '2C' },
-          { key: 'reviews', href: '/clinic/reviews', icon: Star, phase: '2C' },
+          { key: 'dashboard', href: '/doctor', icon: LayoutDashboard, phase: '2C' },
+          { key: 'appointments', href: '/doctor/appointments', icon: CalendarCheck, phase: '2C' },
+          { key: 'queue', href: '/doctor/queue', icon: ListOrdered, phase: '2C' },
+          { key: 'messages', href: '/doctor/messages', icon: MessageCircle, phase: '2C' },
+          { key: 'schedule', href: '/doctor/schedule', icon: CalendarClock, phase: '2C' },
+          { key: 'reviews', href: '/doctor/reviews', icon: Star, phase: '2C' },
         ],
       },
       {
         labelKey: 'groups.manage',
         items: [
-          { key: 'staff', href: '/clinic/staff', icon: Users, phase: '2B' },
-          { key: 'profile', href: '/clinic/profile', icon: UserRound, phase: '2B+' },
-          { key: 'settings', href: '/clinic/settings', icon: Settings, phase: '2C' },
+          { key: 'staff', href: '/doctor/staff', icon: Users, phase: '2B' },
+          { key: 'profile', href: '/doctor/profile', icon: UserRound, phase: '2B+' },
+          { key: 'settings', href: '/doctor/settings', icon: Settings, phase: '2C' },
         ],
       },
     ],

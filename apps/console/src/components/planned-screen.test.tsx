@@ -22,7 +22,7 @@ describe('a screen that is not built yet', () => {
   });
 
   it('says only that it is coming soon for other services', () => {
-    render(<PlannedScreen type="clinic" area="settings" />);
+    render(<PlannedScreen type="doctor" area="settings" />);
     expect(screen.getByText('Coming soon')).toBeTruthy();
     expect(document.body.textContent).not.toMatch(/Pharmacy ordering/);
   });

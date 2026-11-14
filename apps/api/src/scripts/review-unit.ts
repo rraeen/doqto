@@ -5,7 +5,13 @@
  */
 import './script-env';
 import 'reflect-metadata';
-import { UNIT_STATUSES, WORKSPACE_TYPES, type UnitStatus, type WorkspaceType } from '@doqto/shared';
+import {
+  normalizeKind,
+  UNIT_STATUSES,
+  WORKSPACE_TYPES,
+  type UnitStatus,
+  type WorkspaceType,
+} from '@doqto/shared';
 import { NestFactory } from '@nestjs/core';
 import { getModelToken } from '@nestjs/mongoose';
 import type { Model } from 'mongoose';
@@ -16,9 +22,10 @@ import { Membership, Unit } from '../console-auth/organization.schema';
 import { assertSeedTarget } from './demo-seed';
 
 async function main(): Promise<void> {
-  const [identifier, kind, status = 'verified'] = process.argv.slice(2);
+  const [identifier, rawKind, status = 'verified'] = process.argv.slice(2);
+  const kind = normalizeKind(rawKind);
   if (!identifier || !WORKSPACE_TYPES.includes(kind as WorkspaceType)) {
-    throw new Error('Usage: unit:review <phone-or-email> <clinic|lab|pharmacy> [status]');
+    throw new Error('Usage: unit:review <phone-or-email> <doctor|lab|pharmacy> [status]');
   }
   if (!UNIT_STATUSES.includes(status as UnitStatus)) {
     throw new Error(`Status must be one of ${UNIT_STATUSES.join(', ')}`);
@@ -30,7 +37,9 @@ async function main(): Promise<void> {
     const accounts = app.get<Model<Account>>(getModelToken(Account.name));
     const memberships = app.get<Model<Membership>>(getModelToken(Membership.name));
     const units = app.get<Model<Unit>>(getModelToken(Unit.name));
-    const key = identifier.includes('@') ? { email: identifier.toLowerCase() } : { phone: identifier };
+    const key = identifier.includes('@')
+      ? { email: identifier.toLowerCase() }
+      : { phone: identifier };
     const account = await accounts.findOne(key).exec();
     if (!account) throw new Error('No account for that phone or email');
     const mine = await memberships.find({ accountId: account._id }).exec();

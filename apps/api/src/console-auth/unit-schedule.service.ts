@@ -27,7 +27,7 @@ export class UnitScheduleService {
   /** Only the member of an approved clinic or doctor service, who has been published. */
   private async scope(accountId: string, unitId: string) {
     const unit = await this.workspaces.open(accountId, unitId);
-    if (unit.kind !== 'clinic') throw AppException.notFound('This service has no schedule');
+    if (unit.kind !== 'doctor') throw AppException.notFound('This service has no schedule');
     requirePermission(unit, 'schedule');
     if (unit.status !== 'verified') {
       throw AppException.forbidden('The schedule opens once Doqto approves your application');

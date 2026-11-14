@@ -28,7 +28,7 @@ import { loginPath, servicesPath } from '@/lib/app-config';
 import { applyForServices, authErrorKey, getMe, getWorkspace, meKey } from '@/lib/auth';
 
 const ICONS: Record<WorkspaceType, LucideIcon> = {
-  clinic: Stethoscope,
+  doctor: Stethoscope,
   lab: FlaskConical,
   pharmacy: Pill,
 };
@@ -88,7 +88,7 @@ export function ApplicationForm() {
     (WORKSPACE_TYPES as readonly string[]).includes(preselected ?? '') ? [preselected as WorkspaceType] : [],
   );
   const [values, setValues] = useState<Record<WorkspaceType, Values>>({
-    clinic: {},
+    doctor: {},
     lab: {},
     pharmacy: {},
   });

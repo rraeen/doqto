@@ -6,10 +6,27 @@
 import { z } from 'zod';
 import { IsoDateTimeSchema, ObjectIdSchema, PHONE_E164_IN_REGEX } from './common';
 
-/** What a person registers as. It decides their workspace and the profile form they fill in. */
-export const WORKSPACE_TYPES = ['clinic', 'lab', 'pharmacy'] as const;
+/**
+ * What a person registers as. It decides their workspace and the profile form they fill in.
+ * `doctor` is one doctor with their own practice (it was called `clinic` until 6.18.0; a Hospital /
+ * Clinic with several doctors is a separate service that arrives later).
+ */
+export const WORKSPACE_TYPES = ['doctor', 'lab', 'pharmacy'] as const;
 export const WorkspaceTypeSchema = z.enum(WORKSPACE_TYPES);
 export type WorkspaceType = z.infer<typeof WorkspaceTypeSchema>;
+
+/** Old names still accepted from callers for one release, and what they mean now. */
+export const LEGACY_KIND_ALIASES: Readonly<Record<string, WorkspaceType>> = { clinic: 'doctor' };
+
+/** Maps an old kind name to the current one; anything else is returned as it is. */
+export function normalizeKind(value: unknown): unknown {
+  return typeof value === 'string' && Object.hasOwn(LEGACY_KIND_ALIASES, value)
+    ? LEGACY_KIND_ALIASES[value]
+    : value;
+}
+
+/** For requests: the current name, or an old one that is mapped to it. Responses use `WorkspaceTypeSchema`. */
+export const WorkspaceTypeInputSchema = z.preprocess(normalizeKind, WorkspaceTypeSchema);
 
 export const ACCOUNT_CODE_LENGTH = 6;
 export const ACCOUNT_CODE_TTL_SECONDS = 600;
@@ -26,8 +43,11 @@ export const CONSOLE_REFRESH_COOKIE = 'doqto_crt';
 
 export const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
 /** A phone (E.164) or an email: how a provider is identified. Emails are compared lower-cased. */
-export const IDENTIFIER_REGEX = new RegExp(`(?:${PHONE_E164_IN_REGEX.source})|(?:${EMAIL_REGEX.source})`);
-export const IDENTIFIER_MESSAGE = 'Enter an email address or an Indian mobile number like +919876543210';
+export const IDENTIFIER_REGEX = new RegExp(
+  `(?:${PHONE_E164_IN_REGEX.source})|(?:${EMAIL_REGEX.source})`,
+);
+export const IDENTIFIER_MESSAGE =
+  'Enter an email address or an Indian mobile number like +919876543210';
 
 export const IdentifierSchema = z
   .string()
@@ -92,19 +112,26 @@ export const LoginIdentifierSchema = z
   .trim()
   .max(254)
   .refine(
-    (v) => PHONE_E164_IN_REGEX.test(v) || EMAIL_REGEX.test(v) || USERNAME_REGEX.test(v.toLowerCase()),
+    (v) =>
+      PHONE_E164_IN_REGEX.test(v) || EMAIL_REGEX.test(v) || USERNAME_REGEX.test(v.toLowerCase()),
     'Enter your phone, email or username',
   );
 
 /** `POST /console/auth/login` */
 export const ConsoleLoginRequestSchema = z
-  .object({ identifier: LoginIdentifierSchema, password: z.string().min(1).max(PASSWORD_MAX_LENGTH) })
+  .object({
+    identifier: LoginIdentifierSchema,
+    password: z.string().min(1).max(PASSWORD_MAX_LENGTH),
+  })
   .strict();
 export type ConsoleLoginRequest = z.infer<typeof ConsoleLoginRequestSchema>;
 
 /** `POST /console/auth/change-password`: a signed-in account sets a new password. */
 export const ConsoleChangePasswordRequestSchema = z
-  .object({ currentPassword: z.string().min(1).max(PASSWORD_MAX_LENGTH), newPassword: PasswordSchema })
+  .object({
+    currentPassword: z.string().min(1).max(PASSWORD_MAX_LENGTH),
+    newPassword: PasswordSchema,
+  })
   .strict();
 export type ConsoleChangePasswordRequest = z.infer<typeof ConsoleChangePasswordRequestSchema>;
 
@@ -143,7 +170,7 @@ export type MemberRole = z.infer<typeof MemberRoleSchema>;
  * this list: only the owner has them.
  */
 export const PERMISSIONS_BY_KIND = {
-  clinic: ['appointments', 'queue', 'messages', 'schedule', 'reviews'],
+  doctor: ['appointments', 'queue', 'messages', 'schedule', 'reviews'],
   lab: ['bookings', 'catalogue', 'collection', 'reports'],
   pharmacy: ['orders', 'products', 'dispatch'],
 } as const satisfies Record<WorkspaceType, readonly string[]>;
@@ -246,7 +273,10 @@ export type CreateStaffRequest = z.infer<typeof CreateStaffRequestSchema>;
 
 /** `PATCH /console/workspaces/:id/staff/:accountId` */
 export const UpdateStaffRequestSchema = z
-  .object({ name: z.string().trim().min(2).max(120).optional(), permissions: PermissionListSchema.optional() })
+  .object({
+    name: z.string().trim().min(2).max(120).optional(),
+    permissions: PermissionListSchema.optional(),
+  })
   .strict()
   .refine((v) => v.name !== undefined || v.permissions !== undefined, 'Nothing to change');
 export type UpdateStaffRequest = z.infer<typeof UpdateStaffRequestSchema>;

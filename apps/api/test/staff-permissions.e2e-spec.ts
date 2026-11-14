@@ -210,11 +210,11 @@ describe('CON-16 clinic staff permissions, one by one', () => {
   it('the matrix covers every permission a clinic can grant', () => {
     const opened = new Set(ACTIONS.flatMap((a) => a.needs ?? []));
     // "reviews" opens a screen only; the reviews API arrives with the clinic reviews story (CON-13).
-    const withoutApi = PERMISSIONS_BY_KIND.clinic.filter((p) => !opened.has(p));
+    const withoutApi = PERMISSIONS_BY_KIND.doctor.filter((p) => !opened.has(p));
     expect(withoutApi).toEqual(['reviews']);
   });
 
-  it.each(PERMISSIONS_BY_KIND.clinic.map((p) => [p]))(
+  it.each(PERMISSIONS_BY_KIND.doctor.map((p) => [p]))(
     'staff with only "%s" can use exactly what it opens',
     async (permission) => {
       const jar = await staffWith(`only.${permission}`, [permission]);
@@ -241,7 +241,7 @@ describe('CON-16 clinic staff permissions, one by one', () => {
   });
 
   it('staff with every permission still cannot reach the owner-only screens', async () => {
-    const jar = await staffWith('every.thing', [...PERMISSIONS_BY_KIND.clinic]);
+    const jar = await staffWith('every.thing', [...PERMISSIONS_BY_KIND.doctor]);
     for (const a of ACTIONS.filter((x) => !x.needs)) {
       const r = await call(jar, a);
       expect({ name: a.name, forbidden: isForbidden(r) }).toEqual({

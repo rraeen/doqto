@@ -20,7 +20,7 @@ const hi: Messages = {
     loading: 'लोड हो रहा है…',
   },
   workspaceTypes: {
-    clinic: 'डॉक्टर या क्लिनिक',
+    doctor: 'डॉक्टर',
     lab: 'लैब',
     pharmacy: 'फ़ार्मेसी',
   },
@@ -549,13 +549,13 @@ const hi: Messages = {
     cancel: 'रद्द करें',
     nothingLeft: 'आप सभी सेवाओं के लिए आवेदन कर चुके हैं। उनकी स्थिति सेवाएँ पेज पर देखें।',
     section: {
-      clinic: 'डॉक्टर या क्लिनिक',
+      doctor: 'डॉक्टर',
       lab: 'लैब',
       pharmacy: 'फ़ार्मेसी',
     },
   },
   form: {
-    clinic: {
+    doctor: {
       displayName: 'मरीज़ों को दिखने वाला नाम',
       specialty: 'विशेषज्ञता',
       qualifications: 'योग्यता (जैसे MBBS, MD)',

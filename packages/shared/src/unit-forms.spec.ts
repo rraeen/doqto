@@ -1,7 +1,15 @@
-import { checkUnitProfile, UNIT_FORMS, UNIT_NAME_FIELD, WORKSPACE_TYPES, type WorkspaceType } from './index';
+import {
+  ApplyRequestSchema,
+  checkUnitProfile,
+  normalizeKind,
+  UNIT_FORMS,
+  UNIT_NAME_FIELD,
+  WORKSPACE_TYPES,
+  type WorkspaceType,
+} from './index';
 
 const valid = {
-  clinic: {
+  doctor: {
     displayName: 'Dr Asha Rao',
     specialty: 'general_physician',
     qualifications: 'MBBS, MD',
@@ -39,25 +47,39 @@ const valid = {
 } as const;
 
 describe('unit forms', () => {
-  it.each(WORKSPACE_TYPES as readonly WorkspaceType[])('accepts a complete %s application', (kind) => {
-    const res = checkUnitProfile(kind, { ...valid[kind] });
-    expect(res.ok).toBe(true);
-  });
+  it.each(WORKSPACE_TYPES as readonly WorkspaceType[])(
+    'accepts a complete %s application',
+    (kind) => {
+      const res = checkUnitProfile(kind, { ...valid[kind] });
+      expect(res.ok).toBe(true);
+    },
+  );
 
-  it.each(WORKSPACE_TYPES as readonly WorkspaceType[])('names the %s from one of its fields', (kind) => {
-    expect(UNIT_FORMS[kind].some((f) => f.key === UNIT_NAME_FIELD[kind])).toBe(true);
-  });
+  it.each(WORKSPACE_TYPES as readonly WorkspaceType[])(
+    'names the %s from one of its fields',
+    (kind) => {
+      expect(UNIT_FORMS[kind].some((f) => f.key === UNIT_NAME_FIELD[kind])).toBe(true);
+    },
+  );
 
-  it.each(WORKSPACE_TYPES as readonly WorkspaceType[])('reports every missing required field of %s', (kind) => {
-    const res = checkUnitProfile(kind, {});
-    expect(res.ok).toBe(false);
-    if (res.ok) return;
-    const required = UNIT_FORMS[kind].filter((f) => f.required).map((f) => f.key);
-    expect(res.issues.map((i) => i.path).sort()).toEqual(required.sort());
-  });
+  it.each(WORKSPACE_TYPES as readonly WorkspaceType[])(
+    'reports every missing required field of %s',
+    (kind) => {
+      const res = checkUnitProfile(kind, {});
+      expect(res.ok).toBe(false);
+      if (res.ok) return;
+      const required = UNIT_FORMS[kind].filter((f) => f.required).map((f) => f.key);
+      expect(res.issues.map((i) => i.path).sort()).toEqual(required.sort());
+    },
+  );
 
   it('rejects unknown fields, bad values and wrong types', () => {
-    const bad = checkUnitProfile('clinic', { ...valid.clinic, specialty: 'magic', experienceYears: -1, extra: 1 });
+    const bad = checkUnitProfile('doctor', {
+      ...valid.doctor,
+      specialty: 'magic',
+      experienceYears: -1,
+      extra: 1,
+    });
     expect(bad.ok).toBe(false);
     if (bad.ok) return;
     expect(bad.issues.map((i) => i.path).sort()).toEqual(['experienceYears', 'extra', 'specialty']);
@@ -65,11 +87,45 @@ describe('unit forms', () => {
 
   it('treats an empty optional text as not given, and checks the GST format', () => {
     expect(checkUnitProfile('pharmacy', { ...valid.pharmacy, gstNumber: '' }).ok).toBe(true);
-    expect(checkUnitProfile('pharmacy', { ...valid.pharmacy, gstNumber: '29ABCDE1234F1Z5' }).ok).toBe(true);
+    expect(
+      checkUnitProfile('pharmacy', { ...valid.pharmacy, gstNumber: '29ABCDE1234F1Z5' }).ok,
+    ).toBe(true);
     expect(checkUnitProfile('pharmacy', { ...valid.pharmacy, gstNumber: 'nope' }).ok).toBe(false);
   });
 
   it('requires a real date for the licence expiry', () => {
-    expect(checkUnitProfile('pharmacy', { ...valid.pharmacy, drugLicenceValidUntil: '31/03/2030' }).ok).toBe(false);
+    expect(
+      checkUnitProfile('pharmacy', { ...valid.pharmacy, drugLicenceValidUntil: '31/03/2030' }).ok,
+    ).toBe(false);
+  });
+
+  it('still accepts the old name "clinic" in an application, and means doctor', () => {
+    const parsed = ApplyRequestSchema.parse({ applications: [{ kind: 'clinic', profile: {} }] });
+    expect(parsed.applications[0]!.kind).toBe('doctor');
+    expect(
+      ApplyRequestSchema.parse({ applications: [{ kind: 'doctor', profile: {} }] }).applications[0]!
+        .kind,
+    ).toBe('doctor');
+  });
+
+  it('refuses a kind that is not a service, and two applications for the same service', () => {
+    expect(
+      ApplyRequestSchema.safeParse({ applications: [{ kind: 'hospital', profile: {} }] }).success,
+    ).toBe(false);
+    expect(
+      ApplyRequestSchema.safeParse({
+        applications: [
+          { kind: 'clinic', profile: {} },
+          { kind: 'doctor', profile: {} },
+        ],
+      }).success,
+    ).toBe(false);
+  });
+
+  it('maps only the old name; everything else is left as it is', () => {
+    expect(normalizeKind('clinic')).toBe('doctor');
+    expect(normalizeKind('lab')).toBe('lab');
+    expect(normalizeKind('toString')).toBe('toString');
+    expect(normalizeKind(undefined)).toBeUndefined();
   });
 });

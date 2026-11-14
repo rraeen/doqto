@@ -25,4 +25,4 @@ export * from './notifications';
 export * from './endpoints';
 
 /** Contract version. Bumped by BE with every contract story (v0 = BE-02). */
-export const CONTRACT_VERSION = '6.17.1';
+export const CONTRACT_VERSION = '6.18.0';

@@ -70,7 +70,7 @@ export class ConsoleChatController {
 
   private async viewer(accountId: string, unitId: string) {
     const unit = await this.workspaces.open(accountId, unitId);
-    if (unit.kind !== 'clinic') throw AppException.notFound('This service has no messages');
+    if (unit.kind !== 'doctor') throw AppException.notFound('This service has no messages');
     requirePermission(unit, 'messages');
     if (unit.status !== 'verified') {
       throw AppException.forbidden('Messages open once Doqto approves your application');

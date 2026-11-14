@@ -1,6 +1,7 @@
 # 0009. Doctor and facility are separate services, linked by an affiliation
 
-- Status: Proposed, 2026-11-15. Becomes Accepted when the product owner approves [the design](../plans/clinics-and-doctors-design.md).
+- Status: Accepted, 2026-11-15 (the product owner asked to start building). [Design](../plans/clinics-and-doctors-design.md).
+- Progress: step 2 (the rename to `doctor`) is built; see "Rolling back the rename" below.
 
 ## Context
 
@@ -27,3 +28,7 @@ The console's "Clinic" service is really one doctor with one practice. Real clin
 - The unique (organization, kind) index becomes partial so an owner can run several facilities.
 - New audit entries and a privacy policy section cover front-desk access to booking data.
 - Payouts are not designed; the affiliation reserves `payee` so adding them later needs no schema change.
+
+## Rolling back the rename
+
+The rename is one data change and one release of code. To go back: deploy the previous API and console, then run once against the database `db.units.updateMany({ kind: 'doctor' }, { $set: { kind: 'clinic' } })`. Deploy order going forward: API first (it accepts the old name `clinic` in requests and answers `doctor`), then the console. A console from before the rename cannot read `doctor` and must be restarted after the API runs the migration `0017-rename-clinic-units-to-doctor`.

@@ -18,7 +18,7 @@ const en = {
     loading: 'Loading…',
   },
   workspaceTypes: {
-    clinic: 'Doctor or clinic',
+    doctor: 'Doctor',
     lab: 'Lab',
     pharmacy: 'Pharmacy',
   },
@@ -547,13 +547,13 @@ const en = {
     nothingLeft:
       'You have already applied for every service. See their status on the services page.',
     section: {
-      clinic: 'Doctor or clinic',
+      doctor: 'Doctor',
       lab: 'Lab',
       pharmacy: 'Pharmacy',
     },
   },
   form: {
-    clinic: {
+    doctor: {
       displayName: 'Name shown to patients',
       specialty: 'Specialty',
       qualifications: 'Qualifications (for example MBBS, MD)',

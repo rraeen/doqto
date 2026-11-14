@@ -29,7 +29,7 @@ import {
 /** The clinic service of this account that Doqto approved: the one that has a schedule. */
 export function useClinicUnit() {
   const me = useQuery({ queryKey: meKey, queryFn: getMe, retry: false });
-  const unit = me.data?.workspaces.find((w) => w.kind === 'clinic' && w.status === 'verified');
+  const unit = me.data?.workspaces.find((w) => w.kind === 'doctor' && w.status === 'verified');
   return { unitId: unit?.id, unit, loading: me.isPending };
 }
 
@@ -298,7 +298,7 @@ export function ScheduleCallout() {
       className="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-sm bg-warning-bg px-4 py-3 text-sm text-warning"
     >
       <span>{t('schedule.callout')}</span>
-      <a href="/clinic/schedule" className="font-semibold underline underline-offset-4">
+      <a href="/doctor/schedule" className="font-semibold underline underline-offset-4">
         {t('schedule.setHours')}
       </a>
     </div>

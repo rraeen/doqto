@@ -339,7 +339,7 @@ export function WaitingCallout() {
       className="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-sm bg-info-bg px-4 py-3 text-sm text-info"
     >
       <span>{t('appointments.callout', { n })}</span>
-      <a href="/clinic/appointments" className="font-semibold underline underline-offset-4">
+      <a href="/doctor/appointments" className="font-semibold underline underline-offset-4">
         {t('appointments.review')}
       </a>
     </div>

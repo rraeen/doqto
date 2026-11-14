@@ -5,7 +5,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { AppChrome } from './app-chrome';
 
 const replace = vi.fn();
-let path = '/clinic/staff';
+let path = '/doctor/staff';
 let permissions: string[] = ['queue'];
 let role: 'owner' | 'staff' = 'staff';
 
@@ -39,7 +39,7 @@ vi.mock('@/lib/auth', () => ({
       {
         id: 'b'.repeat(24),
         organizationId: 'c'.repeat(24),
-        kind: 'clinic',
+        kind: 'doctor',
         name: 'Dr Test',
         status: 'verified',
         role,
@@ -54,7 +54,7 @@ function show() {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   return render(
     <QueryClientProvider client={client}>
-      <AppChrome type="clinic">
+      <AppChrome type="doctor">
         <p>the screen</p>
       </AppChrome>
     </QueryClientProvider>,
@@ -64,7 +64,7 @@ function show() {
 describe('the signed-in frame for a staff member', () => {
   beforeEach(() => {
     replace.mockClear();
-    path = '/clinic/staff';
+    path = '/doctor/staff';
     permissions = ['queue'];
     role = 'staff';
   });
@@ -74,29 +74,29 @@ describe('the signed-in frame for a staff member', () => {
     expect((await screen.findByRole('alert')).textContent).toContain('noAccess.title');
     expect(screen.queryByText('the screen')).toBeNull();
     expect(screen.getByRole('link', { name: 'noAccess.back' }).getAttribute('href')).toBe(
-      '/clinic',
+      '/doctor',
     );
     expect(replace).not.toHaveBeenCalled();
   });
 
   it('opens a screen that was switched on', async () => {
-    path = '/clinic/queue';
+    path = '/doctor/queue';
     show();
     expect(await screen.findByText('the screen')).toBeTruthy();
     expect(screen.queryByRole('alert')).toBeNull();
   });
 
   it('hides the menu items that were not switched on', async () => {
-    path = '/clinic';
+    path = '/doctor';
     show();
     await screen.findByText('the screen');
     const links = screen.getAllByRole('link').map((a) => a.getAttribute('href'));
-    expect(links).toContain('/clinic/queue');
+    expect(links).toContain('/doctor/queue');
     for (const hidden of [
-      '/clinic/messages',
-      '/clinic/schedule',
-      '/clinic/staff',
-      '/clinic/profile',
+      '/doctor/messages',
+      '/doctor/schedule',
+      '/doctor/staff',
+      '/doctor/profile',
     ]) {
       expect(links).not.toContain(hidden);
     }
