@@ -1,5 +1,5 @@
-import { PlannedScreen } from '@/components/admin/admin-planned-screen';
+import { ReviewsQueue } from '@/components/admin/reviews-queue';
 
 export default function Page() {
-  return <PlannedScreen area="reviews" />;
+  return <ReviewsQueue />;
 }

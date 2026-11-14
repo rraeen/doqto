@@ -1,10 +1,16 @@
 import { isApiError, isNetworkError } from '@doqto/api-client';
 import {
+  AdminReviewItemSchema,
+  AdminReviewListSchema,
   ApplicationDetailSchema,
   ApplicationListSchema,
   ProfileChangeDetailSchema,
   ProfileChangeListSchema,
   ENDPOINTS,
+  type AdminReviewFilter,
+  type AdminReviewItem,
+  type AdminReviewList,
+  type RejectReviewRequest,
   type ApplicationDecisionRequest,
   type ApplicationDetail,
   type ApplicationList,
@@ -63,3 +69,19 @@ export function authErrorKey(
   if (err.code === 'CONFLICT') return 'authError.conflict';
   return 'authError.generic';
 }
+
+export const reviewsKey = (state: AdminReviewFilter) => ['admin', 'reviews', state] as const;
+
+/** Reviews waiting for approval (default) or published ones that were reported. */
+export const listReviews = (state: AdminReviewFilter): Promise<AdminReviewList> =>
+  apiRequest(paths.reviews, { query: { state }, schema: AdminReviewListSchema });
+
+export const approveReview = (id: string): Promise<AdminReviewItem> =>
+  apiRequest(paths.reviewApprove(id), { method: 'POST', schema: AdminReviewItemSchema });
+
+export const rejectReview = (id: string, input: RejectReviewRequest): Promise<AdminReviewItem> =>
+  apiRequest(paths.reviewReject(id), {
+    method: 'POST',
+    body: input,
+    schema: AdminReviewItemSchema,
+  });
