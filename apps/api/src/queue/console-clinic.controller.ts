@@ -21,6 +21,7 @@ import {
 } from '@nestjs/common';
 import { ApiPropertyOptional, ApiTags, OmitType } from '@nestjs/swagger';
 import { Matches } from 'class-validator';
+import { OBJECT_ID_REGEX } from '@doqto/shared';
 import { Public } from '../auth/decorators';
 import { Optional } from '../common/http/optional';
 import {
@@ -39,21 +40,40 @@ import {
 
 // The same checks as the clinic console, without the clinic and doctor ids: those come from the
 // service named in the path, never from the browser.
-export class ConsoleNextDto extends OmitType(QueueNextDto, ['clinicId', 'doctorId'] as const) {}
-export class ConsoleStatusDto extends OmitType(UpdateStatusDto, [
-  'clinicId',
-  'doctorId',
-] as const) {}
+const PLACE_DOC = 'A place the doctor works at (their own place when omitted)';
+
+export class ConsoleNextDto extends OmitType(QueueNextDto, ['clinicId', 'doctorId'] as const) {
+  @ApiPropertyOptional({ description: PLACE_DOC })
+  @Optional()
+  @Matches(OBJECT_ID_REGEX, { message: 'Expected a 24-character hex id' })
+  placeId?: string;
+}
+export class ConsoleStatusDto extends OmitType(UpdateStatusDto, ['clinicId', 'doctorId'] as const) {
+  @ApiPropertyOptional({ description: PLACE_DOC })
+  @Optional()
+  @Matches(OBJECT_ID_REGEX, { message: 'Expected a 24-character hex id' })
+  placeId?: string;
+}
 export class ConsoleEntryDto extends OmitType(CreateClinicAppointmentDto, [
   'clinicId',
   'doctorId',
-] as const) {}
+] as const) {
+  @ApiPropertyOptional({ description: PLACE_DOC })
+  @Optional()
+  @Matches(OBJECT_ID_REGEX, { message: 'Expected a 24-character hex id' })
+  placeId?: string;
+}
 
 export class ConsoleDayQueryDto {
   @ApiPropertyOptional({ example: '2026-11-10', description: 'IST date; today when omitted' })
   @Optional()
   @Matches(IST_DATE_REGEX, { message: 'Expected YYYY-MM-DD' })
   date?: string;
+
+  @ApiPropertyOptional({ description: PLACE_DOC })
+  @Optional()
+  @Matches(OBJECT_ID_REGEX, { message: 'Expected a 24-character hex id' })
+  placeId?: string;
 }
 
 /**
@@ -73,7 +93,7 @@ export class ConsoleClinicController {
     @Param('unitId') unitId: string,
     @Query() q: ConsoleDayQueryDto,
   ): Promise<DaySheetResponse> {
-    return this.clinic.day(user.id, unitId, q.date);
+    return this.clinic.day(user.id, unitId, q.date, q.placeId);
   }
 
   @Get('appointments/waiting')
@@ -99,7 +119,8 @@ export class ConsoleClinicController {
     @Param('unitId') unitId: string,
     @Body() body: ConsoleEntryDto,
   ): Promise<DaySheetItem> {
-    return this.clinic.addEntry(user.id, unitId, body);
+    const { placeId, ...entry } = body;
+    return this.clinic.addEntry(user.id, unitId, entry, placeId);
   }
 
   @Post('queue/check-in')
@@ -119,7 +140,7 @@ export class ConsoleClinicController {
     @Param('unitId') unitId: string,
     @Body() body: ConsoleNextDto,
   ): Promise<QueueActionResponse> {
-    return this.clinic.next(user.id, unitId, body.currentAppointmentId);
+    return this.clinic.next(user.id, unitId, body.currentAppointmentId, body.placeId);
   }
 
   @Post('queue/:appointmentId/send-otp')
@@ -159,7 +180,8 @@ export class ConsoleClinicController {
     @Param('unitId') unitId: string,
     @Body() body: ConsoleStatusDto,
   ): Promise<DoctorStatus> {
-    return this.clinic.updateStatus(user.id, unitId, { ...body });
+    const { placeId, ...status } = body;
+    return this.clinic.updateStatus(user.id, unitId, { ...status }, placeId);
   }
 
   /** Accepts a paid booking: creates the visit code and tells the patient. */

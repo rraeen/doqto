@@ -8,6 +8,7 @@ import { Clinic } from '../clinics/clinic.schema';
 import { Doctor } from '../doctors/doctor.schema';
 import { ScheduleEntity } from '../schedules/schedule.schema';
 import { toSchedule } from '../schedules/schedules.service';
+import { DoctorPlacesService } from './doctor-places.service';
 import { requirePermission, WorkspacesService } from './workspaces.service';
 
 /**
@@ -22,10 +23,11 @@ export class UnitScheduleService {
     @InjectModel(Clinic.name) private readonly clinics: Model<Clinic>,
     @InjectModel(ScheduleEntity.name) private readonly schedules: Model<ScheduleEntity>,
     private readonly workspaces: WorkspacesService,
+    private readonly places: DoctorPlacesService,
   ) {}
 
   /** Only the member of an approved clinic or doctor service, who has been published. */
-  private async scope(accountId: string, unitId: string) {
+  private async scope(accountId: string, unitId: string, placeId?: string) {
     const unit = await this.workspaces.open(accountId, unitId);
     if (unit.kind !== 'doctor') throw AppException.notFound('This service has no schedule');
     requirePermission(unit, 'schedule');
@@ -38,19 +40,21 @@ export class UnitScheduleService {
       this.clinics.findOne({ unitId: uid }).exec(),
     ]);
     if (!doctor || !clinic) throw AppException.notFound('Your listing is not ready yet');
-    return { doctor, clinic };
+    // The hours are per place: the doctor's own, or a clinic they work at.
+    const at = await this.places.resolve(doctor._id, clinic._id, placeId);
+    return { doctor, clinic: { _id: at } };
   }
 
-  async get(accountId: string, unitId: string): Promise<Schedule> {
-    const { doctor, clinic } = await this.scope(accountId, unitId);
+  async get(accountId: string, unitId: string, placeId?: string): Promise<Schedule> {
+    const { doctor, clinic } = await this.scope(accountId, unitId, placeId);
     const s = await this.schedules.findOne({ doctorId: doctor._id, clinicId: clinic._id }).exec();
     return toSchedule(doctor._id, clinic._id, s);
   }
 
   /** Replaces the whole schedule (same rules as the doctor schedule API: no overlaps, valid times). */
-  async put(accountId: string, unitId: string, body: unknown): Promise<Schedule> {
+  async put(accountId: string, unitId: string, body: unknown, placeId?: string): Promise<Schedule> {
     const parsed = zodCheck(PutScheduleRequestSchema, body);
-    const { doctor, clinic } = await this.scope(accountId, unitId);
+    const { doctor, clinic } = await this.scope(accountId, unitId, placeId);
     const saved = await this.schedules
       .findOneAndUpdate(
         { doctorId: doctor._id, clinicId: clinic._id },

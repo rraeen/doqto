@@ -2,6 +2,7 @@ import { Injectable } from '@nestjs/common';
 import { InjectModel } from '@nestjs/mongoose';
 import { isValidObjectId, Model, Types } from 'mongoose';
 import { AppException } from '../common/http/app-exception';
+import { Membership } from '../console-auth/organization.schema';
 import { Doctor, DoctorDocument } from '../doctors/doctor.schema';
 import { Clinic, ClinicDocument } from './clinic.schema';
 import { resolveClinicAccess, type ClinicAccess } from './clinic-scope.guard';
@@ -22,6 +23,7 @@ export class ClinicAccessService {
   constructor(
     @InjectModel(Clinic.name) private readonly clinics: Model<Clinic>,
     @InjectModel(Doctor.name) private readonly doctors: Model<Doctor>,
+    @InjectModel(Membership.name) private readonly memberships: Model<Membership>,
   ) {}
 
   async requireClinic(
@@ -31,9 +33,29 @@ export class ClinicAccessService {
     if (!isValidObjectId(clinicId)) throw AppException.notFound('Clinic not found');
     const clinic = await this.clinics.findById(clinicId).exec();
     if (!clinic) throw AppException.notFound('Clinic not found');
-    const access = await resolveClinicAccess(clinic, userId, this.doctors);
+    const access =
+      (await resolveClinicAccess(clinic, userId, this.doctors)) ??
+      (await this.worksHere(clinic, userId));
     if (!access) throw AppException.forbidden('You do not have access to this clinic');
     return { clinic, access };
+  }
+
+  /**
+   * A doctor's own service (the owner or a member) works at a Hospital / Clinic's place through an
+   * active link (ADR 0009): they can run that doctor's queue there, and nothing else about the
+   * place. The console routes decide what each member may do; this only recognises them.
+   */
+  private async worksHere(clinic: ClinicDocument, userId: string): Promise<ClinicAccess | null> {
+    if (clinic.doctorIds.length === 0 || !isValidObjectId(userId)) return null;
+    const mine = await this.memberships
+      .find({ accountId: new Types.ObjectId(userId) }, { unitId: 1 })
+      .lean()
+      .exec();
+    if (mine.length === 0) return null;
+    const there = await this.doctors
+      .exists({ _id: { $in: clinic.doctorIds }, unitId: { $in: mine.map((m) => m.unitId) } })
+      .exec();
+    return there ? 'staff' : null;
   }
 
   async require(

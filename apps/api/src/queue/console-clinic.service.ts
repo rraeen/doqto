@@ -19,6 +19,7 @@ import { ConfirmationService } from '../appointments/confirmation.service';
 import { Clinic } from '../clinics/clinic.schema';
 import { AppException } from '../common/http/app-exception';
 import { istDate } from '../common/time/ist';
+import { DoctorPlacesService } from '../console-auth/doctor-places.service';
 import { requirePermission, WorkspacesService } from '../console-auth/workspaces.service';
 import { zodCheck } from '../common/http/zod-check';
 import { Doctor } from '../doctors/doctor.schema';
@@ -49,10 +50,24 @@ export class ConsoleClinicService {
     private readonly status: DoctorStatusService,
     private readonly schedules: SchedulesService,
     private readonly alerts: StatusAlertsService,
+    private readonly places: DoctorPlacesService,
   ) {}
 
   /** `anyOf`: the permissions that open this action; an owner always passes. */
-  private async scope(accountId: string, unitId: string, ...anyOf: string[]) {
+  private scope(accountId: string, unitId: string, ...anyOf: string[]) {
+    return this.scopeAt(accountId, unitId, undefined, ...anyOf);
+  }
+
+  /**
+   * The same, for one of the doctor's places: their own when none is named, or a clinic they work
+   * at (a place that is neither looks like it does not exist).
+   */
+  private async scopeAt(
+    accountId: string,
+    unitId: string,
+    placeId: string | undefined,
+    ...anyOf: string[]
+  ) {
     const unit = await this.workspaces.open(accountId, unitId);
     if (unit.kind !== 'doctor') throw AppException.notFound('This service has no bookings');
     requirePermission(unit, ...anyOf);
@@ -65,12 +80,26 @@ export class ConsoleClinicService {
       this.clinics.findOne({ unitId: uid }, { _id: 1 }).exec(),
     ]);
     if (!doctor || !clinic) throw AppException.notFound('Your listing is not ready yet');
-    return { doctorId: doctor._id, clinicId: clinic._id };
+    return {
+      doctorId: doctor._id,
+      clinicId: await this.places.resolve(doctor._id, clinic._id, placeId),
+    };
   }
 
   /** One day's list (today when no date is given), in front-desk order. */
-  async day(accountId: string, unitId: string, date?: string): Promise<DaySheetResponse> {
-    const { doctorId, clinicId } = await this.scope(accountId, unitId, 'appointments', 'queue');
+  async day(
+    accountId: string,
+    unitId: string,
+    date?: string,
+    placeId?: string,
+  ): Promise<DaySheetResponse> {
+    const { doctorId, clinicId } = await this.scopeAt(
+      accountId,
+      unitId,
+      placeId,
+      'appointments',
+      'queue',
+    );
     return this.desk.daySheet(accountId, {
       clinicId: clinicId.toHexString(),
       doctorId: doctorId.toHexString(),
@@ -168,8 +197,9 @@ export class ConsoleClinicService {
     accountId: string,
     unitId: string,
     currentAppointmentId?: string | null,
+    placeId?: string,
   ): Promise<QueueActionResponse> {
-    const { doctorId, clinicId } = await this.scope(accountId, unitId, 'queue');
+    const { doctorId, clinicId } = await this.scopeAt(accountId, unitId, placeId, 'queue');
     return this.alertQueue(
       await this.queue.next(accountId, {
         clinicId: clinicId.toHexString(),
@@ -207,8 +237,9 @@ export class ConsoleClinicService {
     accountId: string,
     unitId: string,
     body: Omit<CreateClinicAppointmentRequest, 'clinicId' | 'doctorId'>,
+    placeId?: string,
   ): Promise<DaySheetItem> {
-    const { doctorId, clinicId } = await this.scope(accountId, unitId, 'queue');
+    const { doctorId, clinicId } = await this.scopeAt(accountId, unitId, placeId, 'queue');
     return this.desk.create(accountId, {
       ...body,
       clinicId: clinicId.toHexString(),
@@ -221,8 +252,9 @@ export class ConsoleClinicService {
     accountId: string,
     unitId: string,
     raw: Record<string, unknown>,
+    placeId?: string,
   ): Promise<DoctorStatus> {
-    const { doctorId, clinicId } = await this.scope(accountId, unitId, 'queue');
+    const { doctorId, clinicId } = await this.scopeAt(accountId, unitId, placeId, 'queue');
     const body = zodCheck(UpdateStatusRequestSchema, {
       ...raw,
       clinicId: clinicId.toHexString(),

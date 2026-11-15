@@ -115,6 +115,20 @@ export const UpdateAffiliationRequestSchema = z
   });
 export type UpdateAffiliationRequest = z.infer<typeof UpdateAffiliationRequestSchema>;
 
+/** A place where a doctor sees patients: their own, or a Hospital / Clinic they work at. */
+export const DoctorPlaceSchema = z.object({
+  id: ObjectIdSchema,
+  name: z.string(),
+  addressLine: z.string(),
+  /** True for the doctor's own practice. */
+  own: z.boolean(),
+  /** The Hospital / Clinic it belongs to, when it is not the doctor's own. */
+  facilityName: z.string().nullable(),
+});
+export type DoctorPlace = z.infer<typeof DoctorPlaceSchema>;
+export const DoctorPlacesSchema = z.object({ items: z.array(DoctorPlaceSchema) });
+export type DoctorPlaces = z.infer<typeof DoctorPlacesSchema>;
+
 /** The order of the levels, so "at least `queue`" can be checked. */
 export const frontDeskAllows = (granted: FrontDeskLevel, needed: FrontDeskLevel): boolean =>
   FRONT_DESK_LEVELS.indexOf(granted) >= FRONT_DESK_LEVELS.indexOf(needed);

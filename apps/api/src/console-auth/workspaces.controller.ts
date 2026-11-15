@@ -41,6 +41,7 @@ import { Public } from '../auth/decorators';
 import { ConsoleAuthGuard, CurrentConsoleUser, type ConsoleUser } from './console-auth.guard';
 import { PutScheduleDto } from '../schedules/dto/schedule.dto';
 import { requireFile, SingleFile, type UploadedBlob } from '../common/http/upload';
+import { PlaceQueryDto } from './dto/place-query.dto';
 import { UnitProfileService } from './unit-profile.service';
 import { UnitReviewsService } from './unit-reviews.service';
 import { UnitScheduleService } from './unit-schedule.service';
@@ -143,8 +144,12 @@ export class WorkspacesController {
 
   /** The weekly hours patients can book in, for an approved clinic or doctor service. */
   @Get(':id/schedule')
-  getSchedule(@CurrentConsoleUser() user: ConsoleUser, @Param('id') id: string): Promise<Schedule> {
-    return this.schedule.get(user.id, id);
+  getSchedule(
+    @CurrentConsoleUser() user: ConsoleUser,
+    @Param('id') id: string,
+    @Query() q: PlaceQueryDto,
+  ): Promise<Schedule> {
+    return this.schedule.get(user.id, id, q.placeId);
   }
 
   /** The doctor's approved reviews, and how many are still waiting for the Doqto team. */
@@ -173,8 +178,9 @@ export class WorkspacesController {
     @CurrentConsoleUser() user: ConsoleUser,
     @Param('id') id: string,
     @Body() body: PutScheduleDto,
+    @Query() q: PlaceQueryDto,
   ): Promise<Schedule> {
-    return this.schedule.put(user.id, id, body);
+    return this.schedule.put(user.id, id, body, q.placeId);
   }
 }
 

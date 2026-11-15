@@ -6,6 +6,8 @@ import { ReviewsModule } from '../reviews/reviews.module';
 import { AccountCodeService } from './account-code.service';
 import { AccountSessionService } from './account-session.service';
 import { AffiliationSyncService } from './affiliation-sync.service';
+import { DoctorPlacesController } from './doctor-places.controller';
+import { DoctorPlacesService } from './doctor-places.service';
 import { AffiliationsController } from './affiliations.controller';
 import { AffiliationsService } from './affiliations.service';
 import { ConsoleAuthController } from './console-auth.controller';
@@ -50,6 +52,7 @@ import { WorkspacesService } from './workspaces.service';
     WorkspacesController,
     ApplicationsController,
     AffiliationsController,
+    DoctorPlacesController,
     StaffController,
     PlatformApplicationsController,
     PlatformProfileChangesController,
@@ -63,6 +66,7 @@ import { WorkspacesService } from './workspaces.service';
     WorkspacesService,
     AffiliationsService,
     AffiliationSyncService,
+    DoctorPlacesService,
     StaffService,
     PlatformApplicationsService,
     PlatformProfileChangesService,
@@ -81,6 +85,7 @@ import { WorkspacesService } from './workspaces.service';
     WorkspacesService,
     AffiliationsService,
     AffiliationSyncService,
+    DoctorPlacesService,
   ],
 })
 export class ConsoleAuthModule {}

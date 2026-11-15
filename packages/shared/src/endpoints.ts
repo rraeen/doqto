@@ -102,6 +102,8 @@ export const ENDPOINTS = {
   myLabBookingCancel: (id: string) => `/me/lab-bookings/${id}/cancel`,
   /** `GET`: a short-lived link to the report PDF. */
   myLabBookingReport: (id: string) => `/me/lab-bookings/${id}/report`,
+  /** `GET`: the places a doctor works at (their own, and clinics they are linked to). Schedule and queue routes take `placeId`. */
+  consolePlaces: (id: string) => `/console/workspaces/${id}/places`,
   /** Doctors at a Hospital / Clinic. `GET` the links of this service, `POST` an invitation or a request. */
   consoleAffiliations: (id: string) => `/console/workspaces/${id}/affiliations`,
   /** `PATCH` the title (clinic) or the front-desk consent (doctor). */

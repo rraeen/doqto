@@ -55,6 +55,7 @@ const PUBLIC_ROUTES = [
   'PUT /console/workspaces/:id/profile',
   'PUT /console/workspaces/:id/profile/photo',
   'DELETE /console/workspaces/:id/profile',
+  'GET /console/workspaces/:id/places',
   'GET /console/workspaces/:id/affiliations',
   'POST /console/workspaces/:id/affiliations',
   'POST /console/workspaces/:id/affiliations/:affiliationId/respond',
