@@ -33,6 +33,8 @@ export const ClinicSchema = z.object({
   timezone: z.literal('Asia/Kolkata'),
   /** "Open in Google Maps" link (INT-07); `null` until a pin is set. */
   mapsUrl: z.string().url().nullable(),
+  /** The Hospital / Clinic this place belongs to, when it is not the doctor's own practice. */
+  facility: z.object({ slug: z.string(), name: z.string() }).nullable().optional(),
 });
 export type Clinic = z.infer<typeof ClinicSchema>;
 

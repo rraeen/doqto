@@ -15,6 +15,7 @@ import {
 } from 'lucide-react';
 import Image from 'next/image';
 import type { ReactNode } from 'react';
+import { SaveDoctorButton } from '@/components/favourites/save-button';
 import { Badge } from '@/components/ui/badge';
 import { doctorReference } from '@doqto/shared';
 import Link from 'next/link';
@@ -74,6 +75,14 @@ function ClinicCard({ clinic, t }: { clinic: Clinic; t: Translate }) {
     <Card className="space-y-3">
       <div>
         <h3 className="font-semibold">{clinic.name}</h3>
+        {clinic.facility && (
+          <Link
+            href={`/places/${clinic.facility.slug}`}
+            className="mt-0.5 inline-flex min-h-11 items-center text-sm font-semibold text-brand-700 hover:underline"
+          >
+            {clinic.facility.name}
+          </Link>
+        )}
         <p className="mt-1 flex gap-1.5 text-sm text-ink-muted">
           <MapPin className="mt-0.5 size-4 shrink-0" aria-hidden />
           <span>{[a.line1, a.area, a.city, a.pincode].filter(Boolean).join(', ')}</span>
@@ -161,6 +170,7 @@ export function DoctorProfileView({ profile: p, t, specialties, photoHost }: Pro
             )}
           </div>
         </div>
+        <SaveDoctorButton doctor={{ id: p.id, name: p.name }} className="ml-auto" />
       </header>
 
       <div className="space-y-4 lg:sticky lg:top-24 lg:col-start-2 lg:row-start-2">

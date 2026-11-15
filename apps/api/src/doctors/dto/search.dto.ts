@@ -1,4 +1,9 @@
 import {
+  CONSULT_FEE_MAX,
+  DOCTOR_SORTS,
+  GENDERS,
+  type DoctorSort,
+  type Gender,
   PAGE_LIMIT_DEFAULT,
   NEAR_MESSAGE,
   PAGE_LIMIT_MAX,
@@ -43,6 +48,38 @@ export class DoctorSearchQueryDto {
   @Max(100)
   radiusKm: number = 25;
   @ApiPropertyOptional() @Optional() @Transform(trim) @IsString() @Length(2, 60) q?: string;
+  @ApiPropertyOptional({ enum: DOCTOR_SORTS })
+  @Optional()
+  @IsIn(DOCTOR_SORTS)
+  sort?: DoctorSort;
+  @ApiPropertyOptional({ description: 'Most the consultation fee can be, in paise' })
+  @Optional()
+  @Type(() => Number)
+  @IsInt()
+  @Min(0)
+  @Max(CONSULT_FEE_MAX)
+  maxFee?: number;
+  @ApiPropertyOptional({ example: 'Hindi' })
+  @Optional()
+  @Transform(trim)
+  @IsString()
+  @Length(2, 30)
+  language?: string;
+  @ApiPropertyOptional({ enum: GENDERS })
+  @Optional()
+  @IsIn(GENDERS)
+  gender?: Gender;
+  @ApiPropertyOptional({ description: 'Years of experience, at least' })
+  @Optional()
+  @Type(() => Number)
+  @IsInt()
+  @Min(1)
+  @Max(60)
+  minExperience?: number;
+  @ApiPropertyOptional({ enum: ['true'] })
+  @Optional()
+  @IsIn(['true'])
+  availableToday?: 'true';
   @ApiPropertyOptional() @Optional() @IsString() @Length(1, 512) cursor?: string;
   @ApiPropertyOptional({ default: PAGE_LIMIT_DEFAULT })
   @Optional()

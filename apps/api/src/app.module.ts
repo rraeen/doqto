@@ -22,6 +22,8 @@ import { NotificationsModule } from './notifications/notifications.module';
 import { PaymentsModule } from './payments/payments.module';
 import { ChatModule } from './chat/chat.module';
 import { QueueModule } from './queue/queue.module';
+import { FacilitiesModule } from './facilities/facilities.module';
+import { FavouritesModule } from './favourites/favourites.module';
 import { LabsModule } from './labs/labs.module';
 import { RecordsModule } from './records/records.module';
 import { ReviewsModule } from './reviews/reviews.module';
@@ -68,6 +70,8 @@ import { UsersModule } from './users/users.module';
     ReviewsModule,
     RecordsModule,
     LabsModule,
+    FavouritesModule,
+    FacilitiesModule,
     AccountModule,
     AdminModule,
     JobsModule,

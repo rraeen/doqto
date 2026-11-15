@@ -285,7 +285,10 @@ describe('account: inbox, devices, records, export, deletion, transparency (spri
       ).toBe('%PDF-');
       // The link is signed: a tampered one is refused.
       await http()
-        .get(u.pathname + u.search.replace(/sig=./, 'sig=0'))
+        .get(
+          u.pathname +
+            u.search.replace(/sig=(.)/, (_m, ch: string) => 'sig=' + (ch === '0' ? '1' : '0')),
+        )
         .expect(403);
 
       await http().delete(`${API}/me/records/${made.id}`).set(as(s)).expect(204);

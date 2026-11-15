@@ -1,6 +1,5 @@
 'use client';
 
-import { mediaSrc } from '@/lib/media';
 import type { DoctorListItem, SpecialtyKey } from '@doqto/shared';
 import { useInfiniteQuery } from '@tanstack/react-query';
 import { useWindowVirtualizer } from '@tanstack/react-virtual';
@@ -8,45 +7,54 @@ import {
   ChevronLeft,
   ChevronRight,
   Crosshair,
+  Heart,
   MapPin,
   Search,
   SearchX,
-  UserRound,
-  Star,
+  X,
 } from 'lucide-react';
-import Image from 'next/image';
-import { doctorReference } from '@doqto/shared';
 import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
-import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { PageTitle } from '@/components/shell/page';
-import { Badge } from '@/components/ui/badge';
-import { buttonVariants } from '@/components/ui/button';
 import { Button } from '@/components/ui/button';
-import { Card } from '@/components/ui/card';
 import { EmptyState } from '@/components/ui/empty-state';
 import { Input } from '@/components/ui/input';
 import { Skeleton } from '@/components/ui/skeleton';
 import { toast } from '@/components/ui/toast';
 import { useT } from '@/i18n/provider';
-import type { Translate } from '@/i18n/translate';
 import { searchApi } from '@/lib/api/lazy';
 import { authErrorMessage } from '@/lib/api/messages';
 import type { DoctorSearchParams } from '@/lib/api/doctors';
 import { formatRupees } from '@/lib/money';
+import {
+  clearRecentSearches,
+  readRecentSearches,
+  recentSearchesSnapshot,
+  rememberSearch,
+  subscribeRecentSearches,
+  type RecentSearch,
+} from '@/lib/recent-searches';
+import {
+  activeFilterCount,
+  NO_FILTERS,
+  readFilters,
+  toApiParams,
+  writeFilters,
+  type SearchFilters,
+} from '@/lib/search-filters';
+import { DoctorCard, formatDistance } from './doctor-card';
+import { FacilitiesGroup } from './facilities-group';
+import { FiltersSheet } from './filters-sheet';
+
+// Kept here too: other modules and tests import it from the search page.
+export { formatDistance };
 
 const PILOT_CITIES = ['Bareilly', 'Lucknow', 'Kanpur', 'Moradabad', 'Shahjahanpur', 'Agra'];
 
 interface Coords {
   lat: number;
   lng: number;
-}
-
-export function formatDistance(meters: number, t: Translate): string {
-  if (meters < 1000)
-    return t('search.distanceM', { m: Math.max(50, Math.round(meters / 50) * 50) });
-  const km = meters / 1000;
-  return t('search.distanceKm', { km: km < 10 ? km.toFixed(1) : Math.round(km) });
 }
 
 /** The contract's India bounds (`LatLngSchema`); outside them the API answers 400. */
@@ -70,6 +78,7 @@ export function SearchPage({
   const urlSpecialty = params.get('specialty') ?? '';
   const urlQ = params.get('q') ?? '';
   const nearOn = params.get('near') === '1';
+  const filters = readFilters(params);
 
   // The boxes start from the link (a shared or reloaded search) and drive it from then on. No city
   // is remembered or assumed: leave it empty to search every city.
@@ -79,7 +88,13 @@ export function SearchPage({
   const [coords, setCoords] = useState<Coords | null>(null);
   const [locating, setLocating] = useState(false);
 
-  const go = (next: { city?: string; specialty?: string; q?: string; near?: boolean }) => {
+  const go = (next: {
+    city?: string;
+    specialty?: string;
+    q?: string;
+    near?: boolean;
+    filters?: SearchFilters;
+  }) => {
     const sp = new URLSearchParams();
     const c = (next.city ?? city).trim();
     const s = next.specialty ?? specialty;
@@ -87,7 +102,11 @@ export function SearchPage({
     if (c) sp.set('city', c);
     if (s) sp.set('specialty', s);
     if (n.length >= 2) sp.set('q', n);
-    if (next.near ?? nearOn) sp.set('near', '1');
+    const near = next.near ?? nearOn;
+    if (near) sp.set('near', '1');
+    // "Nearest" only means something with a location: turning near-me off puts the order back.
+    const f = next.filters ?? filters;
+    writeFilters(sp, near || f.sort !== 'nearest' ? f : { ...f, sort: 'best' });
     router.replace(`/search${sp.size ? `?${sp}` : ''}`, { scroll: false });
   };
 
@@ -156,18 +175,50 @@ export function SearchPage({
           near: `${coords.lat.toFixed(5)},${coords.lng.toFixed(5)}`,
           ...(urlSpecialty ? { specialty: urlSpecialty as SpecialtyKey } : {}),
           ...(urlQ.length >= 2 ? { q: urlQ } : {}),
+          ...toApiParams(filters, true),
         }
       : null
     : {
         ...(urlCity ? { city: urlCity } : {}),
         ...(urlSpecialty ? { specialty: urlSpecialty as SpecialtyKey } : {}),
         ...(urlQ.length >= 2 ? { q: urlQ } : {}),
+        ...toApiParams(filters, false),
       };
+
+  // Remember what was searched, on this phone only, so it can be repeated in a tap.
+  const storedRecent = useSyncExternalStore(
+    subscribeRecentSearches,
+    recentSearchesSnapshot,
+    () => '[]',
+  );
+  const recent = useMemo(() => readRecentSearches({ getItem: () => storedRecent }), [storedRecent]);
+  useEffect(() => {
+    if (urlCity || urlSpecialty || urlQ.length >= 2) {
+      rememberSearch({ city: urlCity, specialty: urlSpecialty, q: urlQ.length >= 2 ? urlQ : '' });
+    }
+  }, [urlCity, urlSpecialty, urlQ]);
+  // Hospitals and clinics are found by name or city; the doctor-only choices (speciality, fee,
+  // language, near me) mean the patient is looking for a doctor, so the group stays out of the way.
+  const showPlaces =
+    !nearOn &&
+    !urlSpecialty &&
+    activeFilterCount(filters) === 0 &&
+    (Boolean(urlCity) || urlQ.length >= 2);
+  const searching = Boolean(urlCity || urlSpecialty || urlQ.length >= 2 || nearOn);
 
   return (
     <div className="space-y-4 lg:grid lg:grid-cols-[340px_1fr] lg:items-start lg:gap-x-8 lg:gap-y-2 lg:space-y-0">
       <div className="lg:col-span-2">
-        <PageTitle>{t('search.title')}</PageTitle>
+        <div className="flex items-center justify-between gap-3">
+          <PageTitle>{t('search.title')}</PageTitle>
+          <Link
+            href="/saved"
+            className="inline-flex min-h-11 items-center gap-1.5 text-sm font-semibold text-brand-700 hover:underline"
+          >
+            <Heart className="size-4" aria-hidden />
+            {t('search.savedDoctors')}
+          </Link>
+        </div>
       </div>
       <form
         role="search"
@@ -248,8 +299,176 @@ export function SearchPage({
           </p>
         )}
 
+        {!searching && recent.length > 0 && (
+          <RecentSearches
+            items={recent}
+            labels={labels}
+            onPick={(r) => {
+              setCity(r.city);
+              setSpecialty(r.specialty);
+              setQ(r.q);
+              go({ city: r.city, specialty: r.specialty, q: r.q, near: false });
+            }}
+            onClear={() => {
+              clearRecentSearches();
+            }}
+          />
+        )}
+
+        {showPlaces && <FacilitiesGroup city={urlCity} q={urlQ.length >= 2 ? urlQ : ''} />}
+
+        {query && (
+          <ResultControls
+            filters={filters}
+            canSortNearest={nearOn && Boolean(coords)}
+            onChange={(next) => go({ filters: next })}
+          />
+        )}
+
         {query && <Results query={query} labels={labels} photoHost={photoHost} />}
       </div>
+    </div>
+  );
+}
+
+/** The last few searches on this phone, one tap to repeat. */
+function RecentSearches({
+  items,
+  labels,
+  onPick,
+  onClear,
+}: {
+  items: RecentSearch[];
+  labels: Record<string, string>;
+  onPick: (r: RecentSearch) => void;
+  onClear: () => void;
+}) {
+  const t = useT();
+  return (
+    <section aria-label={t('search.recent')} className="space-y-2">
+      <div className="flex items-center justify-between gap-3">
+        <h2 className="text-sm font-semibold text-ink-muted">{t('search.recent')}</h2>
+        <button
+          type="button"
+          onClick={onClear}
+          className="min-h-11 px-2 text-sm font-medium text-brand-700 hover:underline"
+        >
+          {t('search.recentClear')}
+        </button>
+      </div>
+      <ul className="flex flex-wrap gap-2">
+        {items.map((r) => {
+          const what = [r.q, r.specialty ? (labels[r.specialty] ?? r.specialty) : '', r.city]
+            .filter(Boolean)
+            .join(' · ');
+          return (
+            <li key={`${r.city}|${r.specialty}|${r.q}`}>
+              <button
+                type="button"
+                aria-label={t('search.recentItem', { what })}
+                onClick={() => onPick(r)}
+                className="neu-raised inline-flex min-h-11 max-w-full items-center rounded-full px-4 py-1.5 text-sm font-medium text-ink hover:brightness-105"
+              >
+                <span className="truncate">{what}</span>
+              </button>
+            </li>
+          );
+        })}
+      </ul>
+    </section>
+  );
+}
+
+/** Sort, filters, and the filters in use as chips that can each be taken off. */
+function ResultControls({
+  filters,
+  canSortNearest,
+  onChange,
+}: {
+  filters: SearchFilters;
+  canSortNearest: boolean;
+  onChange: (next: SearchFilters) => void;
+}) {
+  const t = useT();
+  const chips: { key: string; name: string; clear: Partial<SearchFilters> }[] = [
+    ...(filters.maxFee !== null
+      ? [
+          {
+            key: 'fee',
+            name: t('search.filter.feeUpTo', { amount: formatRupees(filters.maxFee * 100) }),
+            clear: { maxFee: null },
+          },
+        ]
+      : []),
+    ...(filters.language
+      ? [{ key: 'lang', name: filters.language, clear: { language: null } }]
+      : []),
+    ...(filters.gender
+      ? [{ key: 'gender', name: t(`search.filter.${filters.gender}`), clear: { gender: null } }]
+      : []),
+    ...(filters.minExperience !== null
+      ? [
+          {
+            key: 'exp',
+            name: t('search.filter.experienceUp', { years: filters.minExperience }),
+            clear: { minExperience: null },
+          },
+        ]
+      : []),
+    ...(filters.availableToday
+      ? [{ key: 'today', name: t('search.filter.today'), clear: { availableToday: false } }]
+      : []),
+  ];
+  const sorts = (['best', 'nearest', 'rating', 'fee'] as const).filter(
+    (s) => s !== 'nearest' || canSortNearest,
+  );
+  return (
+    <div className="space-y-3">
+      <div className="flex flex-wrap items-center gap-3">
+        <label className="flex items-center gap-2 text-sm font-medium">
+          <span>{t('search.sortLabel')}</span>
+          <select
+            className="neu-inset h-11 rounded-2xl border-0 px-3 text-base focus:outline-none focus:ring-2 focus:ring-brand-500/40"
+            value={sorts.includes(filters.sort) ? filters.sort : 'best'}
+            onChange={(e) =>
+              onChange({ ...filters, sort: e.target.value as SearchFilters['sort'] })
+            }
+          >
+            {sorts.map((s) => (
+              <option key={s} value={s}>
+                {t(`search.sort.${s}`)}
+              </option>
+            ))}
+          </select>
+        </label>
+        <FiltersSheet filters={filters} onApply={onChange} />
+        {activeFilterCount(filters) > 0 && (
+          <button
+            type="button"
+            onClick={() => onChange({ ...NO_FILTERS, sort: filters.sort })}
+            className="min-h-11 px-2 text-sm font-medium text-brand-700 hover:underline"
+          >
+            {t('search.filtersClear')}
+          </button>
+        )}
+      </div>
+      {chips.length > 0 && (
+        <ul aria-label={t('search.filtersActive')} className="flex flex-wrap gap-2">
+          {chips.map((c) => (
+            <li key={c.key}>
+              <button
+                type="button"
+                aria-label={t('search.removeFilter', { name: c.name })}
+                onClick={() => onChange({ ...filters, ...c.clear })}
+                className="neu-inset inline-flex min-h-9 items-center gap-1.5 rounded-full px-3 text-sm font-semibold text-brand-700"
+              >
+                {c.name}
+                <X className="size-3.5" aria-hidden />
+              </button>
+            </li>
+          ))}
+        </ul>
+      )}
     </div>
   );
 }
@@ -463,104 +682,4 @@ function VirtualDoctors({
       </div>
     </>
   );
-}
-
-function DoctorCard({
-  doctor: d,
-  labels,
-  photoHost,
-}: {
-  doctor: DoctorListItem;
-  labels: Record<string, string>;
-  photoHost: string | null;
-}) {
-  const t = useT();
-  const optimise = (() => {
-    try {
-      return Boolean(d.photoUrl && photoHost && new URL(d.photoUrl).hostname === photoHost);
-    } catch {
-      return false;
-    }
-  })();
-  const card = (
-    <Card className="flex flex-col gap-4 sm:flex-row sm:items-center sm:gap-6">
-      <Link href={`/d/${d.id}`} className="flex min-w-0 flex-1 gap-4 rounded-xl hover:opacity-90">
-        <div className="relative size-16 shrink-0 overflow-hidden rounded-full bg-brand-50 sm:size-20">
-          {d.photoUrl ? (
-            <Image
-              src={mediaSrc(d.photoUrl) ?? d.photoUrl}
-              alt=""
-              fill
-              sizes="80px"
-              className="object-cover"
-              unoptimized={!optimise}
-            />
-          ) : (
-            <UserRound
-              className="absolute inset-0 m-auto size-8 text-brand-600 sm:size-10"
-              aria-hidden
-            />
-          )}
-        </div>
-        <div className="min-w-0 flex-1 space-y-1">
-          <p className="truncate font-semibold">{d.name}</p>
-          <p className="text-2xs font-semibold text-ink-muted">
-            {t('doctorPage.doctorId')}: {doctorReference(d.id)}
-          </p>
-          <p className="line-clamp-2 text-sm text-ink-muted">
-            {d.specialties.map((s) => labels[s] ?? s).join(', ')}
-          </p>
-          {d.experienceYears ? (
-            <p className="text-xs text-ink-muted">
-              {t('doctorPage.experience', { years: d.experienceYears })}
-            </p>
-          ) : null}
-          {d.primaryClinic && (
-            <p className="flex items-start gap-1 text-sm">
-              <MapPin className="mt-0.5 size-3.5 shrink-0 text-ink-muted" aria-hidden />
-              <span className="line-clamp-2">
-                {[d.primaryClinic.name, d.primaryClinic.area].filter(Boolean).join(', ')}
-              </span>
-            </p>
-          )}
-          <div className="flex flex-wrap items-center gap-2 pt-1 text-xs">
-            {d.distanceMeters !== null && (
-              <Badge tone="brand">{formatDistance(d.distanceMeters, t)}</Badge>
-            )}
-            {d.consultFee !== null && (
-              <span className="neu-inset inline-flex w-fit items-center rounded-full px-2.5 py-0.5 text-xs font-semibold text-brand-700">
-                {formatRupees(d.consultFee)}
-              </span>
-            )}
-            {d.ratingSummary && d.ratingSummary.count > 0 ? (
-              <Badge tone="success">
-                <Star className="size-3.5" fill="currentColor" aria-hidden />
-                {t('search.rating', {
-                  pct: Math.round(d.ratingSummary.recommendPct),
-                  count: d.ratingSummary.count,
-                })}
-              </Badge>
-            ) : (
-              <Badge tone="brand">{t('doctorPage.newOnDoqto')}</Badge>
-            )}
-          </div>
-        </div>
-      </Link>
-      <div className="grid grid-cols-2 gap-3 sm:w-52 sm:shrink-0 sm:grid-cols-1">
-        <Link
-          href={`/d/${d.id}`}
-          className={buttonVariants({ size: 'sm', className: 'neu-inset text-brand-700 px-3' })}
-        >
-          {t('search.viewProfile')}
-        </Link>
-        <Link
-          href={`/appointments/new?doctor=${encodeURIComponent(d.id)}`}
-          className={buttonVariants({ size: 'sm', className: 'px-3' })}
-        >
-          {t('search.book')}
-        </Link>
-      </div>
-    </Card>
-  );
-  return card;
 }

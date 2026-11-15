@@ -5,6 +5,9 @@ import {
   ClinicPrivateSchema,
   CreateClinicRequestSchema,
   DoctorSearchPageSchema,
+  SearchResponseSchema,
+  FacilityPageSchema,
+  FavouriteListSchema,
   DoctorOnboardingRequestSchema,
   DoctorPrivateProfileSchema,
   DoctorProfileSchema,
@@ -22,7 +25,7 @@ import {
   type GeoPoint,
   type LatLng,
 } from '@doqto/shared';
-import { delay, http } from 'msw';
+import { delay, http, HttpResponse } from 'msw';
 import { z } from 'zod';
 import * as db from './db';
 import { apiError, ok, parseBody, unauthenticated, url } from './respond';
@@ -446,11 +449,52 @@ export const handlersV1 = [
       specialty: q.get('specialty') ?? undefined,
       q: q.get('q') ?? undefined,
       radiusKm: Number(q.get('radiusKm')) || 25,
+      sort: q.get('sort') ?? undefined,
+      maxFee: q.get('maxFee') ? Number(q.get('maxFee')) : undefined,
+      language: q.get('language') ?? undefined,
+      gender: q.get('gender') ?? undefined,
+      minExperience: q.get('minExperience') ? Number(q.get('minExperience')) : undefined,
     });
     return ok(DoctorSearchPageSchema, {
       ...paginate(all, q.get('cursor'), Number(q.get('limit')) || 20),
       total: all.length,
     });
+  }),
+
+  /* ---------- Hospitals and clinics: none in the demo store ---------- */
+  http.get(url(ENDPOINTS.facilities), () =>
+    ok(FacilityPageSchema, { items: [], nextCursor: null, total: 0 }),
+  ),
+  http.get(url('/facilities/:slug'), () =>
+    apiError(404, 'NOT_FOUND', 'Hospital or clinic not found'),
+  ),
+  http.get(url(ENDPOINTS.search), ({ request }) => {
+    const q = new URL(request.url).searchParams.get('q') ?? '';
+    const doctors = db.searchListed({ q, radiusKm: 25 }).slice(0, 12);
+    return ok(SearchResponseSchema, { facilities: [], doctors });
+  }),
+
+  /* ---------- Saved doctors ---------- */
+  http.get(url(ENDPOINTS.myFavourites), () => {
+    const auth = requireUser();
+    if (auth.error) return auth.error;
+    return ok(FavouriteListSchema, { items: db.favouritesOf(auth.user.id) });
+  }),
+  http.put(url('/me/favourites/:doctorId'), ({ params }) => {
+    const auth = requireUser();
+    if (auth.error) return auth.error;
+    const id = String(params.doctorId);
+    if (!db.isListedDoctor(id)) return apiError(404, 'NOT_FOUND', 'Doctor not found');
+    if (!db.setFavourite(auth.user.id, id, true)) {
+      return apiError(409, 'CONFLICT', 'You can save up to 100 doctors. Remove some first.');
+    }
+    return new HttpResponse(null, { status: 204 });
+  }),
+  http.delete(url('/me/favourites/:doctorId'), ({ params }) => {
+    const auth = requireUser();
+    if (auth.error) return auth.error;
+    db.setFavourite(auth.user.id, String(params.doctorId), false);
+    return new HttpResponse(null, { status: 204 });
   }),
 
   http.get(url('/doctors/:slug'), ({ params }) => {

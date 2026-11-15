@@ -40,6 +40,10 @@ export const MyDataExportSchema = z.object({
   /** The visit code is left out: it is only for the front desk. */
   appointments: z.array(MyAppointmentSchema.omit({ visitCode: true })),
   reviews: z.array(MyReviewSchema),
+  /** Doctors the patient saved. */
+  favourites: z.array(
+    z.object({ doctorId: ObjectIdSchema, name: z.string(), savedAt: IsoDateTimeSchema }),
+  ),
 });
 export type MyDataExport = z.infer<typeof MyDataExportSchema>;
 

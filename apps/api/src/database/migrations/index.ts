@@ -17,6 +17,7 @@ import { StatusEvent } from '../../status/status-event.schema';
 import { Payment } from '../../payments/payment.schema';
 import { AffiliationDoc } from '../../console-auth/affiliation.schema';
 import { Facility } from '../../facilities/facility.schema';
+import { Favourite } from '../../favourites/favourite.schema';
 import { HealthRecordDoc } from '../../records/record.schema';
 import { Review } from '../../reviews/review.schema';
 import { User } from '../../users/user.schema';
@@ -89,7 +90,14 @@ export const MIGRATIONS: Migration[] = [
         const owned = await orgs.findOne({ ownerAccountId: a._id });
         let orgId = owned?._id;
         if (!orgId) {
-          orgId = (await orgs.insertOne({ name: a.name, ownerAccountId: a._id, createdAt: new Date(), updatedAt: new Date() })).insertedId;
+          orgId = (
+            await orgs.insertOne({
+              name: a.name,
+              ownerAccountId: a._id,
+              createdAt: new Date(),
+              updatedAt: new Date(),
+            })
+          ).insertedId;
         }
         const kind = a.accountType as string;
         let unit = await units.findOne({ organizationId: orgId, kind });
@@ -149,7 +157,9 @@ export const MIGRATIONS: Migration[] = [
       const doctors = connection.collection('doctors');
       for await (const u of units.find({ kind: 'clinic', status: 'verified' })) {
         const p = (u.profile ?? {}) as Record<string, unknown>;
-        const missing = ['registrationYear', 'state', 'pincode'].filter((k) => p[k] === undefined || p[k] === '');
+        const missing = ['registrationYear', 'state', 'pincode'].filter(
+          (k) => p[k] === undefined || p[k] === '',
+        );
         if (missing.length === 0 || (await doctors.findOne({ unitId: u._id }))) continue;
         await units.updateOne(
           { _id: u._id, status: 'verified' },
@@ -210,11 +220,15 @@ export const MIGRATIONS: Migration[] = [
   {
     name: '0017-rename-clinic-units-to-doctor',
     async up(connection) {
-      await connection.collection('units').updateMany({ kind: 'clinic' }, { $set: { kind: 'doctor' } });
+      await connection
+        .collection('units')
+        .updateMany({ kind: 'clinic' }, { $set: { kind: 'doctor' } });
     },
   },
   // Hospitals / clinics: the public listing and its indexes.
   indexMigration('0018-facility-indexes', [Facility.name]),
   // Doctors at a Hospital / Clinic: the links and their indexes.
   indexMigration('0019-affiliation-indexes', [AffiliationDoc.name]),
+  // Doctors a patient saved.
+  indexMigration('0020-favourite-indexes', [Favourite.name]),
 ];

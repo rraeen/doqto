@@ -17,7 +17,17 @@ export const MIN_REVIEWS_FOR_SUMMARY = 5;
 function ratingSummary(d: DoctorDocument): RatingSummary | null {
   const r = d.ratingSummary;
   if (!r || r.count < MIN_REVIEWS_FOR_SUMMARY) return null;
-  return { ...r, updatedAt: r.updatedAt.toISOString() };
+  // Named one by one: `r` can be a database sub-document, and spreading one copies its internals.
+  return {
+    count: r.count,
+    recommendPct: r.recommendPct,
+    waitTime: r.waitTime,
+    explanation: r.explanation,
+    behaviour: r.behaviour,
+    facilities: r.facilities,
+    valueForMoney: r.valueForMoney,
+    updatedAt: r.updatedAt.toISOString(),
+  };
 }
 
 export function toClinicView(c: ClinicDocument): ClinicView {

@@ -133,6 +133,11 @@ export const handlersAccount = [
       profile: user,
       appointments,
       reviews,
+      favourites: db.favouritesOf(user.id).map((d) => ({
+        doctorId: d.id,
+        name: d.name,
+        savedAt: new Date().toISOString(),
+      })),
     });
   }),
 

@@ -50,6 +50,8 @@ interface MockState {
   appointments: Record<string, MockAppointment>;
   reviews: Record<string, MockReview>;
   pushSubscriptions: Record<string, MockPushSubscription[]>;
+  /** Doctors each patient saved, newest first (doctor ids). */
+  favourites?: Record<string, string[]>;
   /** Users who already got their example finished visits (see `ensurePastVisits`). */
   pastVisitsFor: Record<string, true>;
 }
@@ -354,6 +356,7 @@ export function allReviews(): MockReview[] {
 export function deleteUser(userId: string) {
   delete state.users[userId];
   delete state.pushSubscriptions[userId];
+  if (state.favourites) delete state.favourites[userId];
   for (const a of Object.values(state.appointments)) {
     if (a.userId !== userId) continue;
     a.patientName = 'Deleted user';
@@ -635,6 +638,11 @@ export interface MockSearch {
   near?: { lat: number; lng: number };
   radiusKm: number;
   q?: string;
+  sort?: string;
+  maxFee?: number;
+  language?: string;
+  gender?: string;
+  minExperience?: number;
 }
 
 export function searchListed(query: MockSearch): DoctorListItem[] {
@@ -645,6 +653,16 @@ export function searchListed(query: MockSearch): DoctorListItem[] {
       query.specialty &&
       !d.specialties.includes(query.specialty as MockDoctor['specialties'][number])
     )
+      continue;
+    if (query.maxFee !== undefined && (d.consultFee === null || d.consultFee > query.maxFee))
+      continue;
+    if (
+      query.language &&
+      !d.languages.some((l) => l.toLowerCase() === query.language?.toLowerCase())
+    )
+      continue;
+    if (query.gender && d.gender !== query.gender) continue;
+    if (query.minExperience !== undefined && (d.experienceYears ?? 0) < query.minExperience)
       continue;
     if (query.q) {
       const needle = query.q.toLowerCase();
@@ -686,9 +704,51 @@ export function searchListed(query: MockSearch): DoctorListItem[] {
         : null,
     });
   }
-  return results.sort(
-    (a, b) => (a.distanceMeters ?? 0) - (b.distanceMeters ?? 0) || a.name.localeCompare(b.name),
-  );
+  const byName = (a: DoctorListItem, b: DoctorListItem) => a.name.localeCompare(b.name);
+  if (query.sort === 'fee') {
+    return results.sort(
+      (a, b) => (a.consultFee ?? Infinity) - (b.consultFee ?? Infinity) || byName(a, b),
+    );
+  }
+  if (query.sort === 'rating') {
+    return results.sort(
+      (a, b) =>
+        (b.ratingSummary?.recommendPct ?? 0) - (a.ratingSummary?.recommendPct ?? 0) ||
+        (b.ratingSummary?.count ?? 0) - (a.ratingSummary?.count ?? 0) ||
+        byName(a, b),
+    );
+  }
+  return results.sort((a, b) => (a.distanceMeters ?? 0) - (b.distanceMeters ?? 0) || byName(a, b));
+}
+
+/* ---------- Saved doctors ---------- */
+
+/** The patient's saved doctors that are still listed, newest saved first. */
+export function favouritesOf(userId: string): DoctorListItem[] {
+  const ids = state.favourites?.[userId] ?? [];
+  const listed = new Map(searchListed({ radiusKm: 25 }).map((d) => [d.id, d] as const));
+  return ids.map((id) => listed.get(id)).filter((d): d is DoctorListItem => Boolean(d));
+}
+
+export function isListedDoctor(doctorId: string): boolean {
+  return listedDoctors().some((d) => d.id === doctorId);
+}
+
+export const FAVOURITES_MAX_MOCK = 100;
+
+/** Saves or removes a doctor for a patient; returns false when the list is full. */
+export function setFavourite(userId: string, doctorId: string, on: boolean): boolean {
+  const all = (state.favourites ??= {});
+  const list = all[userId] ?? [];
+  if (on) {
+    if (list.includes(doctorId)) return true;
+    if (list.length >= FAVOURITES_MAX_MOCK) return false;
+    all[userId] = [doctorId, ...list];
+  } else {
+    all[userId] = list.filter((id) => id !== doctorId);
+  }
+  persist();
+  return true;
 }
 
 export function mockPublicProfile(slug: string): DoctorProfile | null {

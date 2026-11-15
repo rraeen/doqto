@@ -214,6 +214,10 @@ export function parseNear(value: string): LatLng | null {
   return parsed.success ? parsed.data : null;
 }
 
+/** The ways a search can be ordered (`sort` in `DoctorSearchQuerySchema`). Never by payment. */
+export const DOCTOR_SORTS = ['best', 'nearest', 'rating', 'fee'] as const;
+export type DoctorSort = (typeof DOCTOR_SORTS)[number];
+
 export const DoctorSearchQuerySchema = CursorQuerySchema.extend({
   city: z.string().trim().min(1).max(80).optional(),
   specialty: SpecialtyKeySchema.optional(),
@@ -225,6 +229,23 @@ export const DoctorSearchQuerySchema = CursorQuerySchema.extend({
   radiusKm: z.coerce.number().min(1).max(100).default(25),
   /** Free-text name search. */
   q: z.string().trim().min(2).max(60).optional(),
+  /**
+   * How to order the results. `best` (the default) is the ranking function; `nearest` needs
+   * `near`. There is no sort by payment, and none can be added: ranking is never for sale.
+   */
+  sort: z.enum(DOCTOR_SORTS).optional(),
+  /** Most the consultation fee can be, in paise. Doctors with no fee set are left out. */
+  maxFee: z.coerce.number().int().min(0).max(CONSULT_FEE_MAX).optional(),
+  /** A language the doctor speaks (`Hindi`, `English`, ...). */
+  language: z.string().trim().min(2).max(30).optional(),
+  gender: GenderSchema.optional(),
+  /** Years of experience, at least. */
+  minExperience: z.coerce.number().int().min(1).max(60).optional(),
+  /** Only doctors with hours today who are not on leave. `true` or absent. */
+  availableToday: z
+    .enum(['true'])
+    .transform(() => true)
+    .optional(),
 })
   // Unknown query keys are a 400, as the API does (e.g. `sort=payment`). Every filter is optional:
   // with none, the search lists every doctor, a page at a time.

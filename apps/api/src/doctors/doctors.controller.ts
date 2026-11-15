@@ -22,6 +22,12 @@ export class DoctorsController {
       near: near ?? undefined,
       radiusKm: q.radiusKm,
       q: q.q,
+      sort: q.sort,
+      maxFee: q.maxFee,
+      language: q.language,
+      gender: q.gender,
+      minExperience: q.minExperience,
+      availableToday: q.availableToday === 'true',
       cursor: q.cursor,
       limit: q.limit,
     });

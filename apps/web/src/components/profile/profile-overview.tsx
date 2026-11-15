@@ -7,6 +7,7 @@ import {
   Copy,
   HelpCircle,
   Info,
+  Heart,
   LogOut,
   Pencil,
   Settings,
@@ -193,6 +194,7 @@ export function ProfileOverview({ me }: { me: Me }) {
 
         <ul className="neu-card divide-y divide-line overflow-hidden rounded-3xl">
           <MenuItem href="/install" icon={Smartphone} label={t('profile.installApp')} />
+          <MenuItem href="/saved" icon={Heart} label={t('favourites.title')} />
           <MenuItem href="/profile/settings" icon={Settings} label={t('profile.menuSettings')} />
           <MenuItem href="/help" icon={HelpCircle} label={t('profile.menuHelp')} />
           <MenuItem href="/privacy" icon={ShieldCheck} label={t('profile.privacyPolicy')} />

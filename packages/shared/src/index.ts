@@ -13,6 +13,7 @@ export * from './specialties';
 export * from './clinics';
 export * from './status';
 export * from './doctors';
+export * from './favourites';
 export * from './admin';
 export * from './appointments';
 export * from './reviews';
@@ -27,4 +28,4 @@ export * from './notifications';
 export * from './endpoints';
 
 /** Contract version. Bumped by BE with every contract story (v0 = BE-02). */
-export const CONTRACT_VERSION = '6.21.0';
+export const CONTRACT_VERSION = '6.22.0';

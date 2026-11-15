@@ -86,7 +86,8 @@ export function BookingFlow({ specialties }: { specialties: Record<string, strin
   // doctor, found by their unique id; without it the patient picks from the list.
   const [doctorPicked, setDoctor] = useState<DoctorListItem | null>(null);
   const wanted = params.get('doctor');
-  const lookup = useDoctorById(wanted);
+  const placeParam = params.get('place');
+  const lookup = useDoctorById(wanted, placeParam);
   const fixed = Boolean(wanted);
   const doctor = fixed ? lookup.doctor : doctorPicked;
   const type: VisitType = typePicked ?? 'general';
@@ -195,6 +196,10 @@ export function BookingFlow({ specialties }: { specialties: Record<string, strin
   const next = () => {
     if (!doctor || !date) return;
     const q = new URLSearchParams({ doctor: doctor.id, date, type });
+    // Only when the doctor works at more than one place: the patient's choice goes along.
+    if (fixed && lookup.places.length > 1 && doctor.primaryClinic) {
+      q.set('place', doctor.primaryClinic.id);
+    }
     router.push(`/appointments/new/confirm?${q}`);
   };
 
@@ -416,6 +421,44 @@ export function BookingFlow({ specialties }: { specialties: Record<string, strin
                       {t('doctorPage.doctorId')}: {doctorReference(lookup.doctor.id)}
                     </p>
                   </div>
+                  {lookup.places.length > 1 && (
+                    <fieldset className="basis-full space-y-2">
+                      <legend className="text-sm font-bold text-ink">
+                        {t('booking.placeTitle')}
+                      </legend>
+                      <div className="grid gap-2 sm:grid-cols-2">
+                        {lookup.places.map((p) => {
+                          const chosen = (lookup.doctor?.primaryClinic?.id ?? '') === p.id;
+                          return (
+                            <label
+                              key={p.id}
+                              className={cn(
+                                'flex min-h-11 cursor-pointer items-start gap-3 rounded-2xl px-4 py-3 text-sm',
+                                chosen ? 'neu-inset' : 'neu-raised',
+                              )}
+                            >
+                              <input
+                                type="radio"
+                                name="place"
+                                className="mt-1 accent-brand-600"
+                                checked={chosen}
+                                onChange={() => {
+                                  const sp = new URLSearchParams(params.toString());
+                                  sp.set('place', p.id);
+                                  setDate(null);
+                                  router.replace(`/appointments/new?${sp}`, { scroll: false });
+                                }}
+                              />
+                              <span>
+                                <span className="block font-semibold text-ink">{p.name}</span>
+                                {p.area && <span className="block text-ink-muted">{p.area}</span>}
+                              </span>
+                            </label>
+                          );
+                        })}
+                      </div>
+                    </fieldset>
+                  )}
                   <Link
                     href="/appointments/new"
                     className="basis-full text-sm font-bold text-brand-700 hover:underline sm:basis-auto sm:shrink-0"

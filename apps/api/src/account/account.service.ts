@@ -19,6 +19,8 @@ import { TokenService } from '../auth/token.service';
 import { AppException } from '../common/http/app-exception';
 import { zodCheck } from '../common/http/zod-check';
 import { istDate } from '../common/time/ist';
+import { Favourite } from '../favourites/favourite.schema';
+import { Doctor } from '../doctors/doctor.schema';
 import { Notification } from '../notifications/notification.schema';
 import { ChatService } from '../chat/chat.service';
 import { RecordsService } from '../records/records.service';
@@ -44,6 +46,8 @@ export class AccountService {
     @InjectModel(Appointment.name) private readonly appointments: Model<Appointment>,
     @InjectModel(Review.name) private readonly reviews: Model<Review>,
     @InjectModel(Notification.name) private readonly notifications: Model<Notification>,
+    @InjectModel(Favourite.name) private readonly favouriteRows: Model<Favourite>,
+    @InjectModel(Doctor.name) private readonly doctorRows: Model<Doctor>,
     private readonly booking: BookingService,
     private readonly change: ChangeService,
     private readonly tokens: TokenService,
@@ -127,7 +131,25 @@ export class AccountService {
       profile: toMe(user),
       appointments: presented.map(({ visitCode: _code, order: _order, ...rest }) => rest),
       reviews: reviews.map((r) => toMyReview(r, now.getTime())),
+      favourites: await this.savedDoctors(user._id),
     };
+  }
+
+  private async savedDoctors(userId: Types.ObjectId): Promise<MyDataExport['favourites']> {
+    const rows = await this.favouriteRows
+      .find({ userId })
+      .sort({ createdAt: -1 })
+      .limit(200)
+      .exec();
+    const doctors = await this.doctorRows
+      .find({ _id: { $in: rows.map((r) => r.doctorId) } }, { name: 1 })
+      .exec();
+    const name = new Map(doctors.map((d) => [d._id.toHexString(), d.name] as const));
+    return rows.map((r) => ({
+      doctorId: r.doctorId.toHexString(),
+      name: name.get(r.doctorId.toHexString()) ?? '',
+      savedAt: r.createdAt.toISOString(),
+    }));
   }
 
   // ------------------------------------------------------------------ delete
@@ -170,6 +192,7 @@ export class AccountService {
     await this.records.deleteAllOf(user._id);
     await this.chat.deleteAllOfPatient(user._id);
     await this.notifications.deleteMany({ userId: user._id }).exec();
+    await this.favouriteRows.deleteMany({ userId: user._id }).exec();
     await this.tokens.revokeAllForUser(user._id);
     await this.users
       .updateOne(

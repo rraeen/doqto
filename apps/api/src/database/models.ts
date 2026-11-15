@@ -21,6 +21,7 @@ import {
 import { Clinic, ClinicSchema } from '../clinics/clinic.schema';
 import { AffiliationDoc, AffiliationSchema } from '../console-auth/affiliation.schema';
 import { Facility, FacilitySchema } from '../facilities/facility.schema';
+import { Favourite, FavouriteSchema } from '../favourites/favourite.schema';
 import {
   Lab,
   LabBooking,
@@ -74,6 +75,7 @@ export const MODELS: ModelDefinition[] = [
   { name: Lab.name, schema: LabSchema },
   { name: Facility.name, schema: FacilitySchema },
   { name: AffiliationDoc.name, schema: AffiliationSchema },
+  { name: Favourite.name, schema: FavouriteSchema },
   { name: LabCategory.name, schema: LabCategorySchema },
   { name: LabTest.name, schema: LabTestSchema },
   { name: LabBooking.name, schema: LabBookingSchema },

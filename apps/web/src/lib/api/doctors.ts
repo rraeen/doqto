@@ -4,6 +4,8 @@ import {
   DoctorProfileSchema,
   ENDPOINTS,
   type DoctorProfile,
+  type DoctorSort,
+  type Gender,
   type SpecialtyKey,
 } from '@doqto/shared';
 import { apiRequest } from './client';
@@ -15,6 +17,16 @@ export interface DoctorSearchParams {
   /** `lat,lng` */
   near?: string;
   q?: string;
+  /** How to order the results; `best` (the default) is the ranking. */
+  sort?: DoctorSort;
+  /** Most the consultation fee can be, in paise. */
+  maxFee?: number;
+  language?: string;
+  gender?: Gender;
+  /** Years of experience, at least. */
+  minExperience?: number;
+  /** Only doctors with hours today who are not on leave. */
+  availableToday?: 'true';
   cursor?: string;
   /** Page size, 1 to 50; the API's default is 20. */
   limit?: number;

@@ -9,6 +9,6 @@ import { StatusModule } from '../status/status.module';
   imports: [StatusModule],
   controllers: [DoctorsController, DoctorProfileController],
   providers: [DoctorsService, DoctorSearchService],
-  exports: [DoctorsService],
+  exports: [DoctorsService, DoctorSearchService],
 })
 export class DoctorsModule {}

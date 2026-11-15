@@ -12,6 +12,23 @@ const rating = (count: number, recommendPct: number, score: number) => ({
   updatedAt,
 });
 
+/**
+ * Example doctors exist only for demo and local builds. A production build on a real domain must
+ * never show one: a patient could book an invented doctor. Everything that lists or looks up an
+ * example goes through these, so one rule decides.
+ */
+export function samplesAllowed(demoMode: boolean, nodeEnv: string | undefined): boolean {
+  return demoMode || nodeEnv !== 'production';
+}
+
+/** The example doctors that may be shown here: none on a production build that is not a demo. */
+export function visibleSampleDoctors(
+  demoMode: boolean,
+  nodeEnv: string | undefined,
+): DoctorListItem[] {
+  return samplesAllowed(demoMode, nodeEnv) ? SAMPLE_DOCTORS : [];
+}
+
 /** Example search cards for the demo. Not real doctors and not linked to profiles. */
 export const SAMPLE_DOCTORS: DoctorListItem[] = [
   {
@@ -151,6 +168,8 @@ export const SAMPLE_DOCTORS: DoctorListItem[] = [
  * come from the API; this exists only for demo and local builds.
  */
 export function sampleProfileBySlug(slug: string): DoctorProfile | null {
+  if (!samplesAllowed(process.env.NEXT_PUBLIC_DEMO_MODE === 'true', process.env.NODE_ENV))
+    return null;
   const d = SAMPLE_DOCTORS.find((x) => x.id === slug || x.slug === slug);
   if (!d) return null;
   const clinic = d.primaryClinic;

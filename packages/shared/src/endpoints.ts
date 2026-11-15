@@ -150,6 +150,9 @@ export const ENDPOINTS = {
     `/console/workspaces/${id}/chats/${appointmentId}`,
   me: '/me',
   myData: '/me/export',
+  /** `GET` the doctors the patient saved. `PUT` / `DELETE` one by doctor id (both can be repeated safely). */
+  myFavourites: '/me/favourites',
+  myFavourite: (doctorId: string) => `/me/favourites/${doctorId}`,
   myPushSubscriptions: '/me/push-subscriptions',
   myPushSubscription: (id: string) => `/me/push-subscriptions/${id}`,
   transparency: '/transparency',
@@ -161,6 +164,11 @@ export const ENDPOINTS = {
   /** `POST`: marks every notification read. */
   myNotificationsRead: '/me/notifications/read',
   myNotificationsUnread: '/me/notifications/unread-count',
+  /** Hospitals and clinics (public): `GET` the list, `GET` one by its page address. */
+  facilities: '/facilities',
+  facility: (slug: string) => `/facilities/${slug}`,
+  /** `GET ?q=`: hospitals and clinics, and doctors, from one box. */
+  search: '/search',
   doctors: {
     search: '/doctors',
     /** `slug` may also be the doctor's 24-character id; the API checks for an id first. */

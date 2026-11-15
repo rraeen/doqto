@@ -87,7 +87,7 @@ export function BookingConfirm({ specialties }: { specialties: Record<string, st
   const now = useNow();
   const tag = locale === 'hi' ? 'hi-IN' : 'en-IN';
 
-  const lookup = useDoctorById(params.get('doctor'));
+  const lookup = useDoctorById(params.get('doctor'), params.get('place'));
   const doctor = lookup.doctor ?? undefined;
   const day = params.get('date');
   const wanted = params.get('time');
