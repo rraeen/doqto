@@ -18,7 +18,8 @@ const en = {
   },
   labs: {
     title: 'Lab tests',
-    intro: 'Pick the tests you need from an approved lab. You send a request; the lab confirms. You pay at the lab.',
+    intro:
+      'Pick the tests you need from an approved lab. You send a request; the lab confirms. You pay at the lab.',
     cityPlaceholder: 'Search tests, labs or city',
     matched: 'Offers: {tests}',
     filterTests: 'Search the tests in this lab',
@@ -637,6 +638,8 @@ const en = {
       'Your review is being checked. It will appear on the doctor’s profile once the Doqto team approves it.',
     editNote: 'You can edit this review once, until {date}.',
     yourReview: 'Your review',
+    onlyYou: 'Only you can see this',
+    openYours: 'Open your review',
     beingChecked:
       'Being checked. It will show on the doctor’s profile once the Doqto team approves it. You can always see it here.',
     notPublished: 'Not published',

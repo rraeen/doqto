@@ -12,7 +12,13 @@ import {
   type ReviewEligibility,
   type UpdateReviewRequest,
 } from '@doqto/shared';
-import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import {
+  useInfiniteQuery,
+  useMutation,
+  useQueries,
+  useQuery,
+  useQueryClient,
+} from '@tanstack/react-query';
 import { useMemo } from 'react';
 import { useAppointments } from '@/components/appointments/use-appointments';
 import { reviewsApi } from '@/lib/api/lazy';
@@ -143,6 +149,39 @@ export function useSubmitReview() {
 export function reviewEditable(review: MyReview | null, now: number): boolean {
   if (!review || now === 0) return false;
   return canEditReview({ submittedAt: review.submittedAt, editedAt: review.editedAt, now });
+}
+
+/**
+ * The signed-in patient's own reviews of this doctor that the public cannot see yet (waiting for
+ * the Doqto team, or not published). Only the author gets these; once approved the review is in
+ * the public list like any other.
+ */
+export function useMyUnpublishedReviews(doctor: { id: string; slug: string }) {
+  const me = useMe();
+  const demo = useDemoReviews(!env.bookingApi);
+  const eligibility = useQuery({
+    queryKey: eligibilityKey,
+    queryFn: ({ signal }) => reviewsApi.getReviewEligibility(signal),
+    enabled: env.bookingApi && Boolean(me.data),
+  });
+  const visits = (eligibility.data ?? []).filter(
+    (v) => v.doctor.id === doctor.id && v.state === 'reviewed',
+  );
+  const mine = useQueries({
+    queries: visits.map((v) => ({
+      queryKey: myReviewKey(v.appointmentId),
+      queryFn: ({ signal }: { signal: AbortSignal }) =>
+        reviewsApi.getMyReview(v.appointmentId, signal),
+    })),
+  });
+  if (!env.bookingApi) {
+    return Object.values(demo)
+      .filter((d) => d.doctorSlug === doctor.slug && d.review.state !== 'published')
+      .map((d) => d.review);
+  }
+  return mine
+    .map((q) => q.data)
+    .filter((r): r is MyReview => Boolean(r) && r!.state !== 'published');
 }
 
 /** Published reviews of a doctor, newest first, loaded a page at a time. */

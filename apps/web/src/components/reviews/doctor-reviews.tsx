@@ -3,6 +3,7 @@
 import {
   RATING_DIMENSIONS,
   REPORT_REASONS,
+  type MyReview,
   type PublicReview,
   type RatingSummary,
   type ReportReason,
@@ -20,8 +21,9 @@ import { env } from '@/lib/env';
 import { summarise } from '@/lib/review-summary';
 import { useMe } from '@/lib/session';
 import { DIMENSION_KEY, REASON_KEY, RECOMMEND_KEY, REPORT_KEY } from './labels';
+import { ReviewStatus } from './review-status';
 import { StarsStatic } from './star-rating';
-import { useDoctorReviews, useReportReview } from './use-reviews';
+import { useDoctorReviews, useMyUnpublishedReviews, useReportReview } from './use-reviews';
 
 /** The five scores as bars, "% would recommend" and the number of verified visits. */
 export function RatingBars({ summary }: { summary: RatingSummary }) {
@@ -187,6 +189,42 @@ function ReviewCard({ review, monthLabel }: { review: PublicReview; monthLabel: 
   );
 }
 
+/** The patient's own review that is not public yet: only they see it, with where it stands. */
+function MyReviewCard({ review, monthLabel }: { review: MyReview; monthLabel: string }) {
+  const { t } = useI18n();
+  const overall = Math.round(
+    RATING_DIMENSIONS.reduce((n, d) => n + review.ratings[d], 0) / RATING_DIMENSIONS.length,
+  );
+  return (
+    <li className="neu-card space-y-3 rounded-2xl border-2 border-brand-500/40 p-4 sm:p-5">
+      <div className="flex items-start justify-between gap-3">
+        <div className="min-w-0">
+          <p className="flex items-center gap-2 font-bold text-ink">
+            {t('reviews.yourReview')}
+            <Badge tone="info">{t('reviews.onlyYou')}</Badge>
+          </p>
+          <p className="text-xs text-ink-muted">{monthLabel}</p>
+        </div>
+        <StarsStatic value={overall} />
+      </div>
+      <div className="flex flex-wrap gap-2">
+        <Badge tone={review.wouldRecommend === 'yes' ? 'success' : 'info'}>
+          {t(RECOMMEND_KEY[review.wouldRecommend])}
+        </Badge>
+        <Badge tone="brand">{t(REASON_KEY[review.reason])}</Badge>
+      </div>
+      {review.text && <p className="whitespace-pre-line break-words text-ink">{review.text}</p>}
+      <ReviewStatus review={review} />
+      <Link
+        href={`/appointments/${review.appointmentId}/review`}
+        className="inline-flex min-h-11 items-center text-sm font-semibold text-brand-700 hover:underline"
+      >
+        {t('reviews.openYours')}
+      </Link>
+    </li>
+  );
+}
+
 /**
  * Reviews on a doctor's page: the five score bars, "% would recommend", the number of verified
  * visits and the newest reviews first. Under 5 counted reviews it says "New on Doqto" instead of
@@ -202,6 +240,7 @@ export function DoctorReviews({
   const { t, locale } = useI18n();
   const tag = locale === 'hi' ? 'hi-IN' : 'en-IN';
   const list = useDoctorReviews(doctor);
+  const myPending = useMyUnpublishedReviews(doctor);
   // The server works the scores out; demo mode has no server, so work them out from the list.
   const shown = summary ?? (env.bookingApi ? null : summarise(list.items));
 
@@ -229,6 +268,18 @@ export function DoctorReviews({
         </p>
       )}
 
+      {myPending.length > 0 && (
+        <ul className="space-y-3">
+          {myPending.map((r) => (
+            <MyReviewCard
+              key={r.id}
+              review={r}
+              monthLabel={t('reviews.visited', { month: month(r.submittedAt.slice(0, 7)) })}
+            />
+          ))}
+        </ul>
+      )}
+
       {list.isPending ? (
         <div className="space-y-3" aria-busy>
           <Skeleton className="h-28 w-full rounded-2xl" />
@@ -238,7 +289,7 @@ export function DoctorReviews({
         <p role="alert" className="text-sm text-danger">
           {t('reviews.loadError')}
         </p>
-      ) : list.items.length === 0 ? (
+      ) : list.items.length === 0 && myPending.length === 0 ? (
         <p className="text-sm text-ink-muted">{t('reviews.noReviews')}</p>
       ) : (
         <ul className="space-y-3">
