@@ -2,11 +2,15 @@
 
 import { isApiError } from '@doqto/api-client';
 import {
+  AFFILIATION_SEARCH_MIN,
   AFFILIATION_TITLE_MAX,
   FRONT_DESK_LEVELS,
+  SPECIALTIES,
   type Affiliation,
+  type AffiliationCandidate,
   type FrontDeskLevel,
 } from '@doqto/shared';
+import { Avatar } from '@doqto/ui/avatar';
 import { Button } from '@doqto/ui/button';
 import { cn } from '@doqto/ui/cn';
 import { EmptyState } from '@doqto/ui/empty-state';
@@ -17,14 +21,15 @@ import { StatusChip } from '@doqto/ui/status-chip';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Building2, Stethoscope } from 'lucide-react';
 import Link from 'next/link';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useUnitOf } from '@/components/doctor/schedule-editor';
-import { useT } from '@/i18n/provider';
+import { useI18n, useT } from '@/i18n/provider';
 import {
   affiliationsKey,
   authErrorKey,
   createAffiliation,
   endAffiliation,
+  getAffiliationCandidates,
   getAffiliations,
   respondAffiliation,
   updateAffiliation,
@@ -50,11 +55,73 @@ function useRefresh(unitId: string) {
   return async () => {
     await queryClient.invalidateQueries({ queryKey: affiliationsKey(unitId) });
     await queryClient.invalidateQueries({ queryKey: ['console', 'places'] });
+    await queryClient.invalidateQueries({ queryKey: ['console', 'affiliation-candidates'] });
     await queryClient.invalidateQueries({ queryKey: ['console', 'schedule'] });
   };
 }
 
-/** Starts a link: a clinic names a doctor (ID and title), a doctor names a clinic (its address). */
+/** A doctor or a hospital / clinic that matched the search, as one row to pick. */
+function CandidateRow({
+  item,
+  disabled,
+  onPick,
+}: {
+  item: AffiliationCandidate;
+  disabled: boolean;
+  onPick: () => void;
+}) {
+  const t = useT();
+  const { locale } = useI18n();
+  const specialties = item.specialties
+    .map((k) => SPECIALTIES.find((s) => s.key === k))
+    .filter((s): s is (typeof SPECIALTIES)[number] => Boolean(s))
+    .map((s) => (locale === 'hi' ? s.hi : s.en))
+    .join(', ');
+  const line = [specialties, item.where, item.reference].filter(Boolean).join(' · ');
+  const state =
+    item.link === 'none'
+      ? null
+      : item.link === 'active'
+        ? t('links.search.active')
+        : item.byYou
+          ? t('links.search.sent')
+          : t('links.search.theyAsked');
+  return (
+    <li>
+      <button
+        type="button"
+        disabled={disabled}
+        onClick={onPick}
+        className={cn(
+          'flex w-full items-center gap-3 rounded-xl px-3 py-2 text-left',
+          'hover:bg-surface focus-visible:outline focus-visible:outline-2 focus-visible:outline-brand-500',
+          'disabled:cursor-not-allowed disabled:opacity-60',
+        )}
+      >
+        {item.kind === 'doctor' ? (
+          <Avatar src={item.photoUrl} className="size-10" />
+        ) : (
+          <span className="flex size-10 shrink-0 items-center justify-center rounded-full bg-brand-500/10 text-brand-700">
+            <Building2 aria-hidden className="size-5" />
+          </span>
+        )}
+        <span className="min-w-0 flex-1">
+          <span className="block truncate font-semibold text-ink">{item.name}</span>
+          {line && <span className="block truncate text-sm text-ink-muted">{line}</span>}
+        </span>
+        {state && (
+          <StatusChip tone={item.link === 'active' ? 'success' : 'neutral'}>{state}</StatusChip>
+        )}
+      </button>
+    </li>
+  );
+}
+
+/**
+ * Starts a link. The person types a few words and picks who to link with from the matches: a clinic
+ * finds listed doctors, a doctor finds listed hospitals and clinics. The ID or address still works
+ * as a search.
+ */
 function AddLink({
   side,
   unitId,
@@ -67,29 +134,56 @@ function AddLink({
   const t = useT();
   const refresh = useRefresh(unitId);
   const errorText = useErrorText();
-  const [who, setWho] = useState('');
+  const [text, setText] = useState('');
+  const [typed, setTyped] = useState('');
+  const [picked, setPicked] = useState<AffiliationCandidate | null>(null);
   const [title, setTitle] = useState('');
   const [error, setError] = useState<string>();
 
+  // Search a moment after the last key, not on every key.
+  useEffect(() => {
+    const id = setTimeout(() => setTyped(text.trim()), 300);
+    return () => clearTimeout(id);
+  }, [text]);
+
+  const searching = typed.length >= AFFILIATION_SEARCH_MIN && !picked;
+  const found = useQuery({
+    queryKey: ['console', 'affiliation-candidates', unitId, typed],
+    queryFn: ({ signal }) => getAffiliationCandidates(unitId, typed, signal),
+    enabled: searching,
+    staleTime: 30_000,
+  });
+
   const create = useMutation({
-    mutationFn: () =>
+    mutationFn: (who: AffiliationCandidate) =>
       createAffiliation(
         unitId,
         side === 'facility'
-          ? { doctor: who.trim(), ...(title.trim() ? { title: title.trim() } : {}) }
-          : { facility: who.trim() },
+          ? { doctor: who.ref, ...(title.trim() ? { title: title.trim() } : {}) }
+          : { facility: who.ref },
       ),
-    onSuccess: async () => {
+    onSuccess: async (link) => {
       await refresh();
-      setWho('');
+      setText('');
+      setTyped('');
+      setPicked(null);
       setTitle('');
       setError(undefined);
-      onDone({ ok: true, text: t(side === 'facility' ? 'links.invited' : 'links.requested') });
+      onDone({
+        ok: true,
+        text: t(
+          link.status === 'active'
+            ? 'links.accepted'
+            : side === 'facility'
+              ? 'links.invited'
+              : 'links.requested',
+        ),
+      });
     },
     onError: (err) => setError(errorText(err)),
   });
 
-  const minimum = side === 'facility' ? 6 : 2;
+  const items = found.data?.items ?? [];
   return (
     <Panel title={t(`links.add.${side}.title`)} description={t(`links.add.${side}.hint`)}>
       <form
@@ -97,22 +191,72 @@ function AddLink({
         noValidate
         onSubmit={(e) => {
           e.preventDefault();
-          if (who.trim().length < minimum) setError(t('links.err.invalid'));
-          else create.mutate();
+          if (!picked) setError(t('links.search.pick'));
+          else create.mutate(picked);
         }}
       >
-        <Field label={t(`links.add.${side}.who`)}>
-          {({ id, describedBy }) => (
-            <Input
-              id={id}
-              autoComplete="off"
-              autoCapitalize="none"
-              value={who}
-              aria-describedby={describedBy}
-              onChange={(e) => setWho(e.target.value)}
-            />
+        <div className="space-y-2 sm:col-span-2">
+          {picked ? (
+            <div className="flex items-center justify-between gap-3 rounded-xl border border-brand-500/40 px-3 py-2">
+              <ul className="min-w-0 flex-1">
+                <CandidateRow item={picked} disabled onPick={() => undefined} />
+              </ul>
+              <Button
+                type="button"
+                variant="ghost"
+                onClick={() => {
+                  setPicked(null);
+                  setError(undefined);
+                }}
+              >
+                {t('links.search.change')}
+              </Button>
+            </div>
+          ) : (
+            <>
+              <Field label={t(`links.add.${side}.who`)} hint={t(`links.add.${side}.example`)}>
+                {({ id, describedBy }) => (
+                  <Input
+                    id={id}
+                    type="search"
+                    autoComplete="off"
+                    autoCapitalize="none"
+                    value={text}
+                    aria-describedby={describedBy}
+                    onChange={(e) => {
+                      setText(e.target.value);
+                      setError(undefined);
+                    }}
+                  />
+                )}
+              </Field>
+              {searching && (
+                <div aria-live="polite">
+                  {found.isError ? (
+                    <p role="alert" className="text-sm text-danger">
+                      {t('links.search.failed')}
+                    </p>
+                  ) : found.isPending ? (
+                    <p className="text-sm text-ink-muted">{t('links.search.searching')}</p>
+                  ) : items.length === 0 ? (
+                    <p className="text-sm text-ink-muted">{t('links.search.none')}</p>
+                  ) : (
+                    <ul className="rounded-xl border border-line p-1">
+                      {items.map((item) => (
+                        <CandidateRow
+                          key={`${item.kind}-${item.ref}`}
+                          item={item}
+                          disabled={item.link === 'active' || (item.link !== 'none' && item.byYou)}
+                          onPick={() => setPicked(item)}
+                        />
+                      ))}
+                    </ul>
+                  )}
+                </div>
+              )}
+            </>
           )}
-        </Field>
+        </div>
         {side === 'facility' && (
           <Field label={t('links.add.facility.titleLabel')} hint={t('links.titleHint')}>
             {({ id, describedBy }) => (
@@ -132,7 +276,7 @@ function AddLink({
           </p>
         )}
         <div className="sm:col-span-2">
-          <Button type="submit" loading={create.isPending}>
+          <Button type="submit" loading={create.isPending} disabled={!picked}>
             {t(`links.add.${side}.submit`)}
           </Button>
         </div>

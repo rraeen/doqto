@@ -1,10 +1,13 @@
 import {
   AFFILIATIONS_OPEN_MAX,
+  AFFILIATION_SEARCH_MIN,
   CreateAffiliationRequestSchema,
   RespondAffiliationRequestSchema,
   UpdateAffiliationRequestSchema,
   doctorReference,
   type Affiliation,
+  type AffiliationCandidate,
+  type AffiliationCandidateList,
   type AffiliationList,
 } from '@doqto/shared';
 import { HttpStatus, Injectable } from '@nestjs/common';
@@ -15,6 +18,7 @@ import { Clinic } from '../clinics/clinic.schema';
 import { AppException } from '../common/http/app-exception';
 import { zodCheck } from '../common/http/zod-check';
 import { Doctor, type DoctorDocument } from '../doctors/doctor.schema';
+import { searchTokens, specialtyKeysFor, wordStart } from '../search/search-text';
 import { Facility, type FacilityDocument } from '../facilities/facility.schema';
 import { AffiliationDoc, type AffiliationDocument } from './affiliation.schema';
 import { AffiliationSyncService } from './affiliation-sync.service';
@@ -22,6 +26,7 @@ import { Unit } from './organization.schema';
 import { requireOwner, requirePermission, WorkspacesService } from './workspaces.service';
 
 const OPEN = ['invited', 'requested', 'active'] as const;
+const CANDIDATES_MAX = 8;
 const conflict = (message: string) => new AppException(HttpStatus.CONFLICT, 'CONFLICT', message);
 const invalid = (message: string, path: string) =>
   new AppException(HttpStatus.BAD_REQUEST, 'VALIDATION_FAILED', 'Some fields are invalid', {
@@ -214,6 +219,111 @@ export class AffiliationsService {
       if ((e as { code?: number }).code === 11000) throw conflict('This link already exists');
       throw e;
     }
+  }
+
+  /**
+   * Who this service can link with, found by a few typed words. A clinic finds listed doctors by
+   * name, city or speciality (or the `DR-…` ID); a doctor finds listed Hospitals / Clinics by name,
+   * area, city or state. Each word narrows the result; at most eight come back, each with whether
+   * a link is already open.
+   */
+  async candidates(
+    accountId: string,
+    unitId: string,
+    q: string,
+  ): Promise<AffiliationCandidateList> {
+    const a = await this.actor(accountId, unitId);
+    // "Dr" in front of a name is a title, not part of the name.
+    const tokens = searchTokens(q ?? '').filter((t) => t !== 'dr' && t !== 'dr.');
+    if (tokens.join('').length < AFFILIATION_SEARCH_MIN) return { items: [] };
+
+    if (a.side === 'facility') {
+      const placeId = a.facility.placeIds[0];
+      const ref = /^DR-?[A-Z0-9]{6}$/i.test(q.trim())
+        ? await this.findDoctor(q).catch(() => null)
+        : null;
+      const found = ref
+        ? [ref]
+        : await this.doctors
+            .find({
+              isListed: true,
+              unitId: { $exists: true },
+              $and: tokens.map((t) => {
+                const rx = wordStart(t);
+                const keys = specialtyKeysFor(t);
+                return {
+                  $or: [
+                    { name: rx },
+                    { city: rx },
+                    ...(keys.length ? [{ specialties: { $in: keys } }] : []),
+                  ],
+                };
+              }),
+            })
+            .sort({ name: 1 })
+            .limit(CANDIDATES_MAX)
+            .exec();
+      const open = placeId
+        ? await this.affiliations
+            .find({ placeId, open: true, doctorId: { $in: found.map((d) => d._id) } })
+            .exec()
+        : [];
+      const by = new Map(open.map((r) => [r.doctorId.toHexString(), r]));
+      return {
+        items: found.map((d) => {
+          const r = by.get(d._id.toHexString());
+          return {
+            kind: 'doctor' as const,
+            ref: d.id,
+            name: d.name,
+            photoUrl: d.photoUrl ?? null,
+            specialties: d.specialties,
+            reference: doctorReference(d.id),
+            // Stored as a lower-case slug (`hubballi`); show it as a name.
+            where: (d.city ?? '').replace(/(^|[\s-])\p{L}/gu, (m) => m.toUpperCase()),
+            link: r ? r.status : ('none' as const),
+            byYou: r ? r.initiatedBy === 'facility' : false,
+          };
+        }) as AffiliationCandidate[],
+      };
+    }
+
+    const found = await this.facilities
+      .find({
+        isListed: true,
+        'placeIds.0': { $exists: true },
+        $and: tokens.map((t) => {
+          const rx = wordStart(t);
+          return { $or: [{ name: rx }, { area: rx }, { cityLabel: rx }, { state: rx }] };
+        }),
+      })
+      .sort({ name: 1 })
+      .limit(CANDIDATES_MAX)
+      .exec();
+    const open = await this.affiliations
+      .find({
+        doctorUnitId: a.unitId,
+        open: true,
+        facilityUnitId: { $in: found.map((f) => f.unitId) },
+      })
+      .exec();
+    const by = new Map(open.map((r) => [r.facilityUnitId.toHexString(), r]));
+    return {
+      items: found.map((f) => {
+        const r = by.get(f.unitId.toHexString());
+        return {
+          kind: 'facility' as const,
+          ref: f.slug,
+          name: f.name,
+          photoUrl: f.photoUrl ?? null,
+          specialties: [],
+          reference: null,
+          where: [f.area, f.cityLabel].filter(Boolean).join(', '),
+          link: r ? r.status : ('none' as const),
+          byYou: r ? r.initiatedBy === 'doctor' : false,
+        };
+      }) as AffiliationCandidate[],
+    };
   }
 
   /** A doctor, by the full id or the short `DR-…` ID. Only listed doctors can be found. */

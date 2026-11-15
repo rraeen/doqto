@@ -92,6 +92,35 @@ export const CreateAffiliationRequestSchema = z
   });
 export type CreateAffiliationRequest = z.infer<typeof CreateAffiliationRequestSchema>;
 
+/** The shortest search for someone to link with. */
+export const AFFILIATION_SEARCH_MIN = 2;
+
+/**
+ * One match in `GET …/affiliations/candidates?q=`: a listed doctor (for a clinic) or a listed
+ * Hospital / Clinic (for a doctor). `ref` is what to send back as `doctor` or `facility` when
+ * creating the link. `link` says whether a link is already open, and `byYou` who started it.
+ */
+export const AffiliationCandidateSchema = z.object({
+  kind: z.enum(['doctor', 'facility']),
+  ref: z.string(),
+  name: z.string(),
+  photoUrl: z.string().nullable(),
+  /** Doctor: the specialties. Hospital / Clinic: empty. */
+  specialties: z.array(z.string()),
+  /** Doctor: the short `DR-…` ID. Hospital / Clinic: null. */
+  reference: z.string().nullable(),
+  /** Where: a city, or the area and city. */
+  where: z.string(),
+  link: z.enum(['none', 'invited', 'requested', 'active']),
+  byYou: z.boolean(),
+});
+export type AffiliationCandidate = z.infer<typeof AffiliationCandidateSchema>;
+
+export const AffiliationCandidateListSchema = z.object({
+  items: z.array(AffiliationCandidateSchema),
+});
+export type AffiliationCandidateList = z.infer<typeof AffiliationCandidateListSchema>;
+
 /** `POST …/affiliations/:id/respond` */
 export const AFFILIATION_DECISIONS = ['accept', 'decline'] as const;
 export const RespondAffiliationRequestSchema = z

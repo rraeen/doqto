@@ -21,6 +21,7 @@ import {
   QueueActionResponseSchema,
   SendVisitOtpResponseSchema,
   ENDPOINTS,
+  AffiliationCandidateListSchema,
   AffiliationListSchema,
   AffiliationSchema,
   DoctorPlacesSchema,
@@ -28,6 +29,7 @@ import {
   WorkspaceDetailSchema,
   WorkspaceSchema,
   type Affiliation,
+  type AffiliationCandidateList,
   type AffiliationList,
   type CreateAffiliationRequest,
   type DoctorPlaces,
@@ -381,6 +383,18 @@ export const getPlaces = (unitId: string): Promise<DoctorPlaces> =>
 
 export const getAffiliations = (unitId: string): Promise<AffiliationList> =>
   apiRequest(ENDPOINTS.consoleAffiliations(unitId), { schema: AffiliationListSchema });
+
+/** Listed doctors (for a clinic) or Hospitals / Clinics (for a doctor) matching what was typed. */
+export const getAffiliationCandidates = (
+  unitId: string,
+  q: string,
+  signal?: AbortSignal,
+): Promise<AffiliationCandidateList> =>
+  apiRequest(ENDPOINTS.consoleAffiliationCandidates(unitId), {
+    query: { q },
+    schema: AffiliationCandidateListSchema,
+    signal,
+  });
 
 /** A clinic invites a doctor, or a doctor asks to join a clinic. */
 export const createAffiliation = (

@@ -57,6 +57,7 @@ const PUBLIC_ROUTES = [
   'DELETE /console/workspaces/:id/profile',
   'GET /console/workspaces/:id/places',
   'GET /console/workspaces/:id/affiliations',
+  'GET /console/workspaces/:id/affiliations/candidates',
   'POST /console/workspaces/:id/affiliations',
   'POST /console/workspaces/:id/affiliations/:affiliationId/respond',
   'POST /console/workspaces/:id/affiliations/:affiliationId/end',

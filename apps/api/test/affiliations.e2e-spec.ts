@@ -1,4 +1,5 @@
 import {
+  AffiliationCandidateListSchema,
   AffiliationListSchema,
   AffiliationSchema,
   ApplicationListSchema,
@@ -692,5 +693,65 @@ describe('doctors at a Hospital / Clinic: links, consent and what patients see',
         .countDocuments({ doctorUnitId: new Types.ObjectId(d.unitId), open: true }),
     ).toBe(1);
     void ({} as Affiliation);
+  });
+
+  it('search to link: a clinic finds doctors, a doctor finds clinics, with the link state', async () => {
+    const d = await approved('doctor', 'Dr Meera Candidate');
+    const other = await approved('doctor', 'Dr Zed Elsewhere');
+    const f = await approved('facility', 'Candidate Nursing Home');
+    const cand = (jar: string[], unitId: string, q: string) =>
+      http()
+        .get(`${links(unitId)}/candidates`)
+        .query({ q })
+        .set('Cookie', jar);
+    const items = async (jar: string[], unitId: string, q: string) =>
+      AffiliationCandidateListSchema.parse((await cand(jar, unitId, q).expect(200)).body).items;
+
+    // a clinic finds a doctor by name (with or without "Dr"), by speciality, and by the short ID
+    for (const q of ['meera', 'dr meera', 'meera physician', await ref(d.unitId)]) {
+      const hit = (await items(f.jar, f.unitId, q)).find((i) => i.name === 'Dr Meera Candidate');
+      expect(hit).toMatchObject({ kind: 'doctor', link: 'none', byYou: false });
+      expect(hit!.ref).toBe(String((await doctorRecord(d.unitId))!._id));
+    }
+    // words narrow; a short search finds nothing; special characters are plain text
+    expect(await items(f.jar, f.unitId, 'meera zed')).toHaveLength(0);
+    for (const q of ['', 'a', '.*', '(', 'dr']) {
+      expect(await items(f.jar, f.unitId, q)).toHaveLength(0);
+    }
+    // an unlisted doctor is never found
+    await db
+      .collection('doctors')
+      .updateOne({ unitId: new Types.ObjectId(other.unitId) }, { $set: { isListed: false } });
+    expect(await items(f.jar, f.unitId, 'zed elsewhere')).toHaveLength(0);
+
+    // the picked result starts the link, and the search then shows its state
+    const picked = (await items(f.jar, f.unitId, 'meera'))[0]!;
+    await http()
+      .post(links(f.unitId))
+      .set('Cookie', f.jar)
+      .send({ doctor: picked.ref })
+      .expect(201);
+    expect((await items(f.jar, f.unitId, 'meera'))[0]).toMatchObject({
+      link: 'invited',
+      byYou: true,
+    });
+
+    // the doctor finds the clinic by name, area, city or state, and sees it invited them
+    for (const q of ['candidate', 'vidyanagar', 'nursing hubballi', 'karnataka candidate']) {
+      expect(
+        (await items(d.jar, d.unitId, q)).find((i) => i.name === 'Candidate Nursing Home'),
+      ).toMatchObject({
+        kind: 'facility',
+        ref: (await facilityRecord(f.unitId))!.slug,
+        link: 'invited',
+        byYou: false,
+      });
+    }
+
+    // not signed in: refused
+    await http()
+      .get(`${links(f.unitId)}/candidates`)
+      .query({ q: 'meera' })
+      .expect(401);
   });
 });

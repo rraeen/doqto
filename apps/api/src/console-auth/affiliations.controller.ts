@@ -1,5 +1,15 @@
-import type { Affiliation, AffiliationList } from '@doqto/shared';
-import { Body, Controller, Get, HttpCode, HttpStatus, Param, Patch, Post } from '@nestjs/common';
+import type { Affiliation, AffiliationCandidateList, AffiliationList } from '@doqto/shared';
+import {
+  Body,
+  Controller,
+  Get,
+  HttpCode,
+  HttpStatus,
+  Param,
+  Patch,
+  Post,
+  Query,
+} from '@nestjs/common';
 import { ApiTags } from '@nestjs/swagger';
 import { UseGuards } from '@nestjs/common';
 import { Public } from '../auth/decorators';
@@ -20,6 +30,16 @@ export class AffiliationsController {
   @Get()
   list(@CurrentConsoleUser() user: ConsoleUser, @Param('id') id: string): Promise<AffiliationList> {
     return this.affiliations.list(user.id, id);
+  }
+
+  /** Who this service can link with, found by typed words. */
+  @Get('candidates')
+  candidates(
+    @CurrentConsoleUser() user: ConsoleUser,
+    @Param('id') id: string,
+    @Query('q') q = '',
+  ): Promise<AffiliationCandidateList> {
+    return this.affiliations.candidates(user.id, id, String(q).slice(0, 100));
   }
 
   /** A clinic invites a doctor (`doctor`), or a doctor asks to join a clinic (`facility`). */

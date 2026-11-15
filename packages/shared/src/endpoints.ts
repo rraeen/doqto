@@ -106,6 +106,8 @@ export const ENDPOINTS = {
   consolePlaces: (id: string) => `/console/workspaces/${id}/places`,
   /** Doctors at a Hospital / Clinic. `GET` the links of this service, `POST` an invitation or a request. */
   consoleAffiliations: (id: string) => `/console/workspaces/${id}/affiliations`,
+  /** `GET ?q=`: listed doctors (for a clinic) or Hospitals / Clinics (for a doctor) to link with. */
+  consoleAffiliationCandidates: (id: string) => `/console/workspaces/${id}/affiliations/candidates`,
   /** `PATCH` the title (clinic) or the front-desk consent (doctor). */
   consoleAffiliation: (id: string, affiliationId: string) =>
     `/console/workspaces/${id}/affiliations/${affiliationId}`,
