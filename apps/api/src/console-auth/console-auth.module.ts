@@ -5,6 +5,9 @@ import { NotificationsModule } from '../notifications/notifications.module';
 import { ReviewsModule } from '../reviews/reviews.module';
 import { AccountCodeService } from './account-code.service';
 import { AccountSessionService } from './account-session.service';
+import { AffiliationSyncService } from './affiliation-sync.service';
+import { AffiliationsController } from './affiliations.controller';
+import { AffiliationsService } from './affiliations.service';
 import { ConsoleAuthController } from './console-auth.controller';
 import { ConsoleAuthGuard } from './console-auth.guard';
 import { ConsoleAuthService } from './console-auth.service';
@@ -46,6 +49,7 @@ import { WorkspacesService } from './workspaces.service';
     ConsoleAuthController,
     WorkspacesController,
     ApplicationsController,
+    AffiliationsController,
     StaffController,
     PlatformApplicationsController,
     PlatformProfileChangesController,
@@ -57,6 +61,8 @@ import { WorkspacesService } from './workspaces.service';
     AccountSessionService,
     PasswordService,
     WorkspacesService,
+    AffiliationsService,
+    AffiliationSyncService,
     StaffService,
     PlatformApplicationsService,
     PlatformProfileChangesService,
@@ -69,6 +75,12 @@ import { WorkspacesService } from './workspaces.service';
     ConsoleAuthGuard,
     PlatformAuthGuard,
   ],
-  exports: [ConsoleAuthGuard, JwtModule, WorkspacesService],
+  exports: [
+    ConsoleAuthGuard,
+    JwtModule,
+    WorkspacesService,
+    AffiliationsService,
+    AffiliationSyncService,
+  ],
 })
 export class ConsoleAuthModule {}

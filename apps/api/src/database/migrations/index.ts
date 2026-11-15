@@ -15,6 +15,7 @@ import { ScheduleEntity } from '../../schedules/schedule.schema';
 import { DoctorStatusEntity } from '../../status/doctor-status.schema';
 import { StatusEvent } from '../../status/status-event.schema';
 import { Payment } from '../../payments/payment.schema';
+import { AffiliationDoc } from '../../console-auth/affiliation.schema';
 import { Facility } from '../../facilities/facility.schema';
 import { HealthRecordDoc } from '../../records/record.schema';
 import { Review } from '../../reviews/review.schema';
@@ -214,4 +215,6 @@ export const MIGRATIONS: Migration[] = [
   },
   // Hospitals / clinics: the public listing and its indexes.
   indexMigration('0018-facility-indexes', [Facility.name]),
+  // Doctors at a Hospital / Clinic: the links and their indexes.
+  indexMigration('0019-affiliation-indexes', [AffiliationDoc.name]),
 ];

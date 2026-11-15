@@ -14,6 +14,7 @@ import { Clinic } from '../clinics/clinic.schema';
 import { Doctor } from '../doctors/doctor.schema';
 import { Facility } from '../facilities/facility.schema';
 import { Lab } from '../labs/lab.schema';
+import { AffiliationSyncService } from './affiliation-sync.service';
 import { computeIsListed } from '../doctors/listing';
 import { baseSlug, plainSlug, retryOnSlugConflict, uniqueSlug } from '../doctors/slug';
 import type { UnitDocument } from './organization.schema';
@@ -43,6 +44,7 @@ export class UnitPublishingService {
     @InjectModel(Lab.name) private readonly labs: Model<Lab>,
     @InjectModel(Facility.name) private readonly facilities: Model<Facility>,
     private readonly config: AppConfig,
+    private readonly links: AffiliationSyncService,
   ) {}
 
   /**
@@ -115,7 +117,6 @@ export class UnitPublishingService {
       specialties: [String(p.specialty) as SpecialtyKey],
       experienceYears: Number(p.experienceYears),
       registration,
-      clinicIds: [clinic._id],
       consultFee: Math.min(CONSULT_FEE_MAX, Math.round(Number(p.consultationFeeRupees) * 100)),
       // The booking fee is the platform's, not the doctor's: the lowest allowed until it is set.
       bookingFee: BOOKING_FEE_MIN,
@@ -126,6 +127,9 @@ export class UnitPublishingService {
     const verification = { status: 'verified' as const, verifiedAt: new Date() };
     if (existing) {
       existing.set({ ...fields, verification: { ...existing.verification, ...verification } });
+      // The doctor's own place stays first; the places of their links are kept (recomputed below).
+      if (!existing.clinicIds.some((id) => id.equals(clinic._id)))
+        existing.clinicIds.unshift(clinic._id);
       existing.isListed = computeIsListed(existing);
       if (existing.isListed) existing.slugLocked = true;
       await existing.save();
@@ -136,6 +140,7 @@ export class UnitPublishingService {
         );
         const doctor = new this.doctors({
           ...fields,
+          clinicIds: [clinic._id],
           slug,
           verification,
           isDemo: this.config.isDemo,
@@ -147,10 +152,13 @@ export class UnitPublishingService {
     }
     // Doctors of the clinic, kept in step both ways.
     const doctor = await this.doctors.findOne({ unitId: unit._id }, { _id: 1 }).exec();
-    if (doctor)
+    if (doctor) {
       await this.clinics
         .updateOne({ _id: clinic._id }, { $addToSet: { doctorIds: doctor._id } })
         .exec();
+      // Their links to Hospitals / Clinics are part of what patients see: recompute, never overwrite.
+      await this.links.syncDoctor(doctor._id);
+    }
     this.logger.log(`Published clinic application ${unit._id.toHexString()} as a doctor listing`);
   }
 
@@ -258,6 +266,8 @@ export class UnitPublishingService {
         }).save();
       });
     }
+    // Doctors linked to it now show this place (or stop showing it).
+    await this.links.syncFacility(unit._id);
     this.logger.log(`Published facility application ${unit._id.toHexString()} as a listing`);
   }
 
@@ -265,6 +275,7 @@ export class UnitPublishingService {
     const r = await this.facilities
       .updateOne({ unitId: unit._id }, { $set: { isListed: false } })
       .exec();
+    await this.links.syncFacility(unit._id);
     if (r.modifiedCount > 0) {
       this.logger.log(`Took facility ${unit._id.toHexString()} off the patient site`);
     }
@@ -286,6 +297,9 @@ export class UnitPublishingService {
     const r = await this.doctors
       .updateOne({ unitId: unit._id }, { $set: { isListed: false, 'verification.status': status } })
       .exec();
+    // A doctor who is off the site is off every clinic page too.
+    const gone = await this.doctors.findOne({ unitId: unit._id }, { _id: 1 }).exec();
+    if (gone) await this.links.syncDoctor(gone._id);
     if (r.modifiedCount > 0) {
       this.logger.log(`Took clinic application ${unit._id.toHexString()} off the patient site`);
     }

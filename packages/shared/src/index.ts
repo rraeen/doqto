@@ -7,6 +7,7 @@ export * from './auth';
 export * from './console-auth';
 export * from './unit-forms';
 export * from './facilities';
+export * from './affiliations';
 export * from './platform';
 export * from './specialties';
 export * from './clinics';
@@ -26,4 +27,4 @@ export * from './notifications';
 export * from './endpoints';
 
 /** Contract version. Bumped by BE with every contract story (v0 = BE-02). */
-export const CONTRACT_VERSION = '6.18.0';
+export const CONTRACT_VERSION = '6.20.0';

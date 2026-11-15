@@ -19,6 +19,7 @@ import {
   UnitSchema,
 } from '../console-auth/organization.schema';
 import { Clinic, ClinicSchema } from '../clinics/clinic.schema';
+import { AffiliationDoc, AffiliationSchema } from '../console-auth/affiliation.schema';
 import { Facility, FacilitySchema } from '../facilities/facility.schema';
 import {
   Lab,
@@ -72,6 +73,7 @@ export const MODELS: ModelDefinition[] = [
   { name: ChatMessageDoc.name, schema: ChatMessageSchema },
   { name: Lab.name, schema: LabSchema },
   { name: Facility.name, schema: FacilitySchema },
+  { name: AffiliationDoc.name, schema: AffiliationSchema },
   { name: LabCategory.name, schema: LabCategorySchema },
   { name: LabTest.name, schema: LabTestSchema },
   { name: LabBooking.name, schema: LabBookingSchema },
