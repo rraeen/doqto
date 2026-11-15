@@ -46,7 +46,8 @@ export function ServicesPanel() {
   useEffect(() => {
     if (me.isError && isApiError(me.error) && me.error.status === 401) router.replace(loginPath);
     else if (me.data?.mustChangePassword) router.replace(changePasswordPath);
-    else if (me.data?.platformRole === 'admin' && me.data.workspaces.length === 0) router.replace(adminPath);
+    else if (me.data?.platformRole === 'admin' && me.data.workspaces.length === 0)
+      router.replace(adminPath);
   }, [me.isError, me.error, me.data, router]);
 
   if (!account) {

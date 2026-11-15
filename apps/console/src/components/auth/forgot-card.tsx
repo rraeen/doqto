@@ -105,7 +105,11 @@ export function ForgotCard() {
             onResend={() => forgotPassword(step.identifier)}
             onChannel={(channel) => setStep({ ...step, channel })}
           >
-            <Field label={t('forgot.newPassword')} hint={t('forgot.passwordHint')} error={passwordError}>
+            <Field
+              label={t('forgot.newPassword')}
+              hint={t('forgot.passwordHint')}
+              error={passwordError}
+            >
               {({ id, describedBy, invalid }) => (
                 <Input
                   id={id}
@@ -127,7 +131,10 @@ export function ForgotCard() {
           <p role="status" className="rounded-sm bg-brand-50 px-3 py-2 text-sm text-brand-700">
             {t('forgot.done')}
           </p>
-          <Link href={loginPath} className="block text-center font-semibold text-brand-700 underline-offset-4 hover:underline">
+          <Link
+            href={loginPath}
+            className="block text-center font-semibold text-brand-700 underline-offset-4 hover:underline"
+          >
             {t('forgot.toLogin')}
           </Link>
         </div>
@@ -146,4 +153,3 @@ export function ForgotCard() {
     </AuthFrame>
   );
 }
-

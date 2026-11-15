@@ -33,6 +33,7 @@ export type AreaKey =
   | 'queue'
   | 'messages'
   | 'schedule'
+  | 'clinics'
   | 'reviews'
   | 'doctors'
   | 'frontdesk'
@@ -121,6 +122,7 @@ export const workspaces: Record<WorkspaceType, WorkspaceConfig> = {
           { key: 'messages', href: '/doctor/messages', icon: MessageCircle, phase: '2C' },
           { key: 'schedule', href: '/doctor/schedule', icon: CalendarClock, phase: '2C' },
           { key: 'reviews', href: '/doctor/reviews', icon: Star, phase: '2C' },
+          { key: 'clinics', href: '/doctor/clinics', icon: Building2, phase: '4A' },
         ],
       },
       {
@@ -194,6 +196,7 @@ export const AREA_PERMISSION: Record<AreaKey, string | 'owner' | null> = {
   queue: 'queue',
   messages: 'messages',
   schedule: 'schedule',
+  clinics: 'owner',
   reviews: 'reviews',
   doctors: 'doctors',
   frontdesk: 'frontdesk',

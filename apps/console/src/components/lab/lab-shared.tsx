@@ -44,7 +44,9 @@ const TONES: Record<LabBookingStatus, StatusTone> = {
 export function BookingStatus({ status }: { status: LabBookingStatus }) {
   const t = useT();
   return (
-    <StatusChip tone={TONES[status]}>{t(('lab.status.' + status) as Parameters<typeof t>[0])}</StatusChip>
+    <StatusChip tone={TONES[status]}>
+      {t(('lab.status.' + status) as Parameters<typeof t>[0])}
+    </StatusChip>
   );
 }
 
@@ -83,7 +85,9 @@ export function BookingFacts({ b }: { b: LabConsoleBooking }) {
         })}
       </p>
       {b.collection.address && (
-        <p className="text-sm text-ink-muted">{t('lab.collection.address', { address: b.collection.address })}</p>
+        <p className="text-sm text-ink-muted">
+          {t('lab.collection.address', { address: b.collection.address })}
+        </p>
       )}
       {b.note && <p className="text-sm text-ink-muted">{t('lab.card.note', { note: b.note })}</p>}
       {b.rejectReason && (

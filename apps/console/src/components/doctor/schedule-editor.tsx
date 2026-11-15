@@ -11,6 +11,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Plus, Trash2 } from 'lucide-react';
 import { useState } from 'react';
 import { useT } from '@/i18n/provider';
+import { PlaceGone, PlacePicker, usePlaceId } from './place-picker';
 import { canOpenArea } from '@/lib/app-config';
 import { authErrorKey, getMe, getSchedule, meKey, putSchedule, scheduleKey } from '@/lib/auth';
 import {
@@ -44,12 +45,18 @@ export function useClinicUnit() {
  * saved. Leave days and the walk-in share are kept as they are.
  */
 export function ScheduleEditor() {
+  const placeId = usePlaceId();
+  // A new form per place, so edits that are not saved never carry over to another place.
+  return <ScheduleForm key={placeId ?? 'own'} placeId={placeId} />;
+}
+
+function ScheduleForm({ placeId }: { placeId: string | undefined }) {
   const t = useT();
   const queryClient = useQueryClient();
   const { unitId, loading } = useClinicUnit();
   const saved = useQuery({
-    queryKey: scheduleKey(unitId ?? ''),
-    queryFn: () => getSchedule(unitId!),
+    queryKey: scheduleKey(unitId ?? '', placeId),
+    queryFn: () => getSchedule(unitId!, placeId),
     enabled: Boolean(unitId),
   });
 
@@ -60,9 +67,9 @@ export function ScheduleEditor() {
   const dirty = edited !== undefined;
 
   const save = useMutation({
-    mutationFn: () => putSchedule(unitId!, toRequest(state)),
+    mutationFn: () => putSchedule(unitId!, toRequest(state), placeId),
     onSuccess: async (s) => {
-      queryClient.setQueryData(scheduleKey(unitId!), s);
+      queryClient.setQueryData(scheduleKey(unitId!, placeId), s);
       setEdited(undefined);
       setMessage({ ok: true, text: t('schedule.saved') });
     },
@@ -92,6 +99,15 @@ export function ScheduleEditor() {
     <PageHeader title={t('areas.schedule.title')} description={t('areas.schedule.description')} />
   );
 
+  if (placeId && saved.isError) {
+    return (
+      <>
+        {header}
+        <PlaceGone />
+      </>
+    );
+  }
+
   if (loading || (unitId && saved.isPending)) {
     return (
       <>
@@ -118,6 +134,7 @@ export function ScheduleEditor() {
   return (
     <>
       {header}
+      <PlacePicker unitId={unitId} />
       {saved.data?.updatedAt === null && (
         <p role="status" className="mb-4 rounded-sm bg-warning-bg px-3 py-2 text-sm text-warning">
           {t('schedule.noneYet')}

@@ -21,7 +21,8 @@ const lab = ENDPOINTS.consoleLab;
 
 export const labCatalogueKey = (unitId: string) => ['console', 'lab', 'catalogue', unitId] as const;
 export const labBookingsKey = (unitId: string) => ['console', 'lab', 'bookings', unitId] as const;
-export const labCollectorsKey = (unitId: string) => ['console', 'lab', 'collectors', unitId] as const;
+export const labCollectorsKey = (unitId: string) =>
+  ['console', 'lab', 'collectors', unitId] as const;
 
 export const getLabCatalogue = (unitId: string): Promise<LabCatalogue> =>
   apiRequest(lab.catalogue(unitId), { schema: LabCatalogueSchema });

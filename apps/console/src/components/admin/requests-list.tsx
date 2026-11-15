@@ -14,11 +14,19 @@ import { applicationsKey, listApplications } from '@/lib/admin-api';
 import { unitStatusTone } from '@/lib/unit-status';
 import { KIND_ICON_BY_SERVICE } from './provider-meta';
 
-const TABS: (UnitStatus | 'all')[] = ['pending', 'changes_requested', 'verified', 'rejected', 'all'];
+const TABS: (UnitStatus | 'all')[] = [
+  'pending',
+  'changes_requested',
+  'verified',
+  'rejected',
+  'all',
+];
 
 export function formatWhen(iso: string | null): string {
   if (!iso) return '—';
-  return new Intl.DateTimeFormat('en-IN', { dateStyle: 'medium', timeStyle: 'short' }).format(new Date(iso));
+  return new Intl.DateTimeFormat('en-IN', { dateStyle: 'medium', timeStyle: 'short' }).format(
+    new Date(iso),
+  );
 }
 
 /** Registration requests: every application from doctors, clinics, labs and pharmacies. */
@@ -27,7 +35,9 @@ export function RequestsList() {
   const [tab, setTab] = useState<UnitStatus | 'all'>('pending');
   const q = useQuery({ queryKey: applicationsKey(tab), queryFn: () => listApplications(tab) });
   const counts = q.data?.counts;
-  const total = counts ? Object.values(counts).reduce((a, b) => a + b, 0) - counts.draft : undefined;
+  const total = counts
+    ? Object.values(counts).reduce((a, b) => a + b, 0) - counts.draft
+    : undefined;
 
   return (
     <>
@@ -49,7 +59,9 @@ export function RequestsList() {
                   : 'border-line bg-white text-ink-muted hover:border-ink-muted',
               )}
             >
-              {t(s === 'all' ? 'requests.tabAll' : (('unitStatus.' + s) as Parameters<typeof t>[0]))}
+              {t(
+                s === 'all' ? 'requests.tabAll' : (('unitStatus.' + s) as Parameters<typeof t>[0]),
+              )}
               <span className="rounded-full bg-surface px-1.5 text-xs tabular-nums text-ink">
                 {n ?? '—'}
               </span>

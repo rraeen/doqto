@@ -62,9 +62,7 @@ export function RegisterCard() {
       setSent({ identifier: normalized, channel: res.channel });
     } catch (err) {
       const key = authErrorKey(err);
-      setErrors(
-        key === 'authError.exists' ? { identifier: t(key) } : { form: t(key) },
-      );
+      setErrors(key === 'authError.exists' ? { identifier: t(key) } : { form: t(key) });
     } finally {
       setBusy(false);
     }

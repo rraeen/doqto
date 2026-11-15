@@ -21,9 +21,17 @@ import {
   QueueActionResponseSchema,
   SendVisitOtpResponseSchema,
   ENDPOINTS,
+  AffiliationListSchema,
+  AffiliationSchema,
+  DoctorPlacesSchema,
   ScheduleSchema,
   WorkspaceDetailSchema,
   WorkspaceSchema,
+  type Affiliation,
+  type AffiliationList,
+  type CreateAffiliationRequest,
+  type DoctorPlaces,
+  type FrontDeskLevel,
   type ChatMessage,
   type MyProfile,
   type ChatMessagesResponse,
@@ -189,13 +197,16 @@ export const removeStaff = (unitId: string, accountId: string): Promise<void> =>
   });
 
 export const meKey = ['console', 'me'] as const;
-export const scheduleKey = (unitId: string) => ['console', 'schedule', unitId] as const;
+export const scheduleKey = (unitId: string, placeId?: string) =>
+  ['console', 'schedule', unitId, placeId ?? 'own'] as const;
+export const placesKey = (unitId: string) => ['console', 'places', unitId] as const;
+export const affiliationsKey = (unitId: string) => ['console', 'affiliations', unitId] as const;
 export const waitingKey = (unitId: string) =>
   ['console', 'appointments', 'waiting', unitId] as const;
 export const upcomingKey = (unitId: string) =>
   ['console', 'appointments', 'upcoming', unitId] as const;
-export const dayKey = (unitId: string, date: string) =>
-  ['console', 'appointments', 'day', unitId, date] as const;
+export const dayKey = (unitId: string, date: string, placeId?: string) =>
+  ['console', 'appointments', 'day', unitId, date, placeId ?? 'own'] as const;
 
 export const profileKey = (unitId: string) => ['console', 'profile', unitId] as const;
 
@@ -261,9 +272,9 @@ export const getUpcoming = (unitId: string): Promise<DaySheetItem[]> =>
   });
 
 /** One day of bookings (IST `YYYY-MM-DD`). */
-export const getDay = (unitId: string, date: string): Promise<DaySheetResponse> =>
+export const getDay = (unitId: string, date: string, placeId?: string): Promise<DaySheetResponse> =>
   apiRequest(ENDPOINTS.consoleAppointments(unitId), {
-    query: { date },
+    query: { date, placeId },
     schema: DaySheetResponseSchema,
   });
 
@@ -283,8 +294,13 @@ export const checkInPatient = (
 export const callNext = (
   unitId: string,
   currentAppointmentId: string | null,
+  placeId?: string,
 ): Promise<QueueActionResponse> =>
-  post(ENDPOINTS.consoleQueueNext(unitId), { currentAppointmentId }, QueueActionResponseSchema);
+  post(
+    ENDPOINTS.consoleQueueNext(unitId),
+    { currentAppointmentId, placeId },
+    QueueActionResponseSchema,
+  );
 
 export const sendCheckInCode = (
   unitId: string,
@@ -311,17 +327,23 @@ export const moveInQueue = (
 export const setLiveStatus = (
   unitId: string,
   body: { state: DoctorStatus['state']; delayMinutes?: number; message?: string | null },
+  placeId?: string,
 ): Promise<DoctorStatus> =>
-  apiRequest(ENDPOINTS.consoleStatus(unitId), { method: 'PUT', body, schema: DoctorStatusSchema });
+  apiRequest(ENDPOINTS.consoleStatus(unitId), {
+    method: 'PUT',
+    body: { ...body, placeId },
+    schema: DoctorStatusSchema,
+  });
 
 /** A walk-in, or a booking taken over the phone or WhatsApp (joins today's list, no online fee). */
 export const addEntry = (
   unitId: string,
   body: Pick<CreateClinicAppointmentRequest, 'source' | 'patientName' | 'patientPhone'>,
+  placeId?: string,
 ): Promise<DaySheetItem> =>
   apiRequest(ENDPOINTS.consoleAppointments(unitId), {
     method: 'POST',
-    body,
+    body: { ...body, placeId },
     schema: DaySheetItemSchema,
   });
 
@@ -336,11 +358,69 @@ export const confirmAppointment = (
   });
 
 /** The weekly hours of an approved clinic or doctor service. */
-export const getSchedule = (unitId: string): Promise<Schedule> =>
-  apiRequest(ENDPOINTS.consoleSchedule(unitId), { schema: ScheduleSchema });
+export const getSchedule = (unitId: string, placeId?: string): Promise<Schedule> =>
+  apiRequest(ENDPOINTS.consoleSchedule(unitId), { query: { placeId }, schema: ScheduleSchema });
 
-export const putSchedule = (unitId: string, body: PutScheduleRequest): Promise<Schedule> =>
-  apiRequest(ENDPOINTS.consoleSchedule(unitId), { method: 'PUT', body, schema: ScheduleSchema });
+export const putSchedule = (
+  unitId: string,
+  body: PutScheduleRequest,
+  placeId?: string,
+): Promise<Schedule> =>
+  apiRequest(ENDPOINTS.consoleSchedule(unitId), {
+    method: 'PUT',
+    query: { placeId },
+    body,
+    schema: ScheduleSchema,
+  });
+
+/** The places a doctor works at: their own, then the clinics they are linked to. */
+export const getPlaces = (unitId: string): Promise<DoctorPlaces> =>
+  apiRequest(ENDPOINTS.consolePlaces(unitId), { schema: DoctorPlacesSchema });
+
+// ---- doctors at a Hospital / Clinic (affiliations) ----
+
+export const getAffiliations = (unitId: string): Promise<AffiliationList> =>
+  apiRequest(ENDPOINTS.consoleAffiliations(unitId), { schema: AffiliationListSchema });
+
+/** A clinic invites a doctor, or a doctor asks to join a clinic. */
+export const createAffiliation = (
+  unitId: string,
+  body: CreateAffiliationRequest,
+): Promise<Affiliation> =>
+  apiRequest(ENDPOINTS.consoleAffiliations(unitId), {
+    method: 'POST',
+    body,
+    schema: AffiliationSchema,
+  });
+
+export const respondAffiliation = (
+  unitId: string,
+  affiliationId: string,
+  decision: 'accept' | 'decline',
+): Promise<Affiliation> =>
+  apiRequest(ENDPOINTS.consoleAffiliationRespond(unitId, affiliationId), {
+    method: 'POST',
+    body: { decision },
+    schema: AffiliationSchema,
+  });
+
+export const endAffiliation = (unitId: string, affiliationId: string): Promise<Affiliation> =>
+  apiRequest(ENDPOINTS.consoleAffiliationEnd(unitId, affiliationId), {
+    method: 'POST',
+    body: {},
+    schema: AffiliationSchema,
+  });
+
+export const updateAffiliation = (
+  unitId: string,
+  affiliationId: string,
+  body: { title?: string | null; frontDesk?: FrontDeskLevel },
+): Promise<Affiliation> =>
+  apiRequest(ENDPOINTS.consoleAffiliation(unitId, affiliationId), {
+    method: 'PATCH',
+    body,
+    schema: AffiliationSchema,
+  });
 
 export const doctorReviewsKey = (unitId: string) => ['console', 'reviews', unitId] as const;
 

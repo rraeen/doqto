@@ -47,7 +47,11 @@ export function ChangePasswordCard() {
     setBusy(true);
     try {
       await changePassword({ currentPassword: current, newPassword: next });
-      const account = await queryClient.fetchQuery({ queryKey: meKey, queryFn: getMe, staleTime: 0 });
+      const account = await queryClient.fetchQuery({
+        queryKey: meKey,
+        queryFn: getMe,
+        staleTime: 0,
+      });
       router.replace(landingForAccount(account));
     } catch (err) {
       setErrors({

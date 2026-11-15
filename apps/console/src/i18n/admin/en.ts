@@ -57,7 +57,8 @@ const en = {
     },
     reviews: {
       title: 'Reviews',
-      description: 'Approve or reject every patient review before it goes public, and take down reported ones.',
+      description:
+        'Approve or reject every patient review before it goes public, and take down reported ones.',
     },
     payments: {
       title: 'Payments',

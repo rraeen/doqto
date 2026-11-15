@@ -92,7 +92,9 @@ export function AppChrome({ type, children }: { type: WorkspaceType; children: R
       closeMenuLabel={t('common.closeMenu')}
       topbar={
         <div className="flex items-center gap-1 sm:gap-3">
-          {account && <span className="hidden text-sm text-ink-muted sm:inline">{account.name}</span>}
+          {account && (
+            <span className="hidden text-sm text-ink-muted sm:inline">{account.name}</span>
+          )}
           {account && (
             <Link
               href={servicesPath}

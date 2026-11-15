@@ -16,6 +16,7 @@ import {
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 import { useT } from '@/i18n/provider';
+import { PlaceGone, PlacePicker, usePlaceId } from './place-picker';
 import {
   addEntry,
   authErrorKey,
@@ -56,11 +57,12 @@ export function QueueScreen() {
   const t = useT();
   const queryClient = useQueryClient();
   const { unitId, loading } = useClinicUnit();
+  const placeId = usePlaceId();
   const date = istToday();
 
   const day = useQuery({
-    queryKey: dayKey(unitId ?? '', date),
-    queryFn: () => getDay(unitId!, date),
+    queryKey: dayKey(unitId ?? '', date, placeId),
+    queryFn: () => getDay(unitId!, date, placeId),
     enabled: Boolean(unitId),
     refetchInterval: 10_000,
   });
@@ -86,7 +88,7 @@ export function QueueScreen() {
   };
 
   const next = useMutation({
-    mutationFn: (currentId: string | null) => callNext(unitId!, currentId),
+    mutationFn: (currentId: string | null) => callNext(unitId!, currentId, placeId),
     onSuccess: (r) => {
       ok(
         r.appointment
@@ -155,6 +157,15 @@ export function QueueScreen() {
     );
   }
 
+  if (placeId && day.isError) {
+    return (
+      <>
+        {header}
+        <PlaceGone />
+      </>
+    );
+  }
+
   const items = day.data?.items ?? [];
   const status = day.data?.status ?? null;
   const inConsult = items.find((i) => i.status === 'in_consult');
@@ -171,6 +182,7 @@ export function QueueScreen() {
   return (
     <>
       {header}
+      <PlacePicker unitId={unitId} />
       <div aria-live="polite">
         {message && (
           <p
@@ -414,11 +426,17 @@ export function QueueScreen() {
         <div className="space-y-4">
           <StatusPanel
             unitId={unitId}
+            placeId={placeId}
             current={status}
             onDone={(text) => ok(text)}
             onError={fail}
           />
-          <WalkInPanel unitId={unitId} onDone={(text) => ok(text)} onError={fail} />
+          <WalkInPanel
+            unitId={unitId}
+            placeId={placeId}
+            onDone={(text) => ok(text)}
+            onError={fail}
+          />
         </div>
       </div>
     </>
@@ -428,11 +446,13 @@ export function QueueScreen() {
 /** The live status patients see on the doctor's page and in their own queue view. */
 function StatusPanel({
   unitId,
+  placeId,
   current,
   onDone,
   onError,
 }: {
   unitId: string;
+  placeId: string | undefined;
   current: {
     state: DoctorState;
     delayMinutes: number;
@@ -455,11 +475,15 @@ function StatusPanel({
 
   const save = useMutation({
     mutationFn: () =>
-      setLiveStatus(unitId, {
-        state: chosen,
-        ...(chosen === 'running_late' ? { delayMinutes: Number(delayValue) } : {}),
-        message: noteValue.trim() === '' ? null : noteValue.trim(),
-      }),
+      setLiveStatus(
+        unitId,
+        {
+          state: chosen,
+          ...(chosen === 'running_late' ? { delayMinutes: Number(delayValue) } : {}),
+          message: noteValue.trim() === '' ? null : noteValue.trim(),
+        },
+        placeId,
+      ),
     onSuccess: () => {
       setState(undefined);
       setDelay('');
@@ -546,10 +570,12 @@ function StatusPanel({
 /** A patient who walked in, or booked by phone or WhatsApp: no online fee, joins today's list. */
 function WalkInPanel({
   unitId,
+  placeId,
   onDone,
   onError,
 }: {
   unitId: string;
+  placeId: string | undefined;
   onDone: (text: string) => void;
   onError: (err: unknown) => void;
 }) {
@@ -561,11 +587,15 @@ function WalkInPanel({
 
   const add = useMutation({
     mutationFn: () =>
-      addEntry(unitId, {
-        source,
-        patientName: name.trim(),
-        patientPhone: normalizeIdentifier(phone),
-      }),
+      addEntry(
+        unitId,
+        {
+          source,
+          patientName: name.trim(),
+          patientPhone: normalizeIdentifier(phone),
+        },
+        placeId,
+      ),
     onSuccess: () => {
       setName('');
       setPhone('');

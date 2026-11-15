@@ -17,7 +17,15 @@ import { BookingFacts, useLabBookings, useLabErrorText, useLabUnit } from './lab
 type Tab = 'requests' | 'open' | 'all';
 const OPEN = ['accepted', 'sample_collected', 'processing', 'report_ready'];
 
-function BookingRow({ b, unitId, canDecide }: { b: LabConsoleBooking; unitId: string; canDecide: boolean }) {
+function BookingRow({
+  b,
+  unitId,
+  canDecide,
+}: {
+  b: LabConsoleBooking;
+  unitId: string;
+  canDecide: boolean;
+}) {
   const t = useT();
   const queryClient = useQueryClient();
   const errorText = useLabErrorText();
@@ -65,7 +73,12 @@ function BookingRow({ b, unitId, canDecide }: { b: LabConsoleBooking; unitId: st
               </>
             )}
             {b.status === 'report_ready' && (
-              <Button size="sm" variant="outline" loading={close.isPending} onClick={() => close.mutate()}>
+              <Button
+                size="sm"
+                variant="outline"
+                loading={close.isPending}
+                onClick={() => close.mutate()}
+              >
                 {t('lab.bookings.close')}
               </Button>
             )}
@@ -91,7 +104,13 @@ function BookingRow({ b, unitId, canDecide }: { b: LabConsoleBooking; unitId: st
               />
             )}
           </Field>
-          <Button size="sm" variant="danger" type="submit" loading={reject.isPending} disabled={reason.trim().length < 3}>
+          <Button
+            size="sm"
+            variant="danger"
+            type="submit"
+            loading={reject.isPending}
+            disabled={reason.trim().length < 3}
+          >
             {t('lab.bookings.rejectSend')}
           </Button>
         </form>

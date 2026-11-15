@@ -51,8 +51,12 @@ describe('authErrorKey', () => {
   });
 
   it('tells a sign-in lock (minutes) from a short rate limit', () => {
-    expect(authErrorKey(err(429, 'RATE_LIMITED', { retryAfterSeconds: 880 }))).toBe('authError.locked');
-    expect(authErrorKey(err(429, 'RATE_LIMITED', { retryAfterSeconds: 30 }))).toBe('authError.rate');
+    expect(authErrorKey(err(429, 'RATE_LIMITED', { retryAfterSeconds: 880 }))).toBe(
+      'authError.locked',
+    );
+    expect(authErrorKey(err(429, 'RATE_LIMITED', { retryAfterSeconds: 30 }))).toBe(
+      'authError.rate',
+    );
   });
 
   it('falls back to a generic message', () => {
@@ -96,7 +100,16 @@ describe('landingForAccount', () => {
       landingForAccount({
         platformRole: null,
         workspaces: [
-          { id: 'a'.repeat(24), organizationId: 'b'.repeat(24), kind: 'lab', name: 'Rao', status: 'verified', role: 'owner', permissions: [], reviewNote: null },
+          {
+            id: 'a'.repeat(24),
+            organizationId: 'b'.repeat(24),
+            kind: 'lab',
+            name: 'Rao',
+            status: 'verified',
+            role: 'owner',
+            permissions: [],
+            reviewNote: null,
+          },
         ],
       }),
     ).toBe('/lab');

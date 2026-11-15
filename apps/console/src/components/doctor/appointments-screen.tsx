@@ -11,6 +11,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { ChevronLeft, ChevronRight } from 'lucide-react';
 import { useState } from 'react';
 import { useT } from '@/i18n/provider';
+import { PlaceGone, PlacePicker, usePlaceId } from './place-picker';
 import { canOpenArea } from '@/lib/app-config';
 import {
   authErrorKey,
@@ -114,6 +115,7 @@ export function AppointmentsScreen() {
   const t = useT();
   const queryClient = useQueryClient();
   const { unitId, loading } = useClinicUnit();
+  const placeId = usePlaceId();
   const [date, setDate] = useState(istToday);
   const [error, setError] = useState<string>();
   const [done, setDone] = useState<string>();
@@ -131,8 +133,8 @@ export function AppointmentsScreen() {
     refetchInterval: 30_000,
   });
   const day = useQuery({
-    queryKey: dayKey(unitId ?? '', date),
-    queryFn: () => getDay(unitId!, date),
+    queryKey: dayKey(unitId ?? '', date, placeId),
+    queryFn: () => getDay(unitId!, date, placeId),
     enabled: Boolean(unitId),
     refetchInterval: 30_000,
   });
@@ -178,6 +180,15 @@ export function AppointmentsScreen() {
     );
   }
 
+  if (placeId && day.isError) {
+    return (
+      <>
+        {header}
+        <PlaceGone />
+      </>
+    );
+  }
+
   const waitingItems = waiting.data ?? [];
   const items = day.data?.items ?? [];
   const upcomingItems = upcoming.data ?? [];
@@ -185,6 +196,7 @@ export function AppointmentsScreen() {
   return (
     <>
       {header}
+      <PlacePicker unitId={unitId} />
       {error && (
         <p role="alert" className="mb-4 text-sm text-danger">
           {error}

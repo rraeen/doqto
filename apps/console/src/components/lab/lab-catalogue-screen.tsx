@@ -128,7 +128,10 @@ export function LabCatalogueScreen() {
     <>
       <PageHeader title={t('areas.catalogue.title')} description={t('lab.catalogue.intro')} />
       {message && (
-        <p role="status" className={message.ok ? 'mb-4 text-sm text-success' : 'mb-4 text-sm text-danger'}>
+        <p
+          role="status"
+          className={message.ok ? 'mb-4 text-sm text-success' : 'mb-4 text-sm text-danger'}
+        >
           {message.text}
         </p>
       )}
@@ -150,10 +153,20 @@ export function LabCatalogueScreen() {
         >
           <Field label={t('lab.catalogue.categoryName')} className="min-w-56 flex-1">
             {({ id }) => (
-              <Input id={id} maxLength={60} value={categoryName} onChange={(e) => setCategoryName(e.target.value)} />
+              <Input
+                id={id}
+                maxLength={60}
+                value={categoryName}
+                onChange={(e) => setCategoryName(e.target.value)}
+              />
             )}
           </Field>
-          <Button type="submit" variant="outline" loading={addCategory.isPending} disabled={categoryName.trim().length < 2}>
+          <Button
+            type="submit"
+            variant="outline"
+            loading={addCategory.isPending}
+            disabled={categoryName.trim().length < 2}
+          >
             {t('lab.catalogue.addCategory')}
           </Button>
         </form>
@@ -167,7 +180,10 @@ export function LabCatalogueScreen() {
         </div>
       )}
       {editing && (
-        <Panel title={editing.id ? t('lab.catalogue.editTest') : t('lab.catalogue.addTest')} className="mb-4">
+        <Panel
+          title={editing.id ? t('lab.catalogue.editTest') : t('lab.catalogue.addTest')}
+          className="mb-4"
+        >
           <form
             className="grid gap-4 sm:grid-cols-2"
             onSubmit={(e) => {
@@ -178,17 +194,35 @@ export function LabCatalogueScreen() {
           >
             <Field label={t('lab.catalogue.name')} error={errors.name}>
               {({ id, describedBy, invalid }) => (
-                <Input id={id} aria-describedby={describedBy} aria-invalid={invalid} value={editing.draft.name} onChange={(e) => set({ name: e.target.value })} />
+                <Input
+                  id={id}
+                  aria-describedby={describedBy}
+                  aria-invalid={invalid}
+                  value={editing.draft.name}
+                  onChange={(e) => set({ name: e.target.value })}
+                />
               )}
             </Field>
             <Field label={t('lab.catalogue.price')} error={errors.price}>
               {({ id, describedBy, invalid }) => (
-                <Input id={id} inputMode="decimal" aria-describedby={describedBy} aria-invalid={invalid} value={editing.draft.price} onChange={(e) => set({ price: e.target.value })} />
+                <Input
+                  id={id}
+                  inputMode="decimal"
+                  aria-describedby={describedBy}
+                  aria-invalid={invalid}
+                  value={editing.draft.price}
+                  onChange={(e) => set({ price: e.target.value })}
+                />
               )}
             </Field>
             <Field label={t('lab.catalogue.category')}>
               {({ id }) => (
-                <select id={id} className={inputClass} value={editing.draft.categoryId} onChange={(e) => set({ categoryId: e.target.value })}>
+                <select
+                  id={id}
+                  className={inputClass}
+                  value={editing.draft.categoryId}
+                  onChange={(e) => set({ categoryId: e.target.value })}
+                >
                   <option value="">{t('lab.catalogue.noCategory')}</option>
                   {data?.categories.map((c) => (
                     <option key={c.id} value={c.id}>
@@ -199,17 +233,46 @@ export function LabCatalogueScreen() {
               )}
             </Field>
             <Field label={t('lab.catalogue.sampleType')}>
-              {({ id }) => <Input id={id} maxLength={60} value={editing.draft.sampleType} onChange={(e) => set({ sampleType: e.target.value })} />}
+              {({ id }) => (
+                <Input
+                  id={id}
+                  maxLength={60}
+                  value={editing.draft.sampleType}
+                  onChange={(e) => set({ sampleType: e.target.value })}
+                />
+              )}
             </Field>
             <Field label={t('lab.catalogue.preparation')} className="sm:col-span-2">
-              {({ id }) => <Input id={id} maxLength={400} value={editing.draft.preparation} onChange={(e) => set({ preparation: e.target.value })} />}
+              {({ id }) => (
+                <Input
+                  id={id}
+                  maxLength={400}
+                  value={editing.draft.preparation}
+                  onChange={(e) => set({ preparation: e.target.value })}
+                />
+              )}
             </Field>
             <Field label={t('lab.catalogue.turnaround')}>
-              {({ id }) => <Input id={id} inputMode="numeric" value={editing.draft.turnaround} onChange={(e) => set({ turnaround: e.target.value.replace(/\D/g, '') })} />}
+              {({ id }) => (
+                <Input
+                  id={id}
+                  inputMode="numeric"
+                  value={editing.draft.turnaround}
+                  onChange={(e) => set({ turnaround: e.target.value.replace(/\D/g, '') })}
+                />
+              )}
             </Field>
             <div>
-              <Checkbox checked={editing.draft.home} onChange={(e) => set({ home: e.target.checked })} label={t('lab.catalogue.home')} />
-              <Checkbox checked={editing.draft.active} onChange={(e) => set({ active: e.target.checked })} label={t('lab.catalogue.active')} />
+              <Checkbox
+                checked={editing.draft.home}
+                onChange={(e) => set({ home: e.target.checked })}
+                label={t('lab.catalogue.home')}
+              />
+              <Checkbox
+                checked={editing.draft.active}
+                onChange={(e) => set({ active: e.target.checked })}
+                label={t('lab.catalogue.active')}
+              />
             </div>
             {errors.form && (
               <p role="alert" className="text-sm text-danger sm:col-span-2">
@@ -245,23 +308,44 @@ export function LabCatalogueScreen() {
               <li key={test.id} className="flex flex-wrap items-center justify-between gap-3 py-3">
                 <div className="min-w-0">
                   <p className="font-semibold text-ink">
-                    {test.name} <span className="font-normal text-ink-muted">· {rupees(test.pricePaise)}</span>
+                    {test.name}{' '}
+                    <span className="font-normal text-ink-muted">· {rupees(test.pricePaise)}</span>
                   </p>
                   <p className="text-sm text-ink-muted">
-                    {[test.categoryName, test.sampleType, test.turnaroundHours ? `${test.turnaroundHours} h` : null]
+                    {[
+                      test.categoryName,
+                      test.sampleType,
+                      test.turnaroundHours ? `${test.turnaroundHours} h` : null,
+                    ]
                       .filter(Boolean)
                       .join(' · ')}
                   </p>
                   <div className="mt-1 flex flex-wrap gap-1">
-                    {!test.active && <StatusChip tone="neutral">{t('lab.catalogue.hiddenTag')}</StatusChip>}
-                    {test.homeCollection && <StatusChip tone="info">{t('lab.catalogue.homeTag')}</StatusChip>}
+                    {!test.active && (
+                      <StatusChip tone="neutral">{t('lab.catalogue.hiddenTag')}</StatusChip>
+                    )}
+                    {test.homeCollection && (
+                      <StatusChip tone="info">{t('lab.catalogue.homeTag')}</StatusChip>
+                    )}
                   </div>
                 </div>
                 <div className="flex gap-2">
-                  <Button size="sm" variant="outline" onClick={() => (setErrors({}), setEditing({ id: test.id, draft: draftOf(test) }))}>
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    onClick={() => (
+                      setErrors({}),
+                      setEditing({ id: test.id, draft: draftOf(test) })
+                    )}
+                  >
                     {t('lab.catalogue.edit')}
                   </Button>
-                  <Button size="sm" variant="ghost" loading={toggle.isPending && toggle.variables?.id === test.id} onClick={() => toggle.mutate(test)}>
+                  <Button
+                    size="sm"
+                    variant="ghost"
+                    loading={toggle.isPending && toggle.variables?.id === test.id}
+                    onClick={() => toggle.mutate(test)}
+                  >
                     {test.active ? t('lab.catalogue.hide') : t('lab.catalogue.show')}
                   </Button>
                 </div>

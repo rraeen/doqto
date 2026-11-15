@@ -86,11 +86,21 @@ function AddStaff({
   const [username, setUsername] = useState('');
   const [password, setPassword] = useState('');
   const [permissions, setPermissions] = useState<string[]>([]);
-  const [errors, setErrors] = useState<{ name?: string; username?: string; password?: string; form?: string }>({});
+  const [errors, setErrors] = useState<{
+    name?: string;
+    username?: string;
+    password?: string;
+    form?: string;
+  }>({});
 
   const create = useMutation({
     mutationFn: () =>
-      createStaff(unitId, { name: name.trim(), username: username.trim().toLowerCase(), password, permissions }),
+      createStaff(unitId, {
+        name: name.trim(),
+        username: username.trim().toLowerCase(),
+        password,
+        permissions,
+      }),
     onSuccess: async () => {
       await queryClient.invalidateQueries({ queryKey: staffKey(unitId) });
       setOpen(false);
@@ -259,10 +269,18 @@ function StaffRow({
           </p>
         </div>
         <div className="flex flex-wrap gap-2">
-          <Button size="sm" variant="outline" onClick={() => setMode(mode === 'access' ? 'view' : 'access')}>
+          <Button
+            size="sm"
+            variant="outline"
+            onClick={() => setMode(mode === 'access' ? 'view' : 'access')}
+          >
             {t('staff.edit')}
           </Button>
-          <Button size="sm" variant="outline" onClick={() => setMode(mode === 'password' ? 'view' : 'password')}>
+          <Button
+            size="sm"
+            variant="outline"
+            onClick={() => setMode(mode === 'password' ? 'view' : 'password')}
+          >
             {t('staff.resetPassword')}
           </Button>
           <Button
@@ -341,7 +359,10 @@ export function StaffScreen({ type }: { type: WorkspaceType }) {
     <>
       <PageHeader title={t('staff.title')} description={t('staff.intro')} />
       {message && (
-        <p role="status" className={message.ok ? 'mb-4 text-sm text-success' : 'mb-4 text-sm text-danger'}>
+        <p
+          role="status"
+          className={message.ok ? 'mb-4 text-sm text-success' : 'mb-4 text-sm text-danger'}
+        >
           {message.text}
         </p>
       )}

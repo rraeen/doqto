@@ -86,7 +86,9 @@ export function ApplicationForm() {
   // `?kind=lab` opens the form with that service ticked (used by "Update application").
   const preselected = params.get('kind');
   const [picked, setPicked] = useState<WorkspaceType[]>(() =>
-    (WORKSPACE_TYPES as readonly string[]).includes(preselected ?? '') ? [preselected as WorkspaceType] : [],
+    (WORKSPACE_TYPES as readonly string[]).includes(preselected ?? '')
+      ? [preselected as WorkspaceType]
+      : [],
   );
   const [values, setValues] = useState<Record<WorkspaceType, Values>>({
     doctor: {},
@@ -107,7 +109,9 @@ export function ApplicationForm() {
   const selected = picked.filter((k) => open.includes(k));
 
   // A service sent back for changes comes with the answers already given.
-  const sentBack = account?.workspaces.filter((w) => w.status === 'changes_requested' || w.status === 'draft') ?? [];
+  const sentBack =
+    account?.workspaces.filter((w) => w.status === 'changes_requested' || w.status === 'draft') ??
+    [];
   const sentBackKey = sentBack.map((w) => w.id).join(',');
   useEffect(() => {
     let live = true;
@@ -115,7 +119,8 @@ export function ApplicationForm() {
       if (!live) return;
       setValues((cur) => {
         const next = { ...cur };
-        for (const d of details) next[d.kind] = { ...fromProfile(d.kind, d.profile), ...cur[d.kind] };
+        for (const d of details)
+          next[d.kind] = { ...fromProfile(d.kind, d.profile), ...cur[d.kind] };
         return next;
       });
     });
@@ -126,7 +131,8 @@ export function ApplicationForm() {
   }, [sentBackKey]);
 
   const sentBackNote = (kind: WorkspaceType) =>
-    sentBack.find((w) => w.kind === kind && w.status === 'changes_requested')?.reviewNote ?? undefined;
+    sentBack.find((w) => w.kind === kind && w.status === 'changes_requested')?.reviewNote ??
+    undefined;
 
   const submit = useMutation({
     mutationFn: () =>
@@ -138,7 +144,11 @@ export function ApplicationForm() {
     onError: (err) => {
       const issues = isApiError(err) && Array.isArray(err.details.issues) ? err.details.issues : [];
       if (issues.length > 0) {
-        setErrors(Object.fromEntries((issues as { path: string }[]).map((i) => [i.path, t('apply.invalid')])));
+        setErrors(
+          Object.fromEntries(
+            (issues as { path: string }[]).map((i) => [i.path, t('apply.invalid')]),
+          ),
+        );
         setFormError(t('apply.fixErrors'));
       } else setFormError(t(authErrorKey(err)));
     },
@@ -157,7 +167,8 @@ export function ApplicationForm() {
       if (!res.ok) {
         for (const i of res.issues) {
           const given = profile[i.path];
-          next[`${kind}.${i.path}`] = given === undefined || given === '' ? t('apply.required') : t('apply.invalid');
+          next[`${kind}.${i.path}`] =
+            given === undefined || given === '' ? t('apply.required') : t('apply.invalid');
         }
       }
     }
@@ -169,7 +180,6 @@ export function ApplicationForm() {
     setFormError(undefined);
     submit.mutate();
   }
-
 
   if (!account) {
     return (
@@ -208,7 +218,9 @@ export function ApplicationForm() {
                     key={kind}
                     className={cn(
                       'flex cursor-pointer items-center gap-3 rounded-sm border bg-white p-3 transition-colors',
-                      on ? 'border-brand-600 ring-1 ring-brand-600' : 'border-line hover:border-ink-muted',
+                      on
+                        ? 'border-brand-600 ring-1 ring-brand-600'
+                        : 'border-line hover:border-ink-muted',
                     )}
                   >
                     <input
@@ -229,7 +241,9 @@ export function ApplicationForm() {
             </div>
           </fieldset>
 
-          {selected.length === 0 && <p className="text-sm text-ink-muted">{t('apply.chooseHint')}</p>}
+          {selected.length === 0 && (
+            <p className="text-sm text-ink-muted">{t('apply.chooseHint')}</p>
+          )}
 
           {WORKSPACE_TYPES.filter((k) => selected.includes(k)).map((kind) => (
             <Panel
@@ -238,7 +252,10 @@ export function ApplicationForm() {
               description={t('apply.sectionHint')}
             >
               {sentBackNote(kind) && (
-                <p role="note" className="mx-4 mt-4 rounded-sm bg-warning-bg px-3 py-2 text-sm text-ink">
+                <p
+                  role="note"
+                  className="mx-4 mt-4 rounded-sm bg-warning-bg px-3 py-2 text-sm text-ink"
+                >
                   <span className="block text-xs font-semibold uppercase tracking-wide text-warning">
                     {t('panel.noteFromDoqto')}
                   </span>
@@ -318,7 +335,11 @@ export function FormFieldInput({
   if (field.type === 'boolean') {
     return (
       <div className={cn(wide && 'sm:col-span-2')}>
-        <Checkbox label={label} checked={value === true} onChange={(e) => onChange(e.target.checked)} />
+        <Checkbox
+          label={label}
+          checked={value === true}
+          onChange={(e) => onChange(e.target.checked)}
+        />
       </div>
     );
   }

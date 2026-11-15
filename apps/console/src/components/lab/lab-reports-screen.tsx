@@ -15,7 +15,15 @@ import { BookingFacts, useLabBookings, useLabErrorText, useLabUnit } from './lab
 
 const IN_LAB = ['sample_collected', 'processing', 'report_ready'];
 
-function ReportRow({ b, unitId, enabled }: { b: LabConsoleBooking; unitId: string; enabled: boolean }) {
+function ReportRow({
+  b,
+  unitId,
+  enabled,
+}: {
+  b: LabConsoleBooking;
+  unitId: string;
+  enabled: boolean;
+}) {
   const t = useT();
   const queryClient = useQueryClient();
   const errorText = useLabErrorText();
@@ -46,12 +54,19 @@ function ReportRow({ b, unitId, enabled }: { b: LabConsoleBooking; unitId: strin
       <BookingFacts b={b} />
       {b.reportUploadedAt && (
         <p className="text-sm text-success">
-          {t('lab.reports.sentOn', { date: new Date(b.reportUploadedAt).toLocaleDateString('en-IN') })}
+          {t('lab.reports.sentOn', {
+            date: new Date(b.reportUploadedAt).toLocaleDateString('en-IN'),
+          })}
         </p>
       )}
       <div className="flex flex-wrap items-center gap-2">
         {b.status === 'sample_collected' && (
-          <Button size="sm" variant="outline" loading={start.isPending} onClick={() => start.mutate()}>
+          <Button
+            size="sm"
+            variant="outline"
+            loading={start.isPending}
+            onClick={() => start.mutate()}
+          >
             {t('lab.reports.start')}
           </Button>
         )}

@@ -47,6 +47,10 @@ const en = {
       title: 'Messages',
       description: 'Answer follow-up questions from patients who booked with you.',
     },
+    clinics: {
+      title: 'Hospitals and clinics',
+      description: 'Clinics you work at besides your own practice.',
+    },
     schedule: {
       title: 'Schedule',
       description:
@@ -114,6 +118,7 @@ const en = {
     reviews: 'Reviews',
     doctors: 'Doctors',
     frontdesk: 'Front desk',
+    clinics: 'Hospitals and clinics',
     staff: 'Staff',
     profile: 'Profile',
     settings: 'Settings',
@@ -135,7 +140,8 @@ const en = {
     username: 'Username',
     usernameHint: 'They sign in with this. 4 to 30 letters, numbers, dots or underscores.',
     password: 'Temporary password',
-    passwordHint: 'At least 10 characters with a letter and a number. They choose their own at first sign-in.',
+    passwordHint:
+      'At least 10 characters with a letter and a number. They choose their own at first sign-in.',
     permissions: 'What they can use',
     permissionsNone: 'Dashboard only',
     save: 'Save',
@@ -254,7 +260,8 @@ const en = {
       homeTag: 'Home collection',
     },
     collection: {
-      intro: 'Accepted bookings waiting for a sample. Assign who collects and mark the sample collected.',
+      intro:
+        'Accepted bookings waiting for a sample. Assign who collects and mark the sample collected.',
       assign: 'Collector',
       unassigned: 'Not assigned',
       collected: 'Sample collected',
@@ -308,7 +315,8 @@ const en = {
   },
   login: {
     title: 'Sign in to Doqto Console',
-    intro: 'Use the phone number or email you registered with, or the username your owner gave you.',
+    intro:
+      'Use the phone number or email you registered with, or the username your owner gave you.',
     identifier: 'Phone, email or username',
     password: 'Password',
     submit: 'Sign in',
@@ -525,6 +533,84 @@ const en = {
     walkInAdd: "Add to today's list",
     walkInAdded: 'Added. Check them in with the code you send them.',
     walkInInvalid: 'Enter the name and a 10-digit Indian mobile number.',
+  },
+  links: {
+    notApproved: 'This opens once Doqto approves your application.',
+    doctor: {
+      title: 'Hospitals and clinics',
+      intro:
+        'Work at a hospital or clinic besides your own practice. Ask to join, or accept an invitation. Hours and queue are kept for each place.',
+      empty: 'You are not linked to any hospital or clinic yet.',
+    },
+    facility: {
+      title: 'Doctors',
+      intro:
+        'The doctors who see patients at your hospital or clinic. Invite a doctor by their Doqto ID, or accept a doctor who asks to join.',
+      empty: 'No doctors are linked to your hospital or clinic yet.',
+    },
+    add: {
+      doctor: {
+        title: 'Ask to join a hospital or clinic',
+        hint: 'Use the address of its page on Doqto. The hospital or clinic answers your request.',
+        who: 'Hospital or clinic address',
+        submit: 'Ask to join',
+      },
+      facility: {
+        title: 'Invite a doctor',
+        hint: 'The doctor finds their ID on their profile in the console, like DR-A1B2C3. They must be listed on Doqto.',
+        who: 'Doctor ID',
+        titleLabel: 'Title (optional)',
+        submit: 'Send invitation',
+      },
+    },
+    titleHint: 'Shown on your page next to the doctor, for example Consultant physician.',
+    titleLabel: 'Title',
+    saveTitle: 'Save title',
+    frontDesk: 'What the front desk may do for me here',
+    desk: {
+      none: 'Nothing',
+      view: 'See the day sheet',
+      queue: 'Also check patients in and run the queue',
+      manage: 'Also accept or decline online bookings',
+    },
+    status: {
+      invited: 'Invited',
+      requested: 'Asked to join',
+      active: 'Working here',
+      declined: 'Declined',
+      ended: 'Ended',
+    },
+    endedBy: { facility: 'Ended by the hospital or clinic', doctor: 'Ended by the doctor' },
+    group: {
+      answer: 'Waiting for your answer',
+      active: 'Working here',
+      waiting: 'Waiting for their answer',
+      history: 'Earlier',
+    },
+    accept: 'Accept',
+    decline: 'Decline',
+    withdraw: 'Withdraw',
+    end: 'End',
+    hours: 'Hours here',
+    endConfirm: 'End the link with {name}? Patients will stop seeing this place for the doctor.',
+    invited: 'Invitation sent.',
+    requested: 'Request sent.',
+    accepted: 'Accepted.',
+    declined: 'Declined.',
+    withdrawn: 'Withdrawn.',
+    ended: 'Ended.',
+    updated: 'Saved.',
+    err: {
+      notFound: 'No listed doctor or clinic matches that. Check the ID or address.',
+      conflict: 'This link already exists, or it has already been answered. Reload and try again.',
+      invalid: 'Check what you typed and try again.',
+    },
+  },
+  place: {
+    gone: 'You no longer work at this place, or it is not listed.',
+    backToOwn: 'Go to your own place',
+    label: 'Place',
+    own: '{name} (your own)',
   },
   schedule: {
     notApproved: 'The schedule opens once Doqto approves your clinic or doctor application.',

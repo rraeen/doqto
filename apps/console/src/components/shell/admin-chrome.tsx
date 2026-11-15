@@ -62,7 +62,9 @@ export function AdminChrome({ children }: { children: ReactNode }) {
       closeMenuLabel={t('common.closeMenu')}
       topbar={
         <div className="flex items-center gap-3">
-          {me.data && <span className="hidden text-sm text-white/80 sm:inline">{me.data.name}</span>}
+          {me.data && (
+            <span className="hidden text-sm text-white/80 sm:inline">{me.data.name}</span>
+          )}
           <LanguageSwitch dark />
           <Button variant="outline" size="sm" onClick={signOut}>
             {t('common.signOut')}
