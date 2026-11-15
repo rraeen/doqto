@@ -13,6 +13,7 @@ import {
   isWorkspaceType,
   workspaces,
   workspaceTypes,
+  type WorkspaceType,
 } from './app-config';
 
 describe('workspaces', () => {
@@ -44,7 +45,7 @@ describe('workspaces', () => {
   });
 
   it('gives a pharmacy no clinic screens and a lab no pharmacy screens', () => {
-    const keys = (t: 'doctor' | 'lab' | 'pharmacy') => areasOf(t).map((a) => a.key);
+    const keys = (t: WorkspaceType) => areasOf(t).map((a) => a.key);
     expect(keys('pharmacy')).not.toContain('appointments');
     expect(keys('pharmacy')).toContain('orders');
     expect(keys('lab')).not.toContain('orders');
@@ -55,7 +56,7 @@ describe('workspaces', () => {
 describe('what a staff member may open', () => {
   const owner = { role: 'owner' as const, permissions: [] };
   const staff = (...permissions: string[]) => ({ role: 'staff' as const, permissions });
-  const keys = (type: 'doctor' | 'lab' | 'pharmacy', m: Parameters<typeof allowedAreas>[1]) =>
+  const keys = (type: WorkspaceType, m: Parameters<typeof allowedAreas>[1]) =>
     allowedAreas(type, m).map((a) => a.key);
 
   it('lets the owner open everything', () => {

@@ -19,6 +19,7 @@ export const KIND_SINGULAR = {
 /** The service an application is for (doctor, lab, pharmacy). */
 export const KIND_ICON_BY_SERVICE: Record<WorkspaceType, LucideIcon> = {
   doctor: Stethoscope,
+  facility: Building2,
   lab: FlaskConical,
   pharmacy: Pill,
 };

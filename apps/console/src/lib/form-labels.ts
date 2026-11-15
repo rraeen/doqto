@@ -2,6 +2,19 @@ import type { WorkspaceType } from '@doqto/shared';
 
 /** What each form field is called when staff review an application. Keys match `UNIT_FORMS`. */
 export const FORM_LABELS: Record<WorkspaceType, Record<string, string>> = {
+  facility: {
+    facilityName: 'Name of the hospital or clinic',
+    facilityType: 'Type',
+    registrationNumber: 'Registration or licence number',
+    registrationAuthority: 'Registered with',
+    address: 'Street address',
+    area: 'Area or locality',
+    city: 'City',
+    state: 'State',
+    pincode: 'PIN code',
+    phone: 'Phone number for patients',
+    about: 'About',
+  },
   doctor: {
     displayName: 'Name shown to patients',
     specialty: 'Specialty',

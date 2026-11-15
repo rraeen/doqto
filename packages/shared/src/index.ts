@@ -6,6 +6,7 @@ export * from './me';
 export * from './auth';
 export * from './console-auth';
 export * from './unit-forms';
+export * from './facilities';
 export * from './platform';
 export * from './specialties';
 export * from './clinics';

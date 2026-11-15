@@ -2,6 +2,7 @@ import {
   BOOKING_FEE_MIN,
   CONSULT_FEE_MAX,
   checkUnitProfile,
+  type FacilityType,
   type SpecialtyKey,
 } from '@doqto/shared';
 import { HttpStatus, Injectable, Logger } from '@nestjs/common';
@@ -11,6 +12,7 @@ import { AppException } from '../common/http/app-exception';
 import { AppConfig } from '../config/app-config.service';
 import { Clinic } from '../clinics/clinic.schema';
 import { Doctor } from '../doctors/doctor.schema';
+import { Facility } from '../facilities/facility.schema';
 import { Lab } from '../labs/lab.schema';
 import { computeIsListed } from '../doctors/listing';
 import { baseSlug, plainSlug, retryOnSlugConflict, uniqueSlug } from '../doctors/slug';
@@ -39,6 +41,7 @@ export class UnitPublishingService {
     @InjectModel(Doctor.name) private readonly doctors: Model<Doctor>,
     @InjectModel(Clinic.name) private readonly clinics: Model<Clinic>,
     @InjectModel(Lab.name) private readonly labs: Model<Lab>,
+    @InjectModel(Facility.name) private readonly facilities: Model<Facility>,
     private readonly config: AppConfig,
   ) {}
 
@@ -47,7 +50,7 @@ export class UnitPublishingService {
    * that lacks something the patient listing needs is sent back for changes instead of approved.
    */
   assertPublishable(unit: Pick<UnitDocument, 'kind' | 'profile'>): void {
-    if (unit.kind !== 'doctor' && unit.kind !== 'lab') return;
+    if (unit.kind === 'pharmacy') return;
     const res = checkUnitProfile(unit.kind, unit.profile ?? {});
     if (!res.ok) {
       throw new AppException(
@@ -64,6 +67,11 @@ export class UnitPublishingService {
     if (unit.kind === 'lab') {
       if (unit.status === 'verified') await this.publishLab(unit);
       else await this.unpublishLab(unit);
+      return;
+    }
+    if (unit.kind === 'facility') {
+      if (unit.status === 'verified') await this.publishFacility(unit, ownerAccountId);
+      else await this.unpublishFacility(unit);
       return;
     }
     if (unit.kind !== 'doctor') return;
@@ -191,9 +199,86 @@ export class UnitPublishingService {
     }
   }
 
-  /** Puts an approved photo on the listing. */
-  async setPhoto(unitId: Types.ObjectId, photoKey: string, photoUrl: string): Promise<void> {
-    await this.doctors.updateOne({ unitId }, { $set: { photoKey, photoUrl } }).exec();
+  /**
+   * An approved Hospital / Clinic becomes a listing patients can find, and gets the place where
+   * patients are seen (a record of `clinics` that doctors can be linked to).
+   */
+  private async publishFacility(unit: UnitDocument, ownerAccountId: Types.ObjectId): Promise<void> {
+    const res = checkUnitProfile('facility', unit.profile ?? {});
+    if (!res.ok) throw new Error('Approved facility application is incomplete');
+    const p = res.profile as Record<string, string | undefined>;
+    const name = String(p.facilityName);
+    const cityLabel = String(p.city).trim();
+
+    const place =
+      (await this.clinics.findOne({ unitId: unit._id }).exec()) ??
+      new this.clinics({ unitId: unit._id, ownerAccountId, isDemo: this.config.isDemo });
+    place.set({
+      name,
+      phone: p.phone,
+      address: {
+        line1: String(p.address),
+        area: p.area || undefined,
+        city: cityLabel,
+        state: String(p.state),
+        pincode: String(p.pincode),
+      },
+    });
+    await place.save();
+
+    const fields = {
+      name,
+      type: p.facilityType as FacilityType,
+      about: p.about || undefined,
+      phone: p.phone,
+      city: cityLabel.toLowerCase(),
+      cityLabel,
+      state: String(p.state),
+      area: p.area || undefined,
+      addressLine: String(p.address),
+      pincode: String(p.pincode),
+      placeIds: [place._id],
+      isListed: true,
+    };
+    const existing = await this.facilities.findOne({ unitId: unit._id }).exec();
+    if (existing) {
+      // The address of a listing never changes under patients' feet: the slug stays.
+      existing.set(fields);
+      await existing.save();
+    } else {
+      await retryOnSlugConflict(async () => {
+        const slug = await uniqueSlug(plainSlug(name, cityLabel, 'clinic'), async (s) =>
+          Boolean(await this.facilities.exists({ slug: s }).exec()),
+        );
+        await new this.facilities({
+          ...fields,
+          unitId: unit._id,
+          slug,
+          isDemo: this.config.isDemo,
+        }).save();
+      });
+    }
+    this.logger.log(`Published facility application ${unit._id.toHexString()} as a listing`);
+  }
+
+  private async unpublishFacility(unit: UnitDocument): Promise<void> {
+    const r = await this.facilities
+      .updateOne({ unitId: unit._id }, { $set: { isListed: false } })
+      .exec();
+    if (r.modifiedCount > 0) {
+      this.logger.log(`Took facility ${unit._id.toHexString()} off the patient site`);
+    }
+  }
+
+  /** Puts an approved photo on the listing of a doctor or a Hospital / Clinic. */
+  async setPhoto(
+    unitId: Types.ObjectId,
+    kind: 'doctor' | 'facility',
+    photoKey: string,
+    photoUrl: string,
+  ): Promise<void> {
+    const model = kind === 'facility' ? this.facilities : this.doctors;
+    await (model as Model<Doctor>).updateOne({ unitId }, { $set: { photoKey, photoUrl } }).exec();
   }
 
   private async unpublish(unit: UnitDocument): Promise<void> {

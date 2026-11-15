@@ -84,7 +84,7 @@ export class WorkspacesService {
     if (memberships.length === 0) return [];
     const units = await this.units.find({ _id: { $in: memberships.map((m) => m.unitId) } }).exec();
     const byId = new Map(units.map((u) => [u._id.toHexString(), u]));
-    const order: Record<WorkspaceType, number> = { doctor: 0, lab: 1, pharmacy: 2 };
+    const order: Record<WorkspaceType, number> = { doctor: 0, facility: 1, lab: 2, pharmacy: 3 };
     return memberships
       .flatMap((m) => {
         const unit = byId.get(m.unitId.toHexString());

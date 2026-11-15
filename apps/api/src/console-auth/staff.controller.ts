@@ -28,7 +28,10 @@ export class StaffController {
   constructor(private readonly staff: StaffService) {}
 
   @Get()
-  list(@CurrentConsoleUser() user: ConsoleUser, @Param('unitId') unitId: string): Promise<StaffList> {
+  list(
+    @CurrentConsoleUser() user: ConsoleUser,
+    @Param('unitId') unitId: string,
+  ): Promise<StaffList> {
     return this.staff.list(user.id, unitId);
   }
 

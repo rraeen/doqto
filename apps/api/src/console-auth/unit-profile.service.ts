@@ -1,48 +1,64 @@
 import {
   SaveProfileRequestSchema,
   UNIT_FORMS,
+  UNIT_NAME_FIELD,
   checkUnitProfile,
+  type WorkspaceType,
   type MyProfile,
   type ProfileSnapshot,
 } from '@doqto/shared';
 import { HttpStatus, Inject, Injectable } from '@nestjs/common';
 import { InjectModel } from '@nestjs/mongoose';
-import { Model, Types } from 'mongoose';
+import { Model } from 'mongoose';
 import { AppException } from '../common/http/app-exception';
 import { storeOrReject, type UploadedBlob } from '../common/http/upload';
 import { zodCheck } from '../common/http/zod-check';
 import { Doctor } from '../doctors/doctor.schema';
+import { Facility } from '../facilities/facility.schema';
 import { EXTENSION_BY_TYPE, STORAGE_PROVIDER, type StorageProvider } from '../integrations';
 import type { PendingChange, UnitDocument } from './organization.schema';
 import { Unit } from './organization.schema';
 import { requireOwner, WorkspacesService } from './workspaces.service';
 
-/** The clinic form fields whose answers differ. Both sides come from `checkUnitProfile`. */
+/** The kinds of service whose public profile the owner edits and the Doqto team approves. */
+export type ProfileKind = Extract<WorkspaceType, 'doctor' | 'facility'>;
+
+/** The form fields (of this kind of service) whose answers differ. Both sides come from `checkUnitProfile`. */
 export function changedFields(
+  kind: ProfileKind,
   before: Record<string, unknown>,
   after: Record<string, unknown>,
 ): string[] {
   const norm = (v: unknown) => JSON.stringify(v ?? null);
-  return UNIT_FORMS.doctor.map((f) => f.key).filter((k) => norm(before[k]) !== norm(after[k]));
+  return UNIT_FORMS[kind].map((f) => f.key).filter((k) => norm(before[k]) !== norm(after[k]));
+}
+
+/** The name patients see, from the form answers. */
+export function nameOf(kind: ProfileKind, profile: Record<string, unknown>): string {
+  return String(profile[UNIT_NAME_FIELD[kind]]);
 }
 
 /**
- * The doctor's own profile. Edits (the form answers and the photo) are kept as one pending change
- * on the unit; the profile patients see is not touched until the Doqto team approves it.
+ * The public profile of a doctor or a Hospital / Clinic. Edits (the form answers and the photo) are
+ * kept as one pending change on the unit; the profile patients see is not touched until the Doqto
+ * team approves it.
  */
 @Injectable()
 export class UnitProfileService {
   constructor(
     @InjectModel(Unit.name) private readonly units: Model<Unit>,
     @InjectModel(Doctor.name) private readonly doctors: Model<Doctor>,
+    @InjectModel(Facility.name) private readonly facilities: Model<Facility>,
     @Inject(STORAGE_PROVIDER) private readonly storage: StorageProvider,
     private readonly workspaces: WorkspacesService,
   ) {}
 
-  /** The approved clinic service of this account; anything else cannot have a public profile. */
+  /** The approved doctor or Hospital / Clinic service of this account; others have no public profile. */
   private async own(accountId: string, unitId: string): Promise<UnitDocument> {
     const ws = await this.workspaces.open(accountId, unitId);
-    if (ws.kind !== 'doctor') throw AppException.notFound('This service has no doctor profile');
+    if (ws.kind !== 'doctor' && ws.kind !== 'facility') {
+      throw AppException.notFound('This service has no public profile');
+    }
     // The public profile (name, fees, registration, photo) is the owner's alone.
     requireOwner(ws);
     if (ws.status !== 'verified') {
@@ -53,11 +69,17 @@ export class UnitProfileService {
     return unit;
   }
 
+  /** The listing a unit was published as (a doctor or a facility), for its photo and whether it is listed. */
+  private async listing(
+    unit: UnitDocument,
+  ): Promise<{ photoUrl?: string; isListed?: boolean } | null> {
+    const model = (unit.kind === 'facility' ? this.facilities : this.doctors) as Model<Doctor>;
+    return model.findOne({ unitId: unit._id }, { photoUrl: 1, isListed: 1 }).lean().exec();
+  }
+
   async view(unit: UnitDocument): Promise<MyProfile> {
-    const doctor = await this.doctors
-      .findOne({ unitId: unit._id }, { photoUrl: 1, isListed: 1 })
-      .lean()
-      .exec();
+    const kind = unit.kind as ProfileKind;
+    const doctor = await this.listing(unit);
     const current: ProfileSnapshot = {
       profile: unit.profile ?? {},
       photoUrl: doctor?.photoUrl ?? null,
@@ -73,7 +95,7 @@ export class UnitProfileService {
             status: p.status,
             reviewNote: p.status === 'rejected' ? (p.reviewNote ?? null) : null,
             submittedAt: p.submittedAt.toISOString(),
-            changedFields: changedFields(current.profile, p.profile),
+            changedFields: changedFields(kind, current.profile, p.profile),
             photoChanged: Boolean(p.photoUrl),
           }
         : null,
@@ -93,7 +115,8 @@ export class UnitProfileService {
   ): Promise<MyProfile> {
     const unit = await this.own(accountId, unitId);
     const { profile } = zodCheck(SaveProfileRequestSchema, raw);
-    const res = checkUnitProfile('doctor', profile);
+    const kind = unit.kind as ProfileKind;
+    const res = checkUnitProfile(kind, profile);
     if (!res.ok) {
       throw new AppException(
         HttpStatus.BAD_REQUEST,
@@ -105,7 +128,7 @@ export class UnitProfileService {
       );
     }
     const keepsPhoto = Boolean(unit.pendingChange?.photoUrl);
-    if (changedFields(unit.profile ?? {}, res.profile).length === 0 && !keepsPhoto) {
+    if (changedFields(kind, unit.profile ?? {}, res.profile).length === 0 && !keepsPhoto) {
       throw new AppException(HttpStatus.BAD_REQUEST, 'VALIDATION_FAILED', 'Nothing was changed', {
         issues: [{ path: 'profile', message: 'Nothing was changed' }],
       });
@@ -166,10 +189,7 @@ export class UnitProfileService {
 
   /** For the review: the approved snapshot of a unit. */
   async snapshot(unit: UnitDocument): Promise<ProfileSnapshot> {
-    const doctor = await this.doctors
-      .findOne({ unitId: unit._id as Types.ObjectId }, { photoUrl: 1 })
-      .lean()
-      .exec();
+    const doctor = await this.listing(unit);
     return { profile: unit.profile ?? {}, photoUrl: doctor?.photoUrl ?? null };
   }
 }

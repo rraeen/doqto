@@ -18,7 +18,7 @@ import {
   type WorkspaceType,
 } from '@doqto/shared';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { FlaskConical, Pill, Stethoscope, type LucideIcon } from 'lucide-react';
+import { Building2, FlaskConical, Pill, Stethoscope, type LucideIcon } from 'lucide-react';
 import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { useEffect, useMemo, useState } from 'react';
@@ -29,6 +29,7 @@ import { applyForServices, authErrorKey, getMe, getWorkspace, meKey } from '@/li
 
 const ICONS: Record<WorkspaceType, LucideIcon> = {
   doctor: Stethoscope,
+  facility: Building2,
   lab: FlaskConical,
   pharmacy: Pill,
 };
@@ -89,6 +90,7 @@ export function ApplicationForm() {
   );
   const [values, setValues] = useState<Record<WorkspaceType, Values>>({
     doctor: {},
+    facility: {},
     lab: {},
     pharmacy: {},
   });
@@ -344,9 +346,18 @@ export function FormFieldInput({
               onChange={(e) => onChange(e.target.value)}
             >
               <option value="">{t('apply.choosePlaceholder')}</option>
-              {SPECIALTIES.filter((s) => field.options?.includes(s.key)).map((s) => (
-                <option key={s.key} value={s.key}>
-                  {s[locale]}
+              {(field.key === 'specialty'
+                ? SPECIALTIES.filter((s) => field.options?.includes(s.key)).map((s) => ({
+                    value: s.key as string,
+                    label: s[locale],
+                  }))
+                : (field.options ?? []).map((o) => ({
+                    value: o,
+                    label: t(('options.' + field.key + '.' + o) as Parameters<typeof t>[0]),
+                  }))
+              ).map((o) => (
+                <option key={o.value} value={o.value}>
+                  {o.label}
                 </option>
               ))}
             </select>

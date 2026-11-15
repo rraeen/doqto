@@ -19,12 +19,14 @@ const en = {
   },
   workspaceTypes: {
     doctor: 'Doctor',
+    facility: 'Hospital / Clinic',
     lab: 'Lab',
     pharmacy: 'Pharmacy',
   },
   groups: {
     practice: 'Practice',
     manage: 'Manage',
+    facility: 'Hospital / Clinic',
     lab: 'Lab',
     pharmacy: 'Pharmacy',
   },
@@ -53,6 +55,14 @@ const en = {
     reviews: {
       title: 'Reviews',
       description: 'Read patient reviews, reply within the rules and report abuse.',
+    },
+    doctors: {
+      title: 'Doctors',
+      description: 'Invite doctors to work here, and see who has joined.',
+    },
+    frontdesk: {
+      title: 'Front desk',
+      description: 'Check patients in and run the queue for the doctors who work here.',
     },
     staff: {
       title: 'Staff',
@@ -102,6 +112,8 @@ const en = {
     messages: 'Messages',
     schedule: 'Schedule',
     reviews: 'Reviews',
+    doctors: 'Doctors',
+    frontdesk: 'Front desk',
     staff: 'Staff',
     profile: 'Profile',
     settings: 'Settings',
@@ -147,6 +159,8 @@ const en = {
     already: 'That person already has access to this service.',
     ownerOnly: 'Only the owner can manage staff.',
     perm: {
+      frontdesk: 'Front desk: check patients in and run the queue for the doctors who allow it',
+      doctors: 'Doctors: invite doctors and manage who works here',
       appointments: 'Appointments: see and confirm bookings',
       queue: 'Queue: check patients in, call the next one, walk-ins and live status',
       messages: 'Messages: reply to patients',
@@ -581,11 +595,40 @@ const en = {
       'You have already applied for every service. See their status on the services page.',
     section: {
       doctor: 'Doctor',
+      facility: 'Hospital / Clinic',
       lab: 'Lab',
       pharmacy: 'Pharmacy',
     },
   },
+  options: {
+    facilityType: {
+      clinic: 'Clinic',
+      polyclinic: 'Polyclinic',
+      hospital: 'Hospital',
+      nursing_home: 'Nursing home',
+    },
+  },
+  facility: {
+    dashboard: {
+      intro: 'Your hospital or clinic on Doqto.',
+      profile: 'Check how patients see your hospital or clinic',
+      staff: 'Add your front desk staff',
+    },
+  },
   form: {
+    facility: {
+      facilityName: 'Name of the hospital or clinic',
+      facilityType: 'Type',
+      registrationNumber: 'Registration or licence number',
+      registrationAuthority: 'Registered with (health department or authority)',
+      address: 'Street address',
+      area: 'Area or locality',
+      city: 'City',
+      state: 'State',
+      pincode: 'PIN code',
+      phone: 'Phone number for patients',
+      about: 'About',
+    },
     doctor: {
       displayName: 'Name shown to patients',
       specialty: 'Specialty',

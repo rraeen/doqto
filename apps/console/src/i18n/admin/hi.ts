@@ -148,6 +148,7 @@ const hi: Messages = {
   },
   kindLabel: {
     doctor: 'डॉक्टर',
+    facility: 'अस्पताल / क्लिनिक',
     lab: 'लैब',
     pharmacy: 'फ़ार्मेसी',
   },

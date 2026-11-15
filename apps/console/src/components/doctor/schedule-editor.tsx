@@ -26,11 +26,16 @@ import {
   type ScheduleState,
 } from '@/lib/schedule';
 
-/** The clinic service of this account that Doqto approved: the one that has a schedule. */
-export function useClinicUnit() {
+/** The approved service of this kind that the account belongs to. */
+export function useUnitOf(kind: 'doctor' | 'facility') {
   const me = useQuery({ queryKey: meKey, queryFn: getMe, retry: false });
-  const unit = me.data?.workspaces.find((w) => w.kind === 'doctor' && w.status === 'verified');
+  const unit = me.data?.workspaces.find((w) => w.kind === kind && w.status === 'verified');
   return { unitId: unit?.id, unit, loading: me.isPending };
+}
+
+/** The doctor service of this account that Doqto approved: the one that has a schedule. */
+export function useClinicUnit() {
+  return useUnitOf('doctor');
 }
 
 /**

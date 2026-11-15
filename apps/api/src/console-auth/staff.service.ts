@@ -68,9 +68,16 @@ export class StaffService {
     const allowed: readonly string[] = PERMISSIONS_BY_KIND[ws.kind];
     const bad = permissions.filter((p) => !allowed.includes(p));
     if (bad.length > 0) {
-      throw new AppException(HttpStatus.BAD_REQUEST, 'VALIDATION_FAILED', 'Some fields are invalid', {
-        issues: [{ path: 'permissions', message: `Not available for this service: ${bad.join(', ')}` }],
-      });
+      throw new AppException(
+        HttpStatus.BAD_REQUEST,
+        'VALIDATION_FAILED',
+        'Some fields are invalid',
+        {
+          issues: [
+            { path: 'permissions', message: `Not available for this service: ${bad.join(', ')}` },
+          ],
+        },
+      );
     }
     return [...new Set(permissions)];
   }
@@ -252,7 +259,10 @@ export class StaffService {
     await this.syncClinicStaff(unitId, membership.accountId, false);
     const left = await this.memberships.countDocuments({ accountId: membership.accountId });
     if (left === 0) {
-      await this.accounts.updateOne({ _id: membership.accountId }, { $set: { status: 'suspended' } });
+      await this.accounts.updateOne(
+        { _id: membership.accountId },
+        { $set: { status: 'suspended' } },
+      );
       await this.sessions.revokeAll(membership.accountId.toHexString());
     }
     await this.audit.record({

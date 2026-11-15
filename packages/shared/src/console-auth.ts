@@ -8,10 +8,10 @@ import { IsoDateTimeSchema, ObjectIdSchema, PHONE_E164_IN_REGEX } from './common
 
 /**
  * What a person registers as. It decides their workspace and the profile form they fill in.
- * `doctor` is one doctor with their own practice (it was called `clinic` until 6.18.0; a Hospital /
- * Clinic with several doctors is a separate service that arrives later).
+ * `doctor` is one doctor with their own practice (it was called `clinic` until 6.18.0). `facility`
+ * is a Hospital / Clinic that owns places and lists doctors who accept to work there (6.19.0).
  */
-export const WORKSPACE_TYPES = ['doctor', 'lab', 'pharmacy'] as const;
+export const WORKSPACE_TYPES = ['doctor', 'facility', 'lab', 'pharmacy'] as const;
 export const WorkspaceTypeSchema = z.enum(WORKSPACE_TYPES);
 export type WorkspaceType = z.infer<typeof WorkspaceTypeSchema>;
 
@@ -171,6 +171,7 @@ export type MemberRole = z.infer<typeof MemberRoleSchema>;
  */
 export const PERMISSIONS_BY_KIND = {
   doctor: ['appointments', 'queue', 'messages', 'schedule', 'reviews'],
+  facility: ['frontdesk', 'doctors', 'reviews'],
   lab: ['bookings', 'catalogue', 'collection', 'reports'],
   pharmacy: ['orders', 'products', 'dispatch'],
 } as const satisfies Record<WorkspaceType, readonly string[]>;

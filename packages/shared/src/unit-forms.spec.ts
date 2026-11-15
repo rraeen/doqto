@@ -23,6 +23,18 @@ const valid = {
     address: '12 Main Road, Hubballi',
     consultationFeeRupees: 300,
   },
+  facility: {
+    facilityName: 'City Care Hospital',
+    facilityType: 'hospital',
+    registrationNumber: 'CEA-KA-2012-0456',
+    registrationAuthority: 'Karnataka Health Department',
+    address: '12 Main Road',
+    area: 'Vidyanagar',
+    city: 'Hubballi',
+    state: 'Karnataka',
+    pincode: '580021',
+    phone: '+91 98765 43210',
+  },
   lab: {
     labName: 'Rao Diagnostics',
     ownerName: 'Asha Rao',
@@ -127,5 +139,31 @@ describe('unit forms', () => {
     expect(normalizeKind('lab')).toBe('lab');
     expect(normalizeKind('toString')).toBe('toString');
     expect(normalizeKind(undefined)).toBeUndefined();
+  });
+
+  it('the Hospital / Clinic form needs a type, a registration, a 6-digit PIN code and a phone number', () => {
+    expect(checkUnitProfile('facility', valid.facility).ok).toBe(true);
+    for (const bad of [
+      { facilityType: 'spa' },
+      { pincode: '12345' },
+      { phone: 'call me' },
+      { registrationNumber: '' },
+    ]) {
+      expect(checkUnitProfile('facility', { ...valid.facility, ...bad }).ok).toBe(false);
+    }
+    // area and about are optional
+    const { area, ...withoutArea } = valid.facility;
+    expect(area).toBeTruthy();
+    expect(checkUnitProfile('facility', withoutArea).ok).toBe(true);
+  });
+
+  it('a Hospital / Clinic can be applied for with the other services', () => {
+    const parsed = ApplyRequestSchema.parse({
+      applications: [
+        { kind: 'facility', profile: valid.facility },
+        { kind: 'doctor', profile: {} },
+      ],
+    });
+    expect(parsed.applications.map((a) => a.kind)).toEqual(['facility', 'doctor']);
   });
 });

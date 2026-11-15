@@ -12,12 +12,20 @@ import { AuditService } from '../audit/audit.service';
 import { AppException } from '../common/http/app-exception';
 import { Account } from './account.schema';
 import { Organization, Unit, type UnitDocument } from './organization.schema';
-import { UnitProfileService, changedFields } from './unit-profile.service';
+import {
+  UnitProfileService,
+  changedFields,
+  nameOf,
+  type ProfileKind,
+} from './unit-profile.service';
 import { UnitPublishingService } from './unit-publishing.service';
 
+const PROFILE_KINDS: ProfileKind[] = ['doctor', 'facility'];
+
 /**
- * The Doqto team's review of changes doctors made to their profile. Approving puts the change on the
- * patient site (name, details and photo); rejecting keeps the old profile and tells the doctor why.
+ * The Doqto team's review of changes doctors and Hospitals / Clinics made to their profile.
+ * Approving puts the change on the patient site (name, details and photo); rejecting keeps the old
+ * profile and tells the owner why.
  */
 @Injectable()
 export class PlatformProfileChangesService {
@@ -33,7 +41,7 @@ export class PlatformProfileChangesService {
   /** Waiting changes, the oldest first. */
   async list(): Promise<ProfileChangeList> {
     const units = await this.units
-      .find({ kind: 'doctor', status: 'verified', 'pendingChange.status': 'pending' })
+      .find({ kind: { $in: PROFILE_KINDS }, status: 'verified', 'pendingChange.status': 'pending' })
       .sort({ 'pendingChange.submittedAt': 1 })
       .limit(200)
       .exec();
@@ -60,8 +68,9 @@ export class PlatformProfileChangesService {
     const unit = await this.waiting(unitId);
     const change = unit.pendingChange!;
     const filter = { _id: unit._id, status: 'verified', 'pendingChange.status': 'pending' };
+    const kind = unit.kind as ProfileKind;
     const before = {
-      changed: changedFields(unit.profile ?? {}, change.profile),
+      changed: changedFields(kind, unit.profile ?? {}, change.profile),
       photo: Boolean(change.photoUrl),
     };
 
@@ -79,7 +88,7 @@ export class PlatformProfileChangesService {
       if (r.matchedCount === 0) throw this.alreadyDecided();
     } else {
       // The answers were checked when saved, but the form may have grown since: check again.
-      const res = checkUnitProfile('doctor', change.profile);
+      const res = checkUnitProfile(kind, change.profile);
       if (!res.ok) {
         throw new AppException(
           HttpStatus.BAD_REQUEST,
@@ -92,7 +101,7 @@ export class PlatformProfileChangesService {
         .findOneAndUpdate(
           filter,
           {
-            $set: { profile: res.profile, name: String(res.profile.displayName), reviewedAt: now },
+            $set: { profile: res.profile, name: nameOf(kind, res.profile), reviewedAt: now },
             $unset: { pendingChange: '' },
           },
           { new: false },
@@ -104,7 +113,7 @@ export class PlatformProfileChangesService {
         const org = await this.organizations.findById(updated.organizationId).exec();
         if (org) await this.publishing.sync(updated, org.ownerAccountId);
         if (change.photoKey && change.photoUrl) {
-          await this.publishing.setPhoto(updated._id, change.photoKey, change.photoUrl);
+          await this.publishing.setPhoto(updated._id, kind, change.photoKey, change.photoUrl);
         }
       } catch (e) {
         // Never leave a change approved that is not on the site: put it back in the queue.
@@ -142,13 +151,13 @@ export class PlatformProfileChangesService {
       ? await this.units
           .findOne({
             _id: unitId,
-            kind: 'doctor',
+            kind: { $in: PROFILE_KINDS },
             status: 'verified',
             'pendingChange.status': 'pending',
           })
           .exec()
       : null;
-    if (!unit?.pendingChange) throw AppException.notFound('No change is waiting for this doctor');
+    if (!unit?.pendingChange) throw AppException.notFound('No change is waiting for this service');
     return unit;
   }
 
@@ -160,9 +169,10 @@ export class PlatformProfileChangesService {
     const p = unit.pendingChange!;
     return {
       id: unit._id.toHexString(),
+      kind: unit.kind as ProfileKind,
       name: unit.name,
       submittedAt: p.submittedAt.toISOString(),
-      changedFields: changedFields(unit.profile ?? {}, p.profile),
+      changedFields: changedFields(unit.kind as ProfileKind, unit.profile ?? {}, p.profile),
       photoChanged: Boolean(p.photoUrl),
       applicant: {
         name: owner?.name ?? '',

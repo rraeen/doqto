@@ -15,6 +15,7 @@ import { ScheduleEntity } from '../../schedules/schedule.schema';
 import { DoctorStatusEntity } from '../../status/doctor-status.schema';
 import { StatusEvent } from '../../status/status-event.schema';
 import { Payment } from '../../payments/payment.schema';
+import { Facility } from '../../facilities/facility.schema';
 import { HealthRecordDoc } from '../../records/record.schema';
 import { Review } from '../../reviews/review.schema';
 import { User } from '../../users/user.schema';
@@ -211,4 +212,6 @@ export const MIGRATIONS: Migration[] = [
       await connection.collection('units').updateMany({ kind: 'clinic' }, { $set: { kind: 'doctor' } });
     },
   },
+  // Hospitals / clinics: the public listing and its indexes.
+  indexMigration('0018-facility-indexes', [Facility.name]),
 ];

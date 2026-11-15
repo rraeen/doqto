@@ -23,8 +23,8 @@ import {
 import { FORM_LABELS } from '@/lib/form-labels';
 import { formatWhen } from './requests-list';
 
-function label(key: string): string {
-  return FORM_LABELS.doctor[key] ?? key;
+function label(kind: 'doctor' | 'facility', key: string): string {
+  return FORM_LABELS[kind][key] ?? key;
 }
 
 function show(key: string, value: unknown): string {
@@ -89,7 +89,7 @@ export function ProfileChangesList() {
                     </td>
                     <td className="px-4 py-3 text-ink-muted">
                       {c.changedFields
-                        .map(label)
+                        .map((k) => label(c.kind, k))
                         .concat(c.photoChanged ? [t('profileChanges.photo')] : [])
                         .join(', ')}
                     </td>
@@ -279,7 +279,7 @@ export function ProfileChangeDetail({ id }: { id: string }) {
               )}
               {c.changedFields.map((k) => (
                 <tr key={k} className="bg-warning-bg/40 align-top">
-                  <td className="px-4 py-3 font-medium text-ink">{label(k)}</td>
+                  <td className="px-4 py-3 font-medium text-ink">{label(c.kind, k)}</td>
                   <td className="whitespace-pre-line px-4 py-3 text-ink-muted">
                     {side(c.current, k)}
                   </td>

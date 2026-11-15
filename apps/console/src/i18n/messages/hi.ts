@@ -21,12 +21,14 @@ const hi: Messages = {
   },
   workspaceTypes: {
     doctor: 'डॉक्टर',
+    facility: 'अस्पताल / क्लिनिक',
     lab: 'लैब',
     pharmacy: 'फ़ार्मेसी',
   },
   groups: {
     practice: 'प्रैक्टिस',
     manage: 'प्रबंधन',
+    facility: 'अस्पताल / क्लिनिक',
     lab: 'लैब',
     pharmacy: 'फ़ार्मेसी',
   },
@@ -51,6 +53,14 @@ const hi: Messages = {
     schedule: {
       title: 'शेड्यूल',
       description: 'हर क्लिनिक के साप्ताहिक घंटे, छुट्टियाँ, और वॉक-इन के लिए खुले स्लॉट।',
+    },
+    doctors: {
+      title: 'डॉक्टर',
+      description: 'डॉक्टरों को यहाँ काम करने के लिए आमंत्रित करें और देखें कि कौन जुड़ा है।',
+    },
+    frontdesk: {
+      title: 'फ़्रंट डेस्क',
+      description: 'यहाँ काम करने वाले डॉक्टरों के लिए मरीज़ों को चेक-इन करें और कतार चलाएँ।',
     },
     reviews: {
       title: 'रिव्यू',
@@ -104,6 +114,8 @@ const hi: Messages = {
     messages: 'मैसेज',
     schedule: 'शेड्यूल',
     reviews: 'रिव्यू',
+    doctors: 'डॉक्टर',
+    frontdesk: 'फ़्रंट डेस्क',
     staff: 'स्टाफ',
     profile: 'प्रोफ़ाइल',
     settings: 'सेटिंग्स',
@@ -150,6 +162,8 @@ const hi: Messages = {
     already: 'इस व्यक्ति के पास पहले से इस सेवा का एक्सेस है।',
     ownerOnly: 'सिर्फ़ मालिक स्टाफ को मैनेज कर सकता है।',
     perm: {
+      frontdesk: 'फ़्रंट डेस्क: जिन डॉक्टरों की अनुमति हो, उनके मरीज़ों को चेक-इन करें और कतार चलाएँ',
+      doctors: 'डॉक्टर: डॉक्टरों को आमंत्रित करें और तय करें कि यहाँ कौन काम करता है',
       appointments: 'अपॉइंटमेंट: बुकिंग देखें और कन्फ़र्म करें',
       queue: 'कतार: मरीज़ों को चेक-इन करें, अगला बुलाएँ, वॉक-इन और लाइव स्थिति',
       messages: 'मैसेज: मरीज़ों को जवाब दें',
@@ -583,11 +597,40 @@ const hi: Messages = {
     nothingLeft: 'आप सभी सेवाओं के लिए आवेदन कर चुके हैं। उनकी स्थिति सेवाएँ पेज पर देखें।',
     section: {
       doctor: 'डॉक्टर',
+      facility: 'अस्पताल / क्लिनिक',
       lab: 'लैब',
       pharmacy: 'फ़ार्मेसी',
     },
   },
+  options: {
+    facilityType: {
+      clinic: 'क्लिनिक',
+      polyclinic: 'पॉलीक्लिनिक',
+      hospital: 'अस्पताल',
+      nursing_home: 'नर्सिंग होम',
+    },
+  },
+  facility: {
+    dashboard: {
+      intro: 'Doqto पर आपका अस्पताल या क्लिनिक।',
+      profile: 'देखें कि मरीज़ों को आपका अस्पताल या क्लिनिक कैसा दिखता है',
+      staff: 'अपने फ़्रंट डेस्क स्टाफ़ को जोड़ें',
+    },
+  },
   form: {
+    facility: {
+      facilityName: 'अस्पताल या क्लिनिक का नाम',
+      facilityType: 'प्रकार',
+      registrationNumber: 'रजिस्ट्रेशन या लाइसेंस नंबर',
+      registrationAuthority: 'किसके पास पंजीकृत (स्वास्थ्य विभाग या प्राधिकरण)',
+      address: 'पूरा पता',
+      area: 'इलाका',
+      city: 'शहर',
+      state: 'राज्य',
+      pincode: 'पिन कोड',
+      phone: 'मरीज़ों के लिए फ़ोन नंबर',
+      about: 'परिचय',
+    },
     doctor: {
       displayName: 'मरीज़ों को दिखने वाला नाम',
       specialty: 'विशेषज्ञता',

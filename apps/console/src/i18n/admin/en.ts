@@ -146,6 +146,7 @@ const en = {
   },
   kindLabel: {
     doctor: 'Doctor',
+    facility: 'Hospital / Clinic',
     lab: 'Lab',
     pharmacy: 'Pharmacy',
   },

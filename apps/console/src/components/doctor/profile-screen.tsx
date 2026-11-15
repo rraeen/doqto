@@ -20,17 +20,17 @@ import {
 } from '@/lib/auth';
 import { PHOTO_TYPES, shrinkPhoto } from '@/lib/image';
 import { FormFieldInput, fromProfile, toProfile, type Values } from '../apply/application-form';
-import { useClinicUnit } from './schedule-editor';
+import { useUnitOf } from './schedule-editor';
 
 /**
  * The doctor's own profile: the photo and the details patients see on the doctor page and in
  * search. Everything saved here is kept as a change that waits for the Doqto team; patients keep
  * seeing the approved profile until it is approved, then the new one replaces it.
  */
-export function ProfileScreen() {
+export function ProfileScreen({ kind = 'doctor' }: { kind?: 'doctor' | 'facility' }) {
   const { t, locale } = useI18n();
   const queryClient = useQueryClient();
-  const { unitId, loading } = useClinicUnit();
+  const { unitId, loading } = useUnitOf(kind);
   const picker = useRef<HTMLInputElement>(null);
   const [edits, setEdits] = useState<Values>();
   const [errors, setErrors] = useState<Record<string, string>>({});
@@ -116,14 +116,14 @@ export function ProfileScreen() {
   }
 
   const { current, pending, listed } = q.data;
-  const base = fromProfile('doctor', pending?.profile ?? current.profile);
+  const base = fromProfile(kind, pending?.profile ?? current.profile);
   const values = edits ?? base;
   const photoUrl = pending?.photoUrl ?? current.photoUrl;
 
   function onSubmit(e: FormEvent) {
     e.preventDefault();
-    const profile = toProfile('doctor', values);
-    const res = checkUnitProfile('doctor', profile);
+    const profile = toProfile(kind, values);
+    const res = checkUnitProfile(kind, profile);
     if (!res.ok) {
       setErrors(
         Object.fromEntries(
@@ -155,7 +155,7 @@ export function ProfileScreen() {
   }
 
   const fieldNames = (pending?.changedFields ?? [])
-    .map((k) => t(('form.doctor.' + k) as Parameters<typeof t>[0]))
+    .map((k) => t(('form.' + kind + '.' + k) as Parameters<typeof t>[0]))
     .concat(pending?.photoChanged ? [t('myProfile.newPhoto')] : [])
     .join(', ');
 
@@ -256,10 +256,10 @@ export function ProfileScreen() {
         <Panel title={t('myProfile.detailsTitle')} description={t('myProfile.detailsHint')}>
           <form onSubmit={onSubmit} noValidate className="space-y-4">
             <div className="grid gap-4 sm:grid-cols-2">
-              {UNIT_FORMS.doctor.map((f) => (
+              {UNIT_FORMS[kind].map((f) => (
                 <FormFieldInput
                   key={f.key}
-                  kind="doctor"
+                  kind={kind}
                   field={f}
                   locale={locale}
                   value={values[f.key]}

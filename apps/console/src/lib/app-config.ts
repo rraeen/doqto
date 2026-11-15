@@ -1,6 +1,8 @@
 import {
+  Building2,
   CalendarCheck,
   CalendarClock,
+  ClipboardList,
   FileText,
   FlaskConical,
   LayoutDashboard,
@@ -10,6 +12,7 @@ import {
   Settings,
   ShoppingBag,
   Star,
+  Stethoscope,
   TestTube,
   Truck,
   UserRound,
@@ -17,7 +20,7 @@ import {
   type LucideIcon,
 } from 'lucide-react';
 
-export const workspaceTypes = ['doctor', 'lab', 'pharmacy'] as const;
+export const workspaceTypes = ['doctor', 'facility', 'lab', 'pharmacy'] as const;
 export type WorkspaceType = (typeof workspaceTypes)[number];
 
 export function isWorkspaceType(value: unknown): value is WorkspaceType {
@@ -31,6 +34,8 @@ export type AreaKey =
   | 'messages'
   | 'schedule'
   | 'reviews'
+  | 'doctors'
+  | 'frontdesk'
   | 'staff'
   | 'profile'
   | 'settings'
@@ -69,7 +74,7 @@ export const environmentTag: string | undefined = undefined;
 /** Public pages and the sign-in flow. */
 export const loginPath = '/login';
 export const registerPath = '/register';
-/** The panel of services (doctor, lab, pharmacy): choose one, or set one up. */
+/** The panel of services (doctor, Hospital / Clinic, lab, pharmacy): choose one, or set one up. */
 export const servicesPath = '/services';
 /** A staff member with a temporary password chooses their own here before anything else. */
 export const changePasswordPath = '/change-password';
@@ -80,6 +85,29 @@ export const applyPath = '/apply';
 
 /** One navigation per workspace type, so a pharmacy never sees a doctor's screens. */
 export const workspaces: Record<WorkspaceType, WorkspaceConfig> = {
+  facility: {
+    type: 'facility',
+    basePath: '/facility',
+    groups: [
+      {
+        labelKey: 'groups.facility',
+        items: [
+          { key: 'dashboard', href: '/facility', icon: Building2, phase: '4A' },
+          { key: 'doctors', href: '/facility/doctors', icon: Stethoscope, phase: '4A' },
+          { key: 'frontdesk', href: '/facility/frontdesk', icon: ClipboardList, phase: '4A' },
+          { key: 'reviews', href: '/facility/reviews', icon: Star, phase: '4A' },
+        ],
+      },
+      {
+        labelKey: 'groups.manage',
+        items: [
+          { key: 'staff', href: '/facility/staff', icon: Users, phase: '4A' },
+          { key: 'profile', href: '/facility/profile', icon: UserRound, phase: '4A' },
+          { key: 'settings', href: '/facility/settings', icon: Settings, phase: '4A' },
+        ],
+      },
+    ],
+  },
   doctor: {
     type: 'doctor',
     basePath: '/doctor',
@@ -167,6 +195,8 @@ export const AREA_PERMISSION: Record<AreaKey, string | 'owner' | null> = {
   messages: 'messages',
   schedule: 'schedule',
   reviews: 'reviews',
+  doctors: 'doctors',
+  frontdesk: 'frontdesk',
   staff: 'owner',
   profile: 'owner',
   settings: 'owner',

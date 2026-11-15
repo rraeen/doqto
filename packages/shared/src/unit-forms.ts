@@ -42,6 +42,10 @@ const area = (key: string, required = true, extra: Partial<FormField> = {}): For
 });
 const bool = (key: string): FormField => ({ key, type: 'boolean', required: true });
 
+/** What kind of Hospital / Clinic it is. A detail on its page; the service is always called Hospital / Clinic. */
+export const FACILITY_TYPES = ['clinic', 'polyclinic', 'hospital', 'nursing_home'] as const;
+export type FacilityType = (typeof FACILITY_TYPES)[number];
+
 export const UNIT_FORMS: Record<WorkspaceType, readonly FormField[]> = {
   doctor: [
     text('displayName', true, { maxLength: 120 }),
@@ -62,6 +66,19 @@ export const UNIT_FORMS: Record<WorkspaceType, readonly FormField[]> = {
     area('address', true, { maxLength: 400 }),
     { key: 'consultationFeeRupees', type: 'number', required: true, min: 0, max: 100000 },
     text('languages', false, { maxLength: 120 }),
+    area('about', false, { maxLength: 1000 }),
+  ],
+  facility: [
+    text('facilityName', true, { maxLength: 120 }),
+    { key: 'facilityType', type: 'select', required: true, options: FACILITY_TYPES },
+    text('registrationNumber', true, { maxLength: 60 }),
+    text('registrationAuthority', true, { maxLength: 120 }),
+    area('address', true, { maxLength: 400 }),
+    text('area', false, { maxLength: 80 }),
+    text('city', true, { maxLength: 80 }),
+    text('state', true, { maxLength: 80 }),
+    text('pincode', true, { pattern: '[1-9]\\d{5}' }),
+    text('phone', true, { pattern: '\\+?\\d[\\d ]{7,14}\\d' }),
     area('about', false, { maxLength: 1000 }),
   ],
   lab: [
@@ -92,6 +109,7 @@ export const UNIT_FORMS: Record<WorkspaceType, readonly FormField[]> = {
 /** The profile field that names the service in lists. */
 export const UNIT_NAME_FIELD: Record<WorkspaceType, string> = {
   doctor: 'displayName',
+  facility: 'facilityName',
   lab: 'labName',
   pharmacy: 'storeName',
 };

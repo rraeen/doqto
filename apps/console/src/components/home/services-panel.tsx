@@ -7,7 +7,7 @@ import { PageHeader } from '@doqto/ui/page-header';
 import { StatusChip } from '@doqto/ui/status-chip';
 import { WORKSPACE_TYPES, type Workspace, type WorkspaceType } from '@doqto/shared';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { FlaskConical, Pill, Plus, Stethoscope, type LucideIcon } from 'lucide-react';
+import { Building2, FlaskConical, Pill, Plus, Stethoscope, type LucideIcon } from 'lucide-react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useEffect } from 'react';
@@ -19,6 +19,7 @@ import { unitStatusTone } from '@/lib/unit-status';
 
 export const SERVICE_ICONS: Record<WorkspaceType, LucideIcon> = {
   doctor: Stethoscope,
+  facility: Building2,
   lab: FlaskConical,
   pharmacy: Pill,
 };
