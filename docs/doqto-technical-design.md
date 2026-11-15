@@ -304,7 +304,7 @@ Remaining hole: a clinic can register phones it controls as walk-ins. That is co
 
 - The review form unlocks **24 hours after** the consult ends (or after the clinic day ends if no end time). This takes the review out of the clinic, where staff could stand over the patient, and out of the heat of a long wait.
 - The window stays open for **30 days**. A WhatsApp nudge goes out at unlock and once more on day 5, then never again.
-- After submission the review sits in `pending_checks` while the fraud scorer runs (seconds, inline), then moves to `published` or `held_for_review`.
+- After submission the review sits in `pending_checks` while the fraud scorer runs (seconds, inline), then moves to `held_for_review`, where it waits for an admin to approve it (ADR 0010). Nothing is public until then.
 - The patient may edit their review once within 7 days, and once more after the doctor replies.
 
 ### 5.3 One review per verified visit
@@ -341,9 +341,11 @@ No ML. A scorer runs on every submission and again nightly over the last 30 days
 
 Decision bands:
 
-- **Under 40**: published at `publishAt`.
-- **40 to 69**: published, but weight 0 in the rating summary until an admin clears it. Readers see it; it cannot move the score.
-- **70 and over**: `held_for_review`, not visible, reviewer told it is being checked.
+Every review waits for an admin (ADR 0010); the score is a hint in the admin queue, and decides the weight once approved:
+
+- **Under 40**: counts in the rating summary once approved.
+- **40 to 69**: once approved, shown, but weight 0 in the rating summary until an admin clears it. It cannot move the score.
+- **70 and over**: sorted first in the admin queue; the reviewer is told it is being checked, like every other new review.
 
 **Clusters**: the nightly job links reviews that share a device fingerprint, IP /24 within 24 h, or similar text (union-find over those edges). Any cluster of 3+ reviews on one doctor is held as a group and lands in the admin queue as one item. If an admin confirms the clinic organised it, those reviews are removed and the profile shows "Unusual review activity was removed" for 90 days.
 
@@ -351,6 +353,7 @@ Device fingerprint = hash of (install id kept in the PWA's storage, user agent f
 
 ### 5.6 Doctor right of reply
 
+- Replies are written in the console's Reviews section by the clinic owner, and only on approved reviews. The clinic cannot approve, reject or hide anything (ADR 0010).
 - One public reply per review, up to 1000 characters, editable for 48 hours. The patient gets a WhatsApp alert and can update their review once in response.
 - Replies are blocked if they contain phone numbers, the patient's name, or any diagnosis or treatment details (keyword list plus a warning before posting). A doctor disclosing a patient's medical details in public is an ethics and DPDP problem, and the reply form says so.
 - Replying never changes a review's visibility or weight.

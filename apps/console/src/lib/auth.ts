@@ -1,5 +1,9 @@
 import { isApiError, isNetworkError } from '@doqto/api-client';
 import {
+  DoctorReviewsConsoleSchema,
+  PublicReviewSchema,
+  type DoctorReviewsConsole,
+  type PublicReview,
   ChatMessageSchema,
   MyProfileSchema,
   ChatMessagesResponseSchema,
@@ -337,6 +341,27 @@ export const getSchedule = (unitId: string): Promise<Schedule> =>
 
 export const putSchedule = (unitId: string, body: PutScheduleRequest): Promise<Schedule> =>
   apiRequest(ENDPOINTS.consoleSchedule(unitId), { method: 'PUT', body, schema: ScheduleSchema });
+
+export const doctorReviewsKey = (unitId: string) => ['console', 'reviews', unitId] as const;
+
+/** The doctor's approved reviews, and how many are still waiting for the Doqto team. */
+export const getDoctorReviews = (unitId: string): Promise<DoctorReviewsConsole> =>
+  apiRequest(ENDPOINTS.consoleReviews(unitId), {
+    query: { limit: 50 },
+    schema: DoctorReviewsConsoleSchema,
+  });
+
+/** The one public reply to a review; the text can be changed for 48 hours. */
+export const replyToReview = (
+  unitId: string,
+  reviewId: string,
+  text: string,
+): Promise<PublicReview> =>
+  apiRequest(ENDPOINTS.consoleReviewReply(unitId, reviewId), {
+    method: 'PUT',
+    body: { text },
+    schema: PublicReviewSchema,
+  });
 
 /** Applies for one or more services, each with its form. Doqto reviews each one. */
 export const applyForServices = (

@@ -13,6 +13,7 @@ import { Clinic } from '../src/clinics/clinic.schema';
 import { istDate } from '../src/common/time/ist';
 import { Doctor } from '../src/doctors/doctor.schema';
 import { Review } from '../src/reviews/review.schema';
+import { ReviewsService } from '../src/reviews/reviews.service';
 import { SEED, seedDemo } from '../src/scripts/demo-seed';
 import { ScheduleEntity } from '../src/schedules/schedule.schema';
 import { User } from '../src/users/user.schema';
@@ -86,6 +87,12 @@ describe('reviews: eligibility, submit, edit once, public list, reports (sprint 
     });
   }
 
+  /** What an admin approval does (the real route is tested in review-moderation.e2e-spec.ts). */
+  async function publish(reviewId: string, at = new Date()) {
+    await reviews.updateOne({ _id: reviewId }, { $set: { state: 'published', publishAt: at } });
+    await app.get(ReviewsService).refreshDoctor(new Types.ObjectId(doctorId));
+  }
+
   async function patient(name = 'Asha Devi') {
     const s = await login(app);
     await http().patch(`${API}/me`).set(as(s)).send({ name }).expect(200);
@@ -124,7 +131,7 @@ describe('reviews: eligibility, submit, edit once, public list, reports (sprint 
   });
 
   describe('submit', () => {
-    it('publishes a clean review, refuses a second one and a stranger', async () => {
+    it('holds a clean review for an admin, shows it only to its author, refuses a second one and a stranger', async () => {
       const s = await patient();
       const v = await visit(s, 2 * DAY);
       const created = MyReviewResponseSchema.parse(
@@ -139,12 +146,21 @@ describe('reviews: eligibility, submit, edit once, public list, reports (sprint 
       expect(created.review).toMatchObject({
         appointmentId: v.id,
         doctorId,
-        state: 'published',
+        state: 'held_for_review',
         text: GOOD_TEXT,
         waitedMinutes: 20,
         editedAt: null,
+        rejection: null,
+        reply: null,
       });
       expect(created.review.canEditUntil).not.toBeNull();
+      // Not public, and not in the doctor's score, until an admin approves it.
+      const before = DoctorReviewsPageSchema.parse(
+        (await http().get(`${API}/doctors/${doctorId}/reviews`).query({ limit: 50 }).expect(200))
+          .body,
+      );
+      expect(before.items.map((i) => i.id)).not.toContain(created.review.id);
+      expect((await reviews.findById(created.review.id).lean())!.countsInSummary).toBe(false);
 
       const dup = await http()
         .post(`${API}/reviews`)
@@ -228,6 +244,36 @@ describe('reviews: eligibility, submit, edit once, public list, reports (sprint 
   });
 
   describe('edit once', () => {
+    it('sends an approved review back to the admin when its author edits it', async () => {
+      const s = await patient();
+      const v = await visit(s, 3 * DAY);
+      const made = MyReviewResponseSchema.parse(
+        (
+          await http()
+            .post(`${API}/reviews`)
+            .set(as(s))
+            .send({ appointmentId: v.id, ...body })
+            .expect(201)
+        ).body,
+      );
+      await publish(made.review.id);
+      const edited = MyReviewResponseSchema.parse(
+        (
+          await http()
+            .patch(`${API}/reviews/${made.review.id}`)
+            .set(as(s))
+            .send({ ...body, text: GOOD_TEXT })
+            .expect(200)
+        ).body,
+      );
+      expect(edited.review.state).toBe('held_for_review');
+      const list = DoctorReviewsPageSchema.parse(
+        (await http().get(`${API}/doctors/${doctorId}/reviews`).query({ limit: 50 }).expect(200))
+          .body,
+      );
+      expect(list.items.map((i) => i.id)).not.toContain(made.review.id);
+    });
+
     it('allows one edit within 7 days, then refuses', async () => {
       const s = await patient();
       const v = await visit(s, 3 * DAY);
@@ -285,11 +331,18 @@ describe('reviews: eligibility, submit, edit once, public list, reports (sprint 
     it('shows published reviews with a first name and initial, newest first, and fills the summary', async () => {
       const s = await patient('Meena Kumari');
       const v = await visit(s, 3 * DAY);
-      await http()
-        .post(`${API}/reviews`)
-        .set(as(s))
-        .send({ appointmentId: v.id, ...body, text: GOOD_TEXT })
-        .expect(201);
+      const made = MyReviewResponseSchema.parse(
+        (
+          await http()
+            .post(`${API}/reviews`)
+            .set(as(s))
+            .send({ appointmentId: v.id, ...body, text: GOOD_TEXT })
+            .expect(201)
+        ).body,
+      );
+      // A fresh test account trips fraud signals; the hint here is not what is under test.
+      await reviews.updateOne({ _id: made.review.id }, { $set: { 'fraud.score': 0 } });
+      await publish(made.review.id);
       const list = DoctorReviewsPageSchema.parse(
         (await http().get(`${API}/doctors/${doctorId}/reviews`).query({ limit: 50 }).expect(200))
           .body,
@@ -322,6 +375,7 @@ describe('reviews: eligibility, submit, edit once, public list, reports (sprint 
         { _id: a.review.id },
         { $set: { submittedAt: new Date(Date.now() - 9 * DAY) } },
       );
+      await publish(a.review.id);
       const b = MyReviewResponseSchema.parse(
         (
           await http()
@@ -331,6 +385,7 @@ describe('reviews: eligibility, submit, edit once, public list, reports (sprint 
             .expect(201)
         ).body,
       );
+      await publish(b.review.id);
       const older = await reviews.findById(a.review.id).lean();
       const newer = await reviews.findById(b.review.id).lean();
       expect(String(older!.supersededBy)).toBe(b.review.id);

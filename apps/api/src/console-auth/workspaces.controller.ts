@@ -1,5 +1,7 @@
 import {
   PHOTO_MAX_BYTES,
+  type DoctorReviewsConsole,
+  type PublicReview,
   WORKSPACE_TYPES,
   normalizeKind,
   type MyProfile,
@@ -18,6 +20,7 @@ import {
   Param,
   Post,
   Put,
+  Query,
   UploadedFile,
   UseGuards,
   UseInterceptors,
@@ -39,6 +42,7 @@ import { ConsoleAuthGuard, CurrentConsoleUser, type ConsoleUser } from './consol
 import { PutScheduleDto } from '../schedules/dto/schedule.dto';
 import { requireFile, SingleFile, type UploadedBlob } from '../common/http/upload';
 import { UnitProfileService } from './unit-profile.service';
+import { UnitReviewsService } from './unit-reviews.service';
 import { UnitScheduleService } from './unit-schedule.service';
 import { WorkspacesService } from './workspaces.service';
 
@@ -88,6 +92,7 @@ export class WorkspacesController {
     private readonly workspaces: WorkspacesService,
     private readonly schedule: UnitScheduleService,
     private readonly profile: UnitProfileService,
+    private readonly reviews: UnitReviewsService,
   ) {}
 
   @Get()
@@ -140,6 +145,27 @@ export class WorkspacesController {
   @Get(':id/schedule')
   getSchedule(@CurrentConsoleUser() user: ConsoleUser, @Param('id') id: string): Promise<Schedule> {
     return this.schedule.get(user.id, id);
+  }
+
+  /** The doctor's approved reviews, and how many are still waiting for the Doqto team. */
+  @Get(':id/reviews')
+  listReviews(
+    @CurrentConsoleUser() user: ConsoleUser,
+    @Param('id') id: string,
+    @Query() query: Record<string, unknown>,
+  ): Promise<DoctorReviewsConsole> {
+    return this.reviews.list(user.id, id, query);
+  }
+
+  /** The owner's one public reply to an approved review; editable for 48 hours. */
+  @Put(':id/reviews/:reviewId/reply')
+  replyToReview(
+    @CurrentConsoleUser() user: ConsoleUser,
+    @Param('id') id: string,
+    @Param('reviewId') reviewId: string,
+    @Body() body: unknown,
+  ): Promise<PublicReview> {
+    return this.reviews.reply(user.id, id, reviewId, body);
   }
 
   @Put(':id/schedule')

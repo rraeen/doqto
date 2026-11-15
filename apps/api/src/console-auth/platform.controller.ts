@@ -1,4 +1,13 @@
 import {
+  ADMIN_REVIEW_FILTERS,
+  PAGE_LIMIT_DEFAULT,
+  PAGE_LIMIT_MAX,
+  REJECTION_NOTE_MAX,
+  REJECTION_REASONS,
+  type AdminReviewFilter,
+  type AdminReviewItem,
+  type AdminReviewList,
+  type RejectionReason,
   PROFILE_CHANGE_DECISIONS,
   type ProfileChangeDetail,
   type ProfileChangeList,
@@ -23,7 +32,9 @@ import {
   UseGuards,
 } from '@nestjs/common';
 import { ApiProperty, ApiPropertyOptional, ApiTags } from '@nestjs/swagger';
-import { IsIn, IsString, MaxLength } from 'class-validator';
+import { Type } from 'class-transformer';
+import { IsIn, IsInt, IsString, Length, Max, MaxLength, Min } from 'class-validator';
+import { PlatformReviewsService } from './platform-reviews.service';
 import { Public } from '../auth/decorators';
 import { Optional } from '../common/http/optional';
 import { PlatformApplicationsService } from './platform-applications.service';
@@ -147,5 +158,67 @@ export class PlatformProfileChangesController {
       );
     }
     return this.changes.decide(user, id, { ...body, note: body.note?.trim() });
+  }
+}
+
+export class ReviewQueueQueryDto {
+  @ApiPropertyOptional({ enum: ADMIN_REVIEW_FILTERS })
+  @Optional()
+  @IsIn(ADMIN_REVIEW_FILTERS)
+  state?: AdminReviewFilter;
+
+  @ApiPropertyOptional() @Optional() @IsString() @Length(1, 512) cursor?: string;
+
+  @ApiPropertyOptional({ default: PAGE_LIMIT_DEFAULT })
+  @Optional()
+  @Type(() => Number)
+  @IsInt()
+  @Min(1)
+  @Max(PAGE_LIMIT_MAX)
+  limit?: number;
+}
+
+export class RejectReviewDto {
+  @ApiProperty({ enum: REJECTION_REASONS })
+  @IsIn(REJECTION_REASONS)
+  reason!: RejectionReason;
+
+  @ApiPropertyOptional({ maxLength: REJECTION_NOTE_MAX })
+  @Optional()
+  @IsString()
+  @MaxLength(REJECTION_NOTE_MAX)
+  note?: string;
+}
+
+/** The Doqto team approves or rejects every review before it goes public (admin role only). */
+@ApiTags('platform-reviews')
+@Public()
+@UseGuards(PlatformAuthGuard)
+@Controller('platform/reviews')
+export class PlatformReviewsController {
+  constructor(private readonly reviews: PlatformReviewsService) {}
+
+  @Get()
+  list(@Query() q: ReviewQueueQueryDto): Promise<AdminReviewList> {
+    return this.reviews.list(q);
+  }
+
+  @Post(':id/approve')
+  @HttpCode(HttpStatus.OK)
+  approve(
+    @CurrentPlatformUser() user: PlatformUser,
+    @Param('id') id: string,
+  ): Promise<AdminReviewItem> {
+    return this.reviews.approve(user, id);
+  }
+
+  @Post(':id/reject')
+  @HttpCode(HttpStatus.OK)
+  reject(
+    @CurrentPlatformUser() user: PlatformUser,
+    @Param('id') id: string,
+    @Body() body: RejectReviewDto,
+  ): Promise<AdminReviewItem> {
+    return this.reviews.reject(user, id, body);
   }
 }

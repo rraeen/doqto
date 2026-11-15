@@ -1,8 +1,10 @@
 import {
+  REJECTION_REASONS,
   REPORT_REASONS,
   REVIEW_STATES,
   VISIT_REASONS,
   WOULD_RECOMMEND,
+  type RejectionReason,
   type ReportReason,
   type ReviewState,
   type VisitReason,
@@ -42,8 +44,21 @@ export class ReviewReply {
   @Prop({ required: true, maxlength: 1000 }) text: string;
   @Prop({ type: Types.ObjectId, ref: 'User' }) by?: Types.ObjectId;
   @Prop({ required: true }) at: Date;
+  /** The doctor can change the reply until this time (48 hours after posting). */
+  @Prop() editableUntil?: Date;
 }
 const ReviewReplySchema = SchemaFactory.createForClass(ReviewReply);
+
+/** Why an admin did not publish the review; the patient sees the reason. */
+@Schema({ _id: false })
+export class ReviewRejection {
+  @Prop({ type: String, enum: REJECTION_REASONS, required: true }) reason: RejectionReason;
+  @Prop({ maxlength: 500 }) note?: string;
+  /** The admin who decided (a platform account id, not a patient). */
+  @Prop() by?: string;
+  @Prop({ required: true }) at: Date;
+}
+const ReviewRejectionSchema = SchemaFactory.createForClass(ReviewRejection);
 
 /** DB doc 3.8 `reviews`: one per verified visit (unique `appointmentId`). */
 @Schema({ collection: 'reviews', timestamps: true, strict: true })
@@ -70,6 +85,7 @@ export class Review {
   @Prop({ default: 0 }) editCount: number;
   @Prop({ type: FraudInfoSchema }) fraud?: FraudInfo;
   @Prop({ type: ReviewReplySchema }) reply?: ReviewReply;
+  @Prop({ type: ReviewRejectionSchema }) rejection?: ReviewRejection;
   @Prop({ type: [ReviewReportSchema], default: [] }) reports: ReviewReport[];
   @Prop({ default: false }) isDemo: boolean;
 
