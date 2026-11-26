@@ -24,6 +24,7 @@ import { appointmentReference } from '@doqto/shared';
 import { ReviewLink } from '@/components/reviews/review-link';
 import { CancelButton, PayHold, feeOf } from './booking-actions';
 import { ChangeTimeSheet } from './change-time-sheet';
+import { QueuePanel } from './queue-position';
 import { useAppointments } from './use-appointments';
 import { useWhen } from './use-when';
 
@@ -181,6 +182,8 @@ export function AppointmentDetails({ id }: { id: string }) {
       )}
 
       {SHOWS_CODE.has(a.status) && <VisitCode a={a} reference={reference} />}
+
+      <QueuePanel visit={a} />
 
       <section
         aria-label={t('appointments.detailsTitle')}

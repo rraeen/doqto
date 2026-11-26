@@ -1,4 +1,5 @@
 import {
+  AppointmentPositionSchema,
   PaymentResultSchema,
   CancelAppointmentResponseSchema,
   CreateAppointmentResponseSchema,
@@ -7,6 +8,7 @@ import {
   RescheduleAppointmentResponseSchema,
   SlotsResponseSchema,
   pageSchema,
+  type AppointmentPosition,
   type PaymentResult,
   type VerifyPaymentRequest,
   type CancelAppointmentResponse,
@@ -106,5 +108,16 @@ export function confirmAppointmentAsDoctor(id: string): Promise<ConfirmAppointme
     method: 'POST',
     body: {},
     schema: ConfirmAppointmentResponseSchema,
+  });
+}
+
+/** The patient's own place in today's queue (owner only). */
+export function getAppointmentPosition(
+  id: string,
+  signal?: AbortSignal,
+): Promise<AppointmentPosition> {
+  return apiRequest(ENDPOINTS.appointments.position(id), {
+    schema: AppointmentPositionSchema,
+    signal,
   });
 }

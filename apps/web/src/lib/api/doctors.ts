@@ -2,8 +2,10 @@ import {
   DoctorSearchPageSchema,
   type DoctorSearchPage,
   DoctorProfileSchema,
+  DoctorStatusSchema,
   ENDPOINTS,
   type DoctorProfile,
+  type DoctorStatus,
   type DoctorSort,
   type Gender,
   type SpecialtyKey,
@@ -57,4 +59,9 @@ export async function getDoctorBySlug(
     if (isApiError(err, 'NOT_FOUND')) return null;
     throw err;
   }
+}
+
+/** Today's live status of a doctor. Public, cached at the edge for 15 s, never carries patient data. */
+export function getDoctorStatus(id: string, signal?: AbortSignal): Promise<DoctorStatus> {
+  return apiRequest(ENDPOINTS.doctors.status(id), { schema: DoctorStatusSchema, signal });
 }

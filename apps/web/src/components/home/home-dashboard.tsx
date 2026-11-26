@@ -26,9 +26,9 @@ import {
 import Link from 'next/link';
 import { SPECIALTIES, doctorReference } from '@doqto/shared';
 import { Children, useMemo, useState, type ReactNode } from 'react';
+import { QueueBadge } from '@/components/appointments/queue-position';
 import { useAppointments } from '@/components/appointments/use-appointments';
 import { useWhen } from '@/components/appointments/use-when';
-import { Badge } from '@/components/ui/badge';
 import { buttonVariants } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
 import { useI18n } from '@/i18n/provider';
@@ -66,12 +66,6 @@ function IconBubble({ icon: Icon, className }: { icon: LucideIcon; className?: s
     </span>
   );
 }
-
-const QUEUE_PREVIEW: Partial<Record<AppointmentCardData['status'], string>> = {
-  confirmed: '04',
-  checked_in: '04',
-  in_consult: '03',
-};
 
 const nextVisitCardShell = 'h-full w-full lg:flex lg:min-h-0 lg:flex-1 lg:flex-col';
 
@@ -142,7 +136,6 @@ function NextVisit({ visit, now }: { visit: AppointmentCardData | undefined; now
         : (when(visit.start)?.date ?? '');
   const time = when(visit.start)?.time;
   const whenLine = [lead, time].filter(Boolean).join(' • ');
-  const queuePosition = QUEUE_PREVIEW[visit.status];
   const statusTone = STATUS_TONE[visit.status];
 
   return (
@@ -209,11 +202,7 @@ function NextVisit({ visit, now }: { visit: AppointmentCardData | undefined; now
                 <MapPin className="size-3.5 shrink-0" aria-hidden />
                 <span className="truncate">{visit.clinic.name}</span>
               </span>
-              {queuePosition && (
-                <Badge tone="brand" className="px-2.5 py-1 text-xs font-bold">
-                  {t('home.queueNext', { position: queuePosition })}
-                </Badge>
-              )}
+              <QueueBadge visit={visit} />
             </p>
           )}
         </div>

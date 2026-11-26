@@ -16,6 +16,7 @@ import * as db from './db';
 import { handlersAccount } from './handlers-account';
 import { handlersBooking } from './handlers-booking';
 import { handlersReviews } from './handlers-reviews';
+import { handlersStatus } from './handlers-status';
 import { handlersV1 } from './handlers-v1';
 import { apiError, ok, parseBody, unauthenticated, url } from './respond';
 
@@ -110,5 +111,6 @@ export const handlers = [
   ...handlersV1,
   ...handlersBooking,
   ...handlersReviews,
+  ...handlersStatus,
   ...handlersAccount,
 ];

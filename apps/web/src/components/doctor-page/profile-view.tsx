@@ -1,6 +1,7 @@
 // No 'use client' and no hooks: rendered on the server for /d/<slug>, and by the mock-mode fallback.
 import { mediaSrc } from '@/lib/media';
 import { DoctorReviews } from '@/components/reviews/doctor-reviews';
+import { LiveStatus } from './live-status';
 import type { Clinic, DoctorProfile } from '@doqto/shared';
 import {
   BadgeCheck,
@@ -8,7 +9,6 @@ import {
   MapPin,
   Navigation,
   Phone,
-  Radio,
   Sparkles,
   Stethoscope,
   UserRound,
@@ -174,10 +174,11 @@ export function DoctorProfileView({ profile: p, t, specialties, photoHost }: Pro
       </header>
 
       <div className="space-y-4 lg:sticky lg:top-24 lg:col-start-2 lg:row-start-2">
-        <Card className="flex items-center gap-3">
-          <Radio className="size-5 text-ink-muted" aria-hidden />
-          <p className="text-sm text-ink-muted">{t('doctorPage.liveStatusSoon')}</p>
-        </Card>
+        <LiveStatus
+          doctorId={p.id}
+          initial={p.todayStatus}
+          bookHref={`/appointments/new?doctor=${encodeURIComponent(p.id)}`}
+        />
 
         {p.consultFee !== null && (
           <Card className="flex items-baseline justify-between gap-3">

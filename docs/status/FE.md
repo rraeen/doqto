@@ -117,6 +117,7 @@ Checked 2026-10-10 (round 2): typecheck, root lint and Prettier clean; 35 Vitest
 - FE-01 Next.js app skeleton (approved in docs/reviews/FE-01.md, 2026-10-10)
 - FE-02 Design system and app shell (approved round 2 in docs/reviews/FE-02.md, 2026-10-10)
 - FE-03 Mock API layer (approved in docs/reviews/FE-03.md, 2026-10-10)
+- Live status and queue (plan: docs/plans/patient-live-status-and-queue.md, 2026-11-26): the doctor page polls `GET /doctors/:id/status` every 30 s (server copy paints first; stale or never-updated data is labelled), and the patient sees their real token, people ahead and wait range from `GET /appointments/:id/position` on Home and Appointment details, only for open visits today. The hard-coded `04`/`03` queue badge and the "coming soon" card are gone. Mock mode steps a demo doctor through states each minute. Status is stored per doctor per day, so no API change was needed. Not yet done: manual run against the real API with the console, and the `docs/perf.md` budget check for `/d/[slug]`.
 
 ## Blockers
 
