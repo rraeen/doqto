@@ -32,6 +32,26 @@ import {
   LabTest,
   LabTestSchema,
 } from '../labs/lab.schema';
+import { PharmacyAddress, PharmacyAddressSchema } from '../pharmacy/pharmacy-address.schema';
+import { PharmacyDispute, PharmacyDisputeSchema } from '../pharmacy/pharmacy-dispute.schema';
+import { PharmacyOrder, PharmacyOrderSchema } from '../pharmacy/pharmacy-order.schema';
+import { PharmacyCart, PharmacyCartSchema } from '../pharmacy/pharmacy-cart.schema';
+import { PharmacyInvoice, PharmacyInvoiceSchema } from '../pharmacy/pharmacy-invoice.schema';
+import {
+  PharmacySettlementRecord,
+  PharmacySettlementSchema,
+} from '../pharmacy/pharmacy-settlement.schema';
+import { PharmacyLedgerEntry, PharmacyLedgerSchema } from '../pharmacy/pharmacy-ledger.schema';
+import {
+  PharmacyCategory,
+  PharmacyCategorySchema,
+  PharmacyProduct,
+  PharmacyProductSchema,
+  PharmacyShop,
+  PharmacyShopSchema,
+  StockMovement,
+  StockMovementSchema,
+} from '../pharmacy/pharmacy.schema';
 import { Doctor, DoctorSchema } from '../doctors/doctor.schema';
 import { Appointment, AppointmentSchema } from '../appointments/appointment.schema';
 import { ChatMessageDoc, ChatMessageSchema } from '../chat/chat-message.schema';
@@ -79,4 +99,15 @@ export const MODELS: ModelDefinition[] = [
   { name: LabCategory.name, schema: LabCategorySchema },
   { name: LabTest.name, schema: LabTestSchema },
   { name: LabBooking.name, schema: LabBookingSchema },
+  { name: PharmacyShop.name, schema: PharmacyShopSchema },
+  { name: PharmacyCategory.name, schema: PharmacyCategorySchema },
+  { name: PharmacyProduct.name, schema: PharmacyProductSchema },
+  { name: StockMovement.name, schema: StockMovementSchema },
+  { name: PharmacyCart.name, schema: PharmacyCartSchema },
+  { name: PharmacyLedgerEntry.name, schema: PharmacyLedgerSchema },
+  { name: PharmacySettlementRecord.name, schema: PharmacySettlementSchema },
+  { name: PharmacyInvoice.name, schema: PharmacyInvoiceSchema },
+  { name: PharmacyAddress.name, schema: PharmacyAddressSchema },
+  { name: PharmacyOrder.name, schema: PharmacyOrderSchema },
+  { name: PharmacyDispute.name, schema: PharmacyDisputeSchema },
 ];

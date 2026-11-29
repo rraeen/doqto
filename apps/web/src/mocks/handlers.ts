@@ -15,6 +15,9 @@ import { delay, http, HttpResponse } from 'msw';
 import * as db from './db';
 import { handlersAccount } from './handlers-account';
 import { handlersBooking } from './handlers-booking';
+import { handlersAddresses } from './handlers-addresses';
+import { handlersPharmacy } from './handlers-pharmacy';
+import { handlersPharmacyOrders } from './handlers-pharmacy-orders';
 import { handlersReviews } from './handlers-reviews';
 import { handlersStatus } from './handlers-status';
 import { handlersV1 } from './handlers-v1';
@@ -113,4 +116,7 @@ export const handlers = [
   ...handlersReviews,
   ...handlersStatus,
   ...handlersAccount,
+  ...handlersPharmacy,
+  ...handlersAddresses,
+  ...handlersPharmacyOrders,
 ];

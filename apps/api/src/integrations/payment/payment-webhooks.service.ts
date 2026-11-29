@@ -23,6 +23,7 @@ export interface PaymentEventHandler {
  */
 export class PaymentWebhooks {
   private handler?: PaymentEventHandler;
+  private readonly extraHandlers: PaymentEventHandler[] = [];
 
   constructor(private readonly provider: PaymentProvider) {}
 
@@ -32,6 +33,15 @@ export class PaymentWebhooks {
     this.handler = handler;
   }
 
+  /**
+   * Another module that also wants every verified event (pharmacy orders, PH-44). It runs after
+   * the main handler and must ignore events that are not its own; like the main handler it must
+   * be idempotent, because gateways retry.
+   */
+  addHandler(handler: PaymentEventHandler): void {
+    if (!this.extraHandlers.includes(handler)) this.extraHandlers.push(handler);
+  }
+
   /** Throws SignatureVerificationError for a bad signature, before parsing. */
   async process(request: WebhookRequest): Promise<PaymentWebhookEvent[]> {
     const events = this.provider.verifyWebhook(request);
@@ -39,7 +49,10 @@ export class PaymentWebhooks {
       // 503 so the gateway retries once the payments module is up.
       throw new ServiceUnavailableException('payments are not ready');
     }
-    for (const event of events) await this.handler.handle(event);
+    for (const event of events) {
+      await this.handler.handle(event);
+      for (const extra of this.extraHandlers) await extra.handle(event);
+    }
     return events;
   }
 }

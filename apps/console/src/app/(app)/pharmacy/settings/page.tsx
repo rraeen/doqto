@@ -1,11 +1,11 @@
-import { ServicesSettings } from '@/components/home/services-settings';
-import { PlannedScreen } from '@/components/planned-screen';
+import { ShopOwnerServices } from '@/components/pharmacy/shop-owner-services';
+import { ShopSettingsScreen } from '@/components/pharmacy/shop-settings-screen';
 
 export default function Page() {
   return (
     <>
-      <ServicesSettings />
-      <PlannedScreen type="pharmacy" area="settings" />
+      <ShopOwnerServices />
+      <ShopSettingsScreen />
     </>
   );
 }

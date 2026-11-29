@@ -1,11 +1,17 @@
 'use client';
 
 import { isApiError } from '@doqto/api-client';
-import { PERMISSIONS_BY_KIND, USERNAME_REGEX, type StaffMember } from '@doqto/shared';
+import {
+  PERMISSIONS_BY_KIND,
+  PHARMACY_ROLE_PERMISSIONS,
+  PHARMACY_ROLES,
+  USERNAME_REGEX,
+  type StaffMember,
+} from '@doqto/shared';
 import { Button } from '@doqto/ui/button';
 import { Checkbox } from '@doqto/ui/checkbox';
 import { EmptyState } from '@doqto/ui/empty-state';
-import { Field, Input } from '@doqto/ui/input';
+import { Field, Input, inputClass } from '@doqto/ui/input';
 import { PageHeader } from '@doqto/ui/page-header';
 import { Panel } from '@doqto/ui/panel';
 import { StatusChip } from '@doqto/ui/status-chip';
@@ -29,6 +35,45 @@ import {
 
 type Message = { ok: boolean; text: string };
 
+/** A pharmacy's roles are bundles of permissions; picking one ticks its boxes, which can still be changed. */
+function PharmacyRolePicker({
+  value,
+  onChange,
+}: {
+  value: string[];
+  onChange: (next: string[]) => void;
+}) {
+  const t = useT();
+  const same = (a: readonly string[], b: readonly string[]) =>
+    a.length === b.length && a.every((p) => b.includes(p));
+  const current = PHARMACY_ROLES.find((r) => same(value, PHARMACY_ROLE_PERMISSIONS[r])) ?? 'custom';
+  return (
+    <div className="mb-2">
+      <label className="mb-1 block text-sm font-medium text-ink" htmlFor="pharmacy-role">
+        {t('staff.roleLabel')}
+      </label>
+      <select
+        id="pharmacy-role"
+        className={inputClass}
+        value={current}
+        onChange={(e) => {
+          const role = PHARMACY_ROLES.find((r) => r === e.target.value);
+          if (role) onChange([...PHARMACY_ROLE_PERMISSIONS[role]]);
+        }}
+      >
+        {PHARMACY_ROLES.map((r) => (
+          <option key={r} value={r}>
+            {t(('staff.role.' + r) as Parameters<typeof t>[0])}
+          </option>
+        ))}
+        <option value="custom" disabled={current !== 'custom'}>
+          {t('staff.role.custom')}
+        </option>
+      </select>
+    </div>
+  );
+}
+
 /** The permission checkboxes for this kind of service. */
 function PermissionPicker({
   type,
@@ -43,6 +88,7 @@ function PermissionPicker({
   return (
     <fieldset className="space-y-1">
       <legend className="mb-1 text-sm font-medium text-ink">{t('staff.permissions')}</legend>
+      {type === 'pharmacy' && <PharmacyRolePicker value={value} onChange={onChange} />}
       {PERMISSIONS_BY_KIND[type].map((p) => (
         <Checkbox
           key={p}

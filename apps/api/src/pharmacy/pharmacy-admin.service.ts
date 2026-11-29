@@ -1,0 +1,327 @@
+import {
+  AdminPharmacyProductsQuerySchema,
+  HidePharmacyProductRequestSchema,
+  OBJECT_ID_REGEX,
+  UNIT_STATUSES,
+  type AdminPharmacyDetail,
+  type AdminPharmacyList,
+  type AdminPharmacyProduct,
+  type AdminPharmacyProductPage,
+  type AdminPharmacySummary,
+  type UnitStatus,
+} from '@doqto/shared';
+import { HttpStatus, Inject, Injectable, Logger } from '@nestjs/common';
+import { InjectModel } from '@nestjs/mongoose';
+import { Model, Types, type FilterQuery } from 'mongoose';
+import { AuditService } from '../audit/audit.service';
+import { AppException } from '../common/http/app-exception';
+import { decodeOffset, encodeOffset } from '../common/http/offset-cursor';
+import { zodCheck } from '../common/http/zod-check';
+import { Account } from '../console-auth/account.schema';
+import type { PlatformUser } from '../console-auth/platform-auth.guard';
+import { Organization, Unit } from '../console-auth/organization.schema';
+import { EMAIL_PROVIDER, type EmailProvider } from '../integrations';
+import { stockStatusOf } from './pharmacy-public-products.service';
+import {
+  PharmacyProduct,
+  PharmacyShop,
+  type PharmacyProductDocument,
+  type PharmacyShopDocument,
+} from './pharmacy.schema';
+
+/** The fixed text of the takedown email is the provider's; it carries no parameters (ADR 0011). */
+export const PRODUCT_HIDDEN_EMAIL = 'pharmacy_product_hidden';
+
+const escapeRegex = (s: string): string => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+
+const text = (v: unknown): string | null => (typeof v === 'string' && v !== '' ? v : null);
+
+/**
+ * What the Doqto team does with pharmacies beyond the application review (PH-23): see them with
+ * their licence details and products, and take a product off the site with a reason. Every
+ * change is written to the audit log with who did it.
+ */
+@Injectable()
+export class PharmacyAdminService {
+  private readonly logger = new Logger(PharmacyAdminService.name);
+
+  constructor(
+    @InjectModel(Unit.name) private readonly units: Model<Unit>,
+    @InjectModel(Organization.name) private readonly organizations: Model<Organization>,
+    @InjectModel(Account.name) private readonly accounts: Model<Account>,
+    @InjectModel(PharmacyShop.name) private readonly shops: Model<PharmacyShop>,
+    @InjectModel(PharmacyProduct.name) private readonly products: Model<PharmacyProduct>,
+    private readonly audit: AuditService,
+    @Inject(EMAIL_PROVIDER) private readonly email: EmailProvider,
+  ) {}
+
+  // ---- Reads -------------------------------------------------------------------------------
+
+  async list(rawStatus?: string): Promise<AdminPharmacyList> {
+    const filter: FilterQuery<Unit> = { kind: 'pharmacy', status: { $ne: 'draft' } };
+    if (rawStatus !== undefined) {
+      if (!(UNIT_STATUSES as readonly string[]).includes(rawStatus)) {
+        throw new AppException(
+          HttpStatus.BAD_REQUEST,
+          'VALIDATION_FAILED',
+          'Some fields are invalid',
+          {
+            issues: [{ path: 'status', message: 'Unknown status' }],
+          },
+        );
+      }
+      filter.status = rawStatus as UnitStatus;
+    }
+    const units = await this.units
+      .find(filter)
+      .sort({ submittedAt: -1, createdAt: -1 })
+      .limit(200)
+      .exec();
+    return { items: await this.summaries(units) };
+  }
+
+  async detail(unitId: string): Promise<AdminPharmacyDetail> {
+    const unit = await this.unit(unitId);
+    const [summary] = await this.summaries([unit]);
+    const shop = await this.shops.findOne({ unitId: unit._id }).exec();
+    const p = unit.profile ?? {};
+    return {
+      ...summary!,
+      addressLine: shop?.addressLine ?? text(p.address),
+      pincode: shop ? text(shop.pincode) : null,
+      state: shop ? text(shop.state) : null,
+      gstNumber: shop?.gstNumber ?? text(p.gstNumber),
+      licenceDocumentUrl: shop?.licence.documentUrl ?? null,
+      pharmacistName: text(p.pharmacistName),
+      pharmacistRegistrationNumber: text(p.pharmacistRegistrationNumber),
+      licenceValidUntil: text(p.drugLicenceValidUntil),
+    };
+  }
+
+  async productPage(unitId: string, raw: unknown): Promise<AdminPharmacyProductPage> {
+    const q = zodCheck(AdminPharmacyProductsQuerySchema, raw);
+    const unit = await this.unit(unitId);
+    const offset = decodeOffset(q.cursor);
+    const filter: FilterQuery<PharmacyProduct> = { unitId: unit._id };
+    if (q.hidden) filter.adminHiddenAt = { $exists: true };
+    if (q.q) {
+      const rx = new RegExp(escapeRegex(q.q), 'i');
+      filter.$or = [{ name: rx }, { brand: rx }, { generic: rx }];
+    }
+    const [total, rows] = await Promise.all([
+      this.products.countDocuments(filter).exec(),
+      this.products
+        .find(filter)
+        .sort({ name: 1, _id: 1 })
+        .collation({ locale: 'en', strength: 2 })
+        .skip(offset)
+        .limit(q.limit)
+        .exec(),
+    ]);
+    const names = await this.adminNames(rows);
+    return {
+      items: rows.map((p) => toAdminProduct(p, names)),
+      nextCursor: offset + rows.length < total ? encodeOffset(offset + rows.length) : null,
+      total,
+    };
+  }
+
+  // ---- Takedown ----------------------------------------------------------------------------
+
+  async hide(
+    admin: PlatformUser,
+    unitId: string,
+    productId: string,
+    body: unknown,
+  ): Promise<AdminPharmacyProduct> {
+    const { reason } = zodCheck(HidePharmacyProductRequestSchema, body);
+    const unit = await this.unit(unitId);
+    const product = await this.product(unit, productId);
+    const now = new Date();
+    const saved = await this.products
+      .findOneAndUpdate(
+        { _id: product._id, unitId: unit._id },
+        {
+          $set: {
+            active: false,
+            adminHiddenAt: now,
+            adminHiddenReason: reason,
+            adminHiddenBy: new Types.ObjectId(admin.id),
+            // Hiding again keeps what it was before the first takedown.
+            adminHiddenPrevActive: product.adminHiddenAt
+              ? (product.adminHiddenPrevActive ?? true)
+              : product.active,
+          },
+        },
+        { new: true },
+      )
+      .exec();
+    if (!saved) throw AppException.notFound('Product not found');
+    await this.audit.record({
+      actorUserId: admin.id,
+      action: 'pharmacy.product_hide',
+      entity: 'pharmacyProduct',
+      entityId: saved._id,
+      before: { active: product.active, hidden: product.adminHiddenAt !== undefined },
+      after: { active: false, hidden: true, unitId, reason },
+    });
+    await this.tellShop(unit);
+    return toAdminProduct(saved, await this.adminNames([saved]));
+  }
+
+  async restore(
+    admin: PlatformUser,
+    unitId: string,
+    productId: string,
+  ): Promise<AdminPharmacyProduct> {
+    const unit = await this.unit(unitId);
+    const product = await this.product(unit, productId);
+    if (!product.adminHiddenAt) return toAdminProduct(product, new Map());
+    const saved = await this.products
+      .findOneAndUpdate(
+        { _id: product._id, unitId: unit._id },
+        {
+          $set: { active: product.adminHiddenPrevActive ?? true },
+          $unset: {
+            adminHiddenAt: '',
+            adminHiddenReason: '',
+            adminHiddenBy: '',
+            adminHiddenPrevActive: '',
+          },
+        },
+        { new: true },
+      )
+      .exec();
+    if (!saved) throw AppException.notFound('Product not found');
+    await this.audit.record({
+      actorUserId: admin.id,
+      action: 'pharmacy.product_restore',
+      entity: 'pharmacyProduct',
+      entityId: saved._id,
+      before: { active: false, hidden: true },
+      after: { active: saved.active, hidden: false, unitId },
+    });
+    return toAdminProduct(saved, new Map());
+  }
+
+  // ---- Helpers -----------------------------------------------------------------------------
+
+  private async unit(unitId: string): Promise<Unit & { _id: Types.ObjectId }> {
+    if (!OBJECT_ID_REGEX.test(unitId)) throw AppException.notFound('Pharmacy not found');
+    const unit = await this.units.findOne({ _id: unitId, kind: 'pharmacy' }).exec();
+    if (!unit) throw AppException.notFound('Pharmacy not found');
+    return unit;
+  }
+
+  private async product(
+    unit: { _id: Types.ObjectId },
+    productId: string,
+  ): Promise<PharmacyProductDocument> {
+    if (!OBJECT_ID_REGEX.test(productId)) throw AppException.notFound('Product not found');
+    const p = await this.products.findOne({ _id: productId, unitId: unit._id }).exec();
+    if (!p) throw AppException.notFound('Product not found');
+    return p;
+  }
+
+  private async adminNames(rows: PharmacyProductDocument[]): Promise<Map<string, string>> {
+    const ids = [
+      ...new Set(rows.flatMap((p) => (p.adminHiddenBy ? [p.adminHiddenBy.toHexString()] : []))),
+    ];
+    if (ids.length === 0) return new Map();
+    const accounts = await this.accounts
+      .find({ _id: { $in: ids } }, { name: 1 })
+      .lean()
+      .exec();
+    return new Map(accounts.map((a) => [a._id.toHexString(), a.name]));
+  }
+
+  /**
+   * Tells the shop owner by email. The text is fixed and names no medicine (ADR 0011); the
+   * reason is in the shop's console. A failed email never undoes the takedown.
+   */
+  private async tellShop(unit: { organizationId: Types.ObjectId }): Promise<void> {
+    try {
+      const org = await this.organizations.findById(unit.organizationId).exec();
+      const owner = org
+        ? await this.accounts.findById(org.ownerAccountId, { email: 1 }).lean().exec()
+        : null;
+      if (!owner?.email) return;
+      await this.email.send({
+        to: owner.email,
+        templateKey: PRODUCT_HIDDEN_EMAIL,
+        language: 'en',
+        params: [],
+      });
+    } catch {
+      this.logger.warn('Could not email a pharmacy about a hidden product');
+    }
+  }
+
+  private async summaries(
+    units: (Unit & { _id: Types.ObjectId })[],
+  ): Promise<AdminPharmacySummary[]> {
+    if (units.length === 0) return [];
+    const ids = units.map((u) => u._id);
+    const [shops, counts] = await Promise.all([
+      this.shops.find({ unitId: { $in: ids } }).exec(),
+      this.products
+        .aggregate<{ _id: Types.ObjectId; n: number; hidden: number }>([
+          { $match: { unitId: { $in: ids } } },
+          {
+            $group: {
+              _id: '$unitId',
+              n: { $sum: 1 },
+              hidden: { $sum: { $cond: [{ $ifNull: ['$adminHiddenAt', false] }, 1, 0] } },
+            },
+          },
+        ])
+        .exec(),
+    ]);
+    const shopBy = new Map<string, PharmacyShopDocument>(
+      shops.map((s) => [s.unitId.toHexString(), s]),
+    );
+    const countBy = new Map(counts.map((c) => [c._id.toHexString(), c]));
+    return units.map((u) => {
+      const shop = shopBy.get(u._id.toHexString());
+      const c = countBy.get(u._id.toHexString());
+      const p = u.profile ?? {};
+      return {
+        unitId: u._id.toHexString(),
+        name: shop?.name ?? u.name,
+        city: shop?.city ?? text(p.city),
+        status: u.status,
+        listed: shop?.isListed === true,
+        slug: shop?.slug ?? null,
+        licenceNumber: shop?.licence.number ?? text(p.drugLicenceNumber),
+        productCount: c?.n ?? 0,
+        hiddenCount: c?.hidden ?? 0,
+      };
+    });
+  }
+}
+
+function toAdminProduct(
+  p: PharmacyProductDocument,
+  names: Map<string, string>,
+): AdminPharmacyProduct {
+  const hidden = p.adminHiddenAt !== undefined && p.adminHiddenReason !== undefined;
+  return {
+    id: p._id.toHexString(),
+    name: p.name,
+    brand: p.brand ?? null,
+    generic: p.generic ?? null,
+    form: p.form,
+    mrpPaise: p.mrpPaise,
+    pricePaise: p.pricePaise,
+    prescriptionRequired: p.prescriptionRequired,
+    stockStatus: stockStatusOf(p.stock, p.lowStockAt),
+    visible: p.active && !hidden,
+    hidden: hidden
+      ? {
+          reason: p.adminHiddenReason!,
+          at: p.adminHiddenAt!.toISOString(),
+          byName: p.adminHiddenBy ? (names.get(p.adminHiddenBy.toHexString()) ?? null) : null,
+        }
+      : null,
+  };
+}

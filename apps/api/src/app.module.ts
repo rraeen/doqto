@@ -25,6 +25,16 @@ import { QueueModule } from './queue/queue.module';
 import { FacilitiesModule } from './facilities/facilities.module';
 import { FavouritesModule } from './favourites/favourites.module';
 import { LabsModule } from './labs/labs.module';
+import { PharmacyAdminModule } from './pharmacy/pharmacy-admin.module';
+import { PharmacyAddressesModule } from './pharmacy/pharmacy-addresses.module';
+import { PharmacyCasesModule } from './pharmacy/pharmacy-cases.module';
+import { PharmacyFulfilmentModule } from './pharmacy/pharmacy-fulfilment.module';
+import { PharmacyOrdersModule } from './pharmacy/pharmacy-orders.module';
+import { PharmacyCartModule } from './pharmacy/pharmacy-cart.module';
+import { PharmacyInvoicesModule } from './pharmacy/pharmacy-invoices.module';
+import { PharmacyRevenueModule } from './pharmacy/pharmacy-revenue.module';
+import { PharmacyPublicModule } from './pharmacy/pharmacy-public.module';
+import { PharmacyShopModule } from './pharmacy/pharmacy-shop.module';
 import { RecordsModule } from './records/records.module';
 import { ReviewsModule } from './reviews/reviews.module';
 import { SchedulesModule } from './schedules/schedules.module';
@@ -70,6 +80,16 @@ import { UsersModule } from './users/users.module';
     ReviewsModule,
     RecordsModule,
     LabsModule,
+    PharmacyShopModule,
+    PharmacyPublicModule,
+    PharmacyRevenueModule,
+    PharmacyInvoicesModule,
+    PharmacyCartModule,
+    PharmacyAddressesModule,
+    PharmacyOrdersModule,
+    PharmacyFulfilmentModule,
+    PharmacyCasesModule,
+    PharmacyAdminModule,
     FavouritesModule,
     FacilitiesModule,
     AccountModule,

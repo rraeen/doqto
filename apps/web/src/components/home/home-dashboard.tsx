@@ -43,6 +43,7 @@ import { istSlotOf } from '@/lib/availability';
 import { addDays, todayIst } from '@/lib/booking';
 import { BOOKING_CITY, useBookableDoctors } from '@/lib/bookable-doctors';
 import { cn } from '@/lib/cn';
+import { env } from '@/lib/env';
 import { useNow } from '@/lib/use-now';
 
 function SectionTitle({ icon: Icon, children }: { icon: LucideIcon; children: string }) {
@@ -429,6 +430,9 @@ export function HomeDashboard() {
     { href: '/consult', label: t('home.qaTalkShort'), icon: MessageCircle },
     { href: '/records', label: t('home.qaRecords'), icon: FileText },
     { href: '/labs', label: t('home.qaLab'), icon: FlaskConical },
+    ...(env.pharmacyEnabled
+      ? [{ href: '/pharmacy', label: t('home.qaPharmacy'), icon: Pill }]
+      : []),
   ];
 
   return (

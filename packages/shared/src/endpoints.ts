@@ -41,6 +41,51 @@ export const ENDPOINTS = {
     reviews: '/platform/reviews',
     reviewApprove: (id: string) => `/platform/reviews/${id}/approve`,
     reviewReject: (id: string) => `/platform/reviews/${id}/reject`,
+    /** `GET`: pharmacy orders for Doqto delivery and support (`?status=&q=&cursor=&limit=`). */
+    pharmacyOrders: '/platform/pharmacy-orders',
+    pharmacyOrder: (id: string) => `/platform/pharmacy-orders/${id}`,
+    /** `POST`: Doqto delivery picked it up and is on the way (`dispatched` to `out_for_delivery`). */
+    pharmacyOrderOutForDelivery: (id: string) => `/platform/pharmacy-orders/${id}/out-for-delivery`,
+    /** `POST`: delivered, with the patient's delivery OTP. */
+    pharmacyOrderDeliver: (id: string) => `/platform/pharmacy-orders/${id}/deliver`,
+    /** `POST`: cancel with a reason (failed delivery, or support); a paid order is refunded. */
+    pharmacyOrderCancel: (id: string) => `/platform/pharmacy-orders/${id}/cancel`,
+    /** `POST`: a supervisor unlocks the delivery OTP after too many wrong codes (with a reason). */
+    pharmacyOrderUnlockOtp: (id: string) => `/platform/pharmacy-orders/${id}/unlock-otp`,
+    /** `GET`: problem reports on delivered orders (`?status=&cursor=&limit=`). */
+    pharmacyDisputes: '/platform/pharmacy-disputes',
+    pharmacyDispute: (id: string) => `/platform/pharmacy-disputes/${id}`,
+    /** `POST`: close a dispute, with a refund if support decides one. */
+    pharmacyDisputeResolve: (id: string) => `/platform/pharmacy-disputes/${id}/resolve`,
+    /** `GET`: the settlement statements (`?status=&unitId=&from=&to=&cursor=&limit=`). */
+    pharmacySettlements: '/platform/pharmacy-settlements',
+    pharmacySettlement: (id: string) => `/platform/pharmacy-settlements/${id}`,
+    /** `POST`: make one shop's statement for a period. */
+    pharmacySettlementsGenerate: '/platform/pharmacy-settlements/generate',
+    /** `POST`: make every shop's statement for a period. */
+    pharmacySettlementsGenerateAll: '/platform/pharmacy-settlements/generate-all',
+    /** `POST`: mark paid, with the payout reference. */
+    pharmacySettlementPay: (id: string) => `/platform/pharmacy-settlements/${id}/pay`,
+    /** `GET`: the payout list as CSV. */
+    pharmacySettlementsExport: '/platform/pharmacy-settlements/export',
+    /** `GET`: the pharmacies with their status (`?status=`). */
+    pharmacies: '/platform/pharmacies',
+    /** `GET`: one pharmacy with its licence details. */
+    pharmacy: (unitId: string) => `/platform/pharmacies/${unitId}`,
+    /** `GET`: its products (`?q=&hidden=true&cursor=&limit=`). */
+    pharmacyProducts: (unitId: string) => `/platform/pharmacies/${unitId}/products`,
+    /** `POST` hides a product with a reason; `DELETE` puts it back. */
+    pharmacyProductHide: (unitId: string, productId: string) =>
+      `/platform/pharmacies/${unitId}/products/${productId}/hide`,
+    /** `PUT`: set the shop's commission percent (owner decision D5). */
+    pharmacyCommission: (unitId: string) => `/platform/pharmacies/${unitId}/commission`,
+    /** `GET`: every change of the commission, newest first. */
+    pharmacyCommissionHistory: (unitId: string) =>
+      `/platform/pharmacies/${unitId}/commission-history`,
+    /** `POST`: suspend the shop with a reason (hidden, no new orders, open orders finish). */
+    pharmacySuspend: (unitId: string) => `/platform/pharmacies/${unitId}/suspend`,
+    /** `POST`: lift the suspension. */
+    pharmacyReinstate: (unitId: string) => `/platform/pharmacies/${unitId}/reinstate`,
   },
   /** The services (clinic, lab, pharmacy) an account applied for, with their approval status. */
   consoleWorkspaces: '/console/workspaces',
@@ -135,6 +180,127 @@ export const ENDPOINTS = {
     collectors: (id: string) => `/console/workspaces/${id}/lab/collectors`,
     report: (id: string, bookingId: string) =>
       `/console/workspaces/${id}/lab/bookings/${bookingId}/report`,
+  },
+  /** The pharmacy's side, in the console. All paths are under `console/workspaces/:id/pharmacy`. */
+  consolePharmacy: {
+    /** `GET` / `PUT`: profile, hours, delivery. */
+    shop: (id: string) => `/console/workspaces/${id}/pharmacy/shop`,
+    /** `PUT`: the open / closed toggle. */
+    shopOpen: (id: string) => `/console/workspaces/${id}/pharmacy/shop/open`,
+    /** `GET` the list; `POST` a new category. */
+    categories: (id: string) => `/console/workspaces/${id}/pharmacy/categories`,
+    /** `PUT`: the new order of all categories. */
+    categoriesOrder: (id: string) => `/console/workspaces/${id}/pharmacy/categories/order`,
+    /** `PATCH` rename or hide; `DELETE` (blocked while it has products). */
+    category: (id: string, categoryId: string) =>
+      `/console/workspaces/${id}/pharmacy/categories/${categoryId}`,
+    /** `GET` the list (search, filters, cursor); `POST` a new product. */
+    products: (id: string) => `/console/workspaces/${id}/pharmacy/products`,
+    /** `GET` / `PATCH` / `DELETE` one product. */
+    product: (id: string, productId: string) =>
+      `/console/workspaces/${id}/pharmacy/products/${productId}`,
+    /** `POST` (multipart `file`): add a picture. */
+    productImages: (id: string, productId: string) =>
+      `/console/workspaces/${id}/pharmacy/products/${productId}/images`,
+    /** `DELETE`: remove the picture at this position. */
+    productImage: (id: string, productId: string, index: number) =>
+      `/console/workspaces/${id}/pharmacy/products/${productId}/images/${index}`,
+    /** `POST`: adjust stock with a reason. */
+    productStock: (id: string, productId: string) =>
+      `/console/workspaces/${id}/pharmacy/products/${productId}/stock`,
+    /** `GET`: the stock history of a product. */
+    productStockMovements: (id: string, productId: string) =>
+      `/console/workspaces/${id}/pharmacy/products/${productId}/stock-movements`,
+    /** `GET`: the CSV template to download. */
+    productsImportTemplate: (id: string) =>
+      `/console/workspaces/${id}/pharmacy/products/import/template`,
+    /** `POST` (multipart `file`): import products from a CSV. */
+    productsImport: (id: string) => `/console/workspaces/${id}/pharmacy/products/import`,
+    /** `GET`: the shop's orders (`?status=&q=&cursor=&limit=`). */
+    orders: (id: string) => `/console/workspaces/${id}/pharmacy/orders`,
+    /** `GET`: one order. */
+    order: (id: string, orderId: string) => `/console/workspaces/${id}/pharmacy/orders/${orderId}`,
+    /** `POST`: accept a placed order. */
+    orderAccept: (id: string, orderId: string) =>
+      `/console/workspaces/${id}/pharmacy/orders/${orderId}/accept`,
+    /** `POST`: reject a placed order with a reason (a paid order is refunded). */
+    orderReject: (id: string, orderId: string) =>
+      `/console/workspaces/${id}/pharmacy/orders/${orderId}/reject`,
+    /** `POST`: mark an accepted order packed. */
+    orderPack: (id: string, orderId: string) =>
+      `/console/workspaces/${id}/pharmacy/orders/${orderId}/pack`,
+    /** `POST`: mark a packed order dispatched = ready for Doqto delivery. */
+    orderDispatch: (id: string, orderId: string) =>
+      `/console/workspaces/${id}/pharmacy/orders/${orderId}/dispatch`,
+    /** `POST`: cancel an accepted order with a reason (a paid order is refunded). */
+    orderCancel: (id: string, orderId: string) =>
+      `/console/workspaces/${id}/pharmacy/orders/${orderId}/cancel`,
+    // PENDING OWNER DECISION (pickup): remove these two if shop pickup is dropped.
+    /** `POST`: a packed pickup order is ready for the patient. */
+    orderReady: (id: string, orderId: string) =>
+      `/console/workspaces/${id}/pharmacy/orders/${orderId}/ready`,
+    /** `POST`: the patient collected it. */
+    orderPickedUp: (id: string, orderId: string) =>
+      `/console/workspaces/${id}/pharmacy/orders/${orderId}/picked-up`,
+    /** `POST`: mark an item of an accepted order unavailable (the patient decides). */
+    orderUnavailable: (id: string, orderId: string) =>
+      `/console/workspaces/${id}/pharmacy/orders/${orderId}/unavailable`,
+    /** `GET`: the tax invoice (PDF) of a delivered order. */
+    orderInvoice: (id: string, orderId: string) =>
+      `/console/workspaces/${id}/pharmacy/orders/${orderId}/invoice`,
+    /** `GET ?month=YYYY-MM`: the month's GST sales CSV (owner and manager). */
+    gstExport: (id: string) => `/console/workspaces/${id}/pharmacy/gst-export`,
+    /** `GET ?from=&to=&granularity=`: sales, commission and what Doqto owes the shop (owner and manager). */
+    revenue: (id: string) => `/console/workspaces/${id}/pharmacy/revenue`,
+    /** `GET`: the shop's settlement statements (owner only). */
+    settlements: (id: string) => `/console/workspaces/${id}/pharmacy/settlements`,
+    /** `GET`: one statement with its lines. */
+    settlement: (id: string, settlementId: string) =>
+      `/console/workspaces/${id}/pharmacy/settlements/${settlementId}`,
+    /** `GET`: the lines of a statement as CSV. */
+    settlementExport: (id: string, settlementId: string) =>
+      `/console/workspaces/${id}/pharmacy/settlements/${settlementId}/export`,
+  },
+  /** Pharmacies on the patient site (public): `GET` the list, one shop by its page address. */
+  pharmacies: {
+    list: '/pharmacies',
+    one: (slug: string) => `/pharmacies/${slug}`,
+    /** `GET`: the visible products of a shop (`?category=&q=&inStock=&cursor=&limit=`). */
+    products: (slug: string) => `/pharmacies/${slug}/products`,
+  },
+  /** `GET`: one product with its shop (public). */
+  pharmacyProduct: (id: string) => `/pharmacy-products/${id}`,
+  /** The patient's pharmacy cart: `GET` (`?fulfilment=`) / `PUT` / `DELETE`. */
+  myPharmacyCart: '/me/pharmacy-cart',
+  /** `POST`: add a product. */
+  myPharmacyCartItems: '/me/pharmacy-cart/items',
+  /** `PATCH` the quantity; `DELETE` the line. */
+  myPharmacyCartItem: (productId: string) => `/me/pharmacy-cart/items/${productId}`,
+  /** The patient's saved addresses: `GET` / `POST`. */
+  myAddresses: '/me/addresses',
+  /** `PATCH` / `DELETE` one address. */
+  myAddress: (id: string) => `/me/addresses/${id}`,
+  /** The patient's pharmacy orders. */
+  myPharmacyOrders: {
+    /** `GET` the list (`?filter=&cursor=&limit=`); `POST` checkout (header `Idempotency-Key`). */
+    list: '/me/pharmacy-orders',
+    one: (id: string) => `/me/pharmacy-orders/${id}`,
+    /** `POST`: the Razorpay Checkout result. */
+    payVerify: (id: string) => `/me/pharmacy-orders/${id}/pay/verify`,
+    /** `POST` (demo mode only): the "Pay (demo)" button. */
+    payDemo: (id: string) => `/me/pharmacy-orders/${id}/pay/demo`,
+    /** `POST`: pay again after a failed or abandoned payment (within the payment window). */
+    payRetry: (id: string) => `/me/pharmacy-orders/${id}/pay/retry`,
+    /** `POST`: cancel before the shop packs it. */
+    cancel: (id: string) => `/me/pharmacy-orders/${id}/cancel`,
+    /** `POST`: accept the order without the unavailable items (the total is recalculated). */
+    partialFillAccept: (id: string) => `/me/pharmacy-orders/${id}/partial-fill/accept`,
+    /** `POST`: decline: the whole order is cancelled and refunded. */
+    partialFillDecline: (id: string) => `/me/pharmacy-orders/${id}/partial-fill/decline`,
+    /** `POST`: report a problem with a delivered order. */
+    reportProblem: (id: string) => `/me/pharmacy-orders/${id}/report-problem`,
+    /** `GET`: the tax invoice (PDF) of a delivered order. */
+    invoice: (id: string) => `/me/pharmacy-orders/${id}/invoice`,
   },
   /** Messages between a patient and the doctor of a booking. */
   chats: {

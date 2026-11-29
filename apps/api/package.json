@@ -11,6 +11,7 @@
     "test": "jest",
     "test:e2e": "jest --config test/jest-e2e.config.js --runInBand",
     "seed:demo": "nest build && node dist/scripts/seed-demo.js",
+    "seed:pharmacy": "nest build && node dist/scripts/seed-pharmacy.js",
     "admin:create": "nest build && node dist/scripts/create-admin.js",
     "unit:review": "nest build && node dist/scripts/review-unit.js"
   },

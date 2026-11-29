@@ -14,6 +14,7 @@ import { useEffect } from 'react';
 import { LanguageSwitch } from '@/components/shell/language-switch';
 import { useT } from '@/i18n/provider';
 import { adminPath, applyPath, changePasswordPath, homeFor, loginPath } from '@/lib/app-config';
+import { env } from '@/lib/env';
 import { getMe, logout, meKey } from '@/lib/auth';
 import { unitStatusTone } from '@/lib/unit-status';
 
@@ -61,7 +62,10 @@ export function ServicesPanel() {
 
   const order = (a: Workspace, b: Workspace) =>
     WORKSPACE_TYPES.indexOf(a.kind) - WORKSPACE_TYPES.indexOf(b.kind);
-  const approved = account.workspaces.filter((w) => w.status === 'verified').sort(order);
+  // An approved pharmacy has no dashboard while PHARMACY_ENABLED is off (PH-02), so no card.
+  const approved = account.workspaces
+    .filter((w) => w.status === 'verified' && (env.pharmacyEnabled || w.kind !== 'pharmacy'))
+    .sort(order);
   const others = account.workspaces.filter((w) => w.status !== 'verified').sort(order);
   // Staff work inside the owner's services; only an owner applies for new ones.
   const isStaff = account.workspaces.some((w) => w.role === 'staff');

@@ -8,7 +8,7 @@ We will build a branded "virtual hospital chain" of verified solo doctors in one
 
 - **Who it serves:** doctors 2–10 years after licensing who need patient flow, and patients who waste trips to clinics where the doctor is absent or the queue is unknown.
 - **What Phase 1 ships:** verified profiles, structured verified-visit reviews, WhatsApp/phone-first slot booking, live doctor status, live queue position, and delay/cancellation alerts.
-- **What it does not ship:** health records, EMR, telehealth, pharmacy, insurance, AI.
+- **What it does not ship:** health records, EMR, telehealth, insurance, AI. Pharmacy ordering (OTC only) is built behind a flag and goes live only after legal review ([ADR 0011](adr/0011-pharmacy-ordering.md)).
 - **How it grows:** 15–30 doctors onboarded first, reviews seeded from their existing patients, then patient discovery opens. Growth comes from doctor-to-doctor referral and pharmacy/lab partners, not field sales at scale.
 - **How it makes money:** a ₹10–15 patient booking fee, a ₹300–500/month doctor subscription once value is proven, and ₹5–10k/month from 2–3 pharmacy/lab partners.
 - **How it is built:** months 1–3 run manually on WhatsApp and a spreadsheet at ₹0 build cost. The founder builds the app (React Native/Next.js + NestJS) only after the core assumptions hold.
@@ -136,7 +136,7 @@ Phase 1 has six features, and every one must work over WhatsApp and phone first.
 - QR-linked patient health record and lost-prescription retrieval (Phase 2, pending legal review)
 - EMR or clinical notes
 - Telehealth or video consults
-- Pharmacy ordering or delivery
+- Pharmacy ordering or delivery in live at Phase 1 launch (built behind a flag, OTC only; live only after the legal review in [ADR 0011](adr/0011-pharmacy-ordering.md))
 - Insurance
 - AI features (chatbots beyond simple WhatsApp menus, triage, recommendations)
 - Online consultation fee collection on behalf of the doctor (the patient pays the doctor at the clinic)
@@ -153,7 +153,7 @@ Nothing past Phase 1 starts until the pilot city hits its month-6 targets (secti
 | Phase 2 | Doctor subscription (₹300–500/month) with a dashboard: bookings, no-shows, rating trends | 60%+ of core doctors say the platform brought new patients |
 | Phase 2 | Pharmacy/lab partner referrals in-flow | 2–3 signed partners in the pilot city |
 | Phase 3 | Second city, using the pilot playbook | Pilot contribution-positive for 3 straight months |
-| Later | EMR, telehealth, pharmacy delivery, insurance, AI | Deferred; revisit only with funding or clear doctor demand |
+| Later | EMR, telehealth, insurance, AI (pharmacy ordering: see ADR 0011) | Deferred; revisit only with funding or clear doctor demand |
 
 ## 8. Go-to-market plan
 

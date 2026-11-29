@@ -80,6 +80,14 @@ const en = {
       title: 'Settings',
       description: 'Account, password, notifications and security.',
     },
+    shopProfile: {
+      title: 'Shop profile',
+      description: 'What customers see about your shop, and where it is.',
+    },
+    shopSettings: {
+      title: 'Shop settings',
+      description: 'Opening hours, delivery, pickup and payment on delivery.',
+    },
     labBookings: {
       title: 'Bookings',
       description: 'Test bookings from patients: accept, reschedule and follow each one.',
@@ -108,6 +116,10 @@ const en = {
       title: 'Dispatch',
       description: 'Pack and dispatch accepted orders and track delivery.',
     },
+    categories: {
+      title: 'Categories',
+      description: 'Group your products and choose the order patients see.',
+    },
   },
   nav: {
     dashboard: 'Dashboard',
@@ -128,7 +140,10 @@ const en = {
     reports: 'Reports',
     orders: 'Orders',
     products: 'Products and stock',
+    categories: 'Categories',
     dispatch: 'Dispatch',
+    shopProfile: 'Shop profile',
+    shopSettings: 'Shop settings',
   },
   staff: {
     title: 'Staff',
@@ -179,6 +194,15 @@ const en = {
       orders: 'Orders',
       products: 'Products and stock',
       dispatch: 'Dispatch',
+      categories: 'Categories',
+      shopProfile: 'Shop profile',
+      shopSettings: 'Shop settings: hours, delivery, pickup and payment',
+    },
+    roleLabel: 'Role',
+    role: {
+      manager: 'Manager: everything except revenue, settlements and bank details',
+      pharmacist: 'Pharmacist: orders, products and stock, categories',
+      custom: 'Custom: choose below',
     },
   },
   lab: {

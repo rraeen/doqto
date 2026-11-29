@@ -13,5 +13,6 @@ Short records of decisions that are settled for Phase 1. A story does not reopen
 | [0007](0007-no-clinical-data-phase-1.md) | No clinical data in Phase 1 | Accepted |
 | [0008](0008-payments-never-influence-reviews-or-ranking.md) | Payments can never influence reviews or ranking | Accepted |
 | [0010](0010-admin-only-review-approval.md) | Every review is approved by the Doqto team; clinics cannot moderate | Accepted |
+| [0011](0011-pharmacy-ordering.md) | Pharmacy ordering: OTC only, restricted schedules blocked, licence checks; legal review before live | Proposed |
 
 Format: Context, Decision, Consequences, and When to revisit. Keep each under a page.

@@ -37,6 +37,9 @@ const p = (name: string, en: string, hi = en): TemplateParam => ({ name, sample:
 const doctor = p('doctorName', 'Anil Sharma', 'अनिल शर्मा');
 const clinic = p('clinicName', 'Sharma Clinic, Civil Lines', 'शर्मा क्लिनिक, सिविल लाइन्स');
 const statusLink = p('liveStatusLink', 'https://doqto.in/a/7Kp2Qx');
+const orderNumber = p('orderNumber', 'PH-20261128-4821');
+const shopName = p('shopName', 'Sharma Medical Store', 'शर्मा मेडिकल स्टोर');
+const amount = p('amountRupees', '350');
 
 /**
  * Authentication templates use Meta's fixed wording (Meta writes the text,
@@ -209,6 +212,112 @@ export const WHATSAPP_TEMPLATES = {
       hi: 'डॉ. {{1}} ने आपके रिव्यू का जवाब दिया है।\n\nजवाब पढ़ें: {{2}}\n\nDoqto',
     },
     footer: STOP_FOOTER,
+  },
+
+  // ---- Pharmacy orders (PH-54). Order number, shop name and amounts only: never a medicine name,
+  // an address, a phone number or the delivery code (ADR 0011). To be submitted for approval.
+
+  pharmacy_order_accepted: {
+    bspName: 'doqto_pharmacy_order_accepted',
+    category: 'UTILITY',
+    trigger: 'The shop accepts a paid pharmacy order (PH-46).',
+    params: [orderNumber, shopName],
+    body: {
+      en: 'Your order {{1}} from {{2}} has been accepted. The shop is getting it ready.\n\nDoqto',
+      hi: 'आपका ऑर्डर {{1}} ({{2}} से) स्वीकार कर लिया गया है। दुकान उसे तैयार कर रही है।\n\nDoqto',
+    },
+  },
+
+  pharmacy_order_rejected: {
+    bspName: 'doqto_pharmacy_order_rejected',
+    category: 'UTILITY',
+    trigger: 'The shop rejects a paid pharmacy order; the payment is refunded (PH-46).',
+    params: [orderNumber, shopName, amount],
+    body: {
+      en: 'Your order {{1}} could not be accepted by {{2}}. Rs {{3}} will be refunded to your original payment method.\n\nDoqto',
+      hi: 'आपका ऑर्डर {{1}} दुकान {{2}} द्वारा स्वीकार नहीं किया जा सका। Rs {{3}} आपके मूल भुगतान माध्यम में वापस किए जाएँगे।\n\nDoqto',
+    },
+  },
+
+  pharmacy_order_packed: {
+    bspName: 'doqto_pharmacy_order_packed',
+    category: 'UTILITY',
+    trigger: 'The shop marks a pharmacy order packed (PH-46).',
+    params: [orderNumber, shopName],
+    body: {
+      en: 'Your order {{1}} from {{2}} is packed and waiting for Doqto delivery.\n\nDoqto',
+      hi: 'आपका ऑर्डर {{1}} ({{2}} से) पैक हो गया है और Doqto डिलीवरी का इंतज़ार कर रहा है।\n\nDoqto',
+    },
+  },
+
+  pharmacy_order_out_for_delivery: {
+    bspName: 'doqto_pharmacy_order_out_for_delivery',
+    category: 'UTILITY',
+    trigger:
+      'Doqto delivery takes a pharmacy order out for delivery (PH-50). Never carries the code.',
+    params: [orderNumber],
+    body: {
+      en: 'Your order {{1}} is out for delivery.\n\nOpen the Doqto app to see your delivery code. Tell it to the delivery person only when you have your order in hand.\n\nDoqto',
+      hi: 'आपका ऑर्डर {{1}} डिलीवरी के लिए निकल चुका है।\n\nडिलीवरी कोड देखने के लिए Doqto ऐप खोलें। कोड डिलीवरी करने वाले को तभी बताएँ जब ऑर्डर आपके हाथ में हो।\n\nDoqto',
+    },
+  },
+
+  pharmacy_order_delivered: {
+    bspName: 'doqto_pharmacy_order_delivered',
+    category: 'UTILITY',
+    trigger: 'Doqto delivery marks a pharmacy order delivered with the delivery code (PH-50).',
+    params: [orderNumber, shopName],
+    body: {
+      en: 'Your order {{1}} from {{2}} has been delivered.\n\nIf something is wrong, report a problem in the Doqto app within 48 hours.\n\nDoqto',
+      hi: 'आपका ऑर्डर {{1}} ({{2}} से) पहुँचा दिया गया है।\n\nकुछ गड़बड़ हो तो 48 घंटे के भीतर Doqto ऐप में "समस्या बताएँ" से सूचित करें।\n\nDoqto',
+    },
+  },
+
+  pharmacy_order_refunded: {
+    bspName: 'doqto_pharmacy_order_refunded',
+    category: 'UTILITY',
+    trigger:
+      'A refund of a pharmacy order is made: cancel, items unavailable, or a support decision (PH-44, PH-51).',
+    params: [orderNumber, amount],
+    body: {
+      en: 'Your order {{1}}: Rs {{2}} is being returned to you. It usually reaches your account within 5 to 7 working days.\n\nDoqto',
+      hi: 'आपका ऑर्डर {{1}}: Rs {{2}} आपको लौटाए जा रहे हैं। यह आम तौर पर 5 से 7 कार्यदिवस में आपके खाते में पहुँच जाता है।\n\nDoqto',
+    },
+  },
+
+  pharmacy_items_unavailable: {
+    bspName: 'doqto_pharmacy_items_unavailable',
+    category: 'UTILITY',
+    trigger:
+      'The shop marks items of an accepted order unavailable; the patient must answer (PH-51).',
+    params: [orderNumber, shopName],
+    body: {
+      en: 'Some items in your order {{1}} from {{2}} are unavailable.\n\nOpen the Doqto app within 15 minutes to accept the rest of the order or cancel it.\n\nDoqto',
+      hi: 'आपके ऑर्डर {{1}} ({{2}} से) की कुछ चीज़ें उपलब्ध नहीं हैं।\n\nबाकी ऑर्डर स्वीकार करने या रद्द करने के लिए 15 मिनट के भीतर Doqto ऐप खोलें।\n\nDoqto',
+    },
+  },
+
+  pharmacy_partial_fill_timed_out: {
+    bspName: 'doqto_pharmacy_partial_fill_timed_out',
+    category: 'UTILITY',
+    trigger:
+      'The patient did not answer about unavailable items in time; the order is cancelled (PH-51).',
+    params: [orderNumber, amount],
+    body: {
+      en: 'We did not hear from you about the unavailable items in order {{1}}, so it was cancelled. Rs {{2}} will be refunded to your original payment method.\n\nDoqto',
+      hi: 'ऑर्डर {{1}} की अनुपलब्ध चीज़ों पर आपका जवाब नहीं मिला, इसलिए ऑर्डर रद्द कर दिया गया। Rs {{2}} आपके मूल भुगतान माध्यम में वापस किए जाएँगे।\n\nDoqto',
+    },
+  },
+
+  pharmacy_dispute_resolved: {
+    bspName: 'doqto_pharmacy_dispute_resolved',
+    category: 'UTILITY',
+    trigger: 'Doqto support closes a problem report on a pharmacy order (PH-51).',
+    params: [orderNumber],
+    body: {
+      en: 'Doqto support has looked at your report about order {{1}}. Open the Doqto app to see the outcome.\n\nDoqto',
+      hi: 'आपके ऑर्डर {{1}} की शिकायत पर Doqto सहायता ने विचार कर लिया है। नतीजा देखने के लिए Doqto ऐप खोलें।\n\nDoqto',
+    },
   },
 } as const satisfies Record<string, TemplateDefinition>;
 

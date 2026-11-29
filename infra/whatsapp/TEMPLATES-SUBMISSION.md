@@ -825,6 +825,496 @@ Doqto
 अपडेट बंद करने के लिए STOP लिखें
 ```
 
+## doqto_pharmacy_order_accepted
+
+- Category: **UTILITY**
+- Code keys: `pharmacy_order_accepted`
+- Sent when: The shop accepts a paid pharmacy order (PH-46).
+
+### English (en)
+
+Body:
+
+```
+Your order {{1}} from {{2}} has been accepted. The shop is getting it ready.
+
+Doqto
+```
+
+Samples:
+
+1. orderNumber: PH-20261128-4821
+2. shopName: Sharma Medical Store
+
+Preview:
+
+```
+Your order PH-20261128-4821 from Sharma Medical Store has been accepted. The shop is getting it ready.
+
+Doqto
+```
+
+### Hindi (hi)
+
+Body:
+
+```
+आपका ऑर्डर {{1}} ({{2}} से) स्वीकार कर लिया गया है। दुकान उसे तैयार कर रही है।
+
+Doqto
+```
+
+Samples:
+
+1. orderNumber: PH-20261128-4821
+2. shopName: शर्मा मेडिकल स्टोर
+
+Preview:
+
+```
+आपका ऑर्डर PH-20261128-4821 (शर्मा मेडिकल स्टोर से) स्वीकार कर लिया गया है। दुकान उसे तैयार कर रही है।
+
+Doqto
+```
+
+## doqto_pharmacy_order_rejected
+
+- Category: **UTILITY**
+- Code keys: `pharmacy_order_rejected`
+- Sent when: The shop rejects a paid pharmacy order; the payment is refunded (PH-46).
+
+### English (en)
+
+Body:
+
+```
+Your order {{1}} could not be accepted by {{2}}. Rs {{3}} will be refunded to your original payment method.
+
+Doqto
+```
+
+Samples:
+
+1. orderNumber: PH-20261128-4821
+2. shopName: Sharma Medical Store
+3. amountRupees: 350
+
+Preview:
+
+```
+Your order PH-20261128-4821 could not be accepted by Sharma Medical Store. Rs 350 will be refunded to your original payment method.
+
+Doqto
+```
+
+### Hindi (hi)
+
+Body:
+
+```
+आपका ऑर्डर {{1}} दुकान {{2}} द्वारा स्वीकार नहीं किया जा सका। Rs {{3}} आपके मूल भुगतान माध्यम में वापस किए जाएँगे।
+
+Doqto
+```
+
+Samples:
+
+1. orderNumber: PH-20261128-4821
+2. shopName: शर्मा मेडिकल स्टोर
+3. amountRupees: 350
+
+Preview:
+
+```
+आपका ऑर्डर PH-20261128-4821 दुकान शर्मा मेडिकल स्टोर द्वारा स्वीकार नहीं किया जा सका। Rs 350 आपके मूल भुगतान माध्यम में वापस किए जाएँगे।
+
+Doqto
+```
+
+## doqto_pharmacy_order_packed
+
+- Category: **UTILITY**
+- Code keys: `pharmacy_order_packed`
+- Sent when: The shop marks a pharmacy order packed (PH-46).
+
+### English (en)
+
+Body:
+
+```
+Your order {{1}} from {{2}} is packed and waiting for Doqto delivery.
+
+Doqto
+```
+
+Samples:
+
+1. orderNumber: PH-20261128-4821
+2. shopName: Sharma Medical Store
+
+Preview:
+
+```
+Your order PH-20261128-4821 from Sharma Medical Store is packed and waiting for Doqto delivery.
+
+Doqto
+```
+
+### Hindi (hi)
+
+Body:
+
+```
+आपका ऑर्डर {{1}} ({{2}} से) पैक हो गया है और Doqto डिलीवरी का इंतज़ार कर रहा है।
+
+Doqto
+```
+
+Samples:
+
+1. orderNumber: PH-20261128-4821
+2. shopName: शर्मा मेडिकल स्टोर
+
+Preview:
+
+```
+आपका ऑर्डर PH-20261128-4821 (शर्मा मेडिकल स्टोर से) पैक हो गया है और Doqto डिलीवरी का इंतज़ार कर रहा है।
+
+Doqto
+```
+
+## doqto_pharmacy_order_out_for_delivery
+
+- Category: **UTILITY**
+- Code keys: `pharmacy_order_out_for_delivery`
+- Sent when: Doqto delivery takes a pharmacy order out for delivery (PH-50). Never carries the code.
+
+### English (en)
+
+Body:
+
+```
+Your order {{1}} is out for delivery.
+
+Open the Doqto app to see your delivery code. Tell it to the delivery person only when you have your order in hand.
+
+Doqto
+```
+
+Samples:
+
+1. orderNumber: PH-20261128-4821
+
+Preview:
+
+```
+Your order PH-20261128-4821 is out for delivery.
+
+Open the Doqto app to see your delivery code. Tell it to the delivery person only when you have your order in hand.
+
+Doqto
+```
+
+### Hindi (hi)
+
+Body:
+
+```
+आपका ऑर्डर {{1}} डिलीवरी के लिए निकल चुका है।
+
+डिलीवरी कोड देखने के लिए Doqto ऐप खोलें। कोड डिलीवरी करने वाले को तभी बताएँ जब ऑर्डर आपके हाथ में हो।
+
+Doqto
+```
+
+Samples:
+
+1. orderNumber: PH-20261128-4821
+
+Preview:
+
+```
+आपका ऑर्डर PH-20261128-4821 डिलीवरी के लिए निकल चुका है।
+
+डिलीवरी कोड देखने के लिए Doqto ऐप खोलें। कोड डिलीवरी करने वाले को तभी बताएँ जब ऑर्डर आपके हाथ में हो।
+
+Doqto
+```
+
+## doqto_pharmacy_order_delivered
+
+- Category: **UTILITY**
+- Code keys: `pharmacy_order_delivered`
+- Sent when: Doqto delivery marks a pharmacy order delivered with the delivery code (PH-50).
+
+### English (en)
+
+Body:
+
+```
+Your order {{1}} from {{2}} has been delivered.
+
+If something is wrong, report a problem in the Doqto app within 48 hours.
+
+Doqto
+```
+
+Samples:
+
+1. orderNumber: PH-20261128-4821
+2. shopName: Sharma Medical Store
+
+Preview:
+
+```
+Your order PH-20261128-4821 from Sharma Medical Store has been delivered.
+
+If something is wrong, report a problem in the Doqto app within 48 hours.
+
+Doqto
+```
+
+### Hindi (hi)
+
+Body:
+
+```
+आपका ऑर्डर {{1}} ({{2}} से) पहुँचा दिया गया है।
+
+कुछ गड़बड़ हो तो 48 घंटे के भीतर Doqto ऐप में "समस्या बताएँ" से सूचित करें।
+
+Doqto
+```
+
+Samples:
+
+1. orderNumber: PH-20261128-4821
+2. shopName: शर्मा मेडिकल स्टोर
+
+Preview:
+
+```
+आपका ऑर्डर PH-20261128-4821 (शर्मा मेडिकल स्टोर से) पहुँचा दिया गया है।
+
+कुछ गड़बड़ हो तो 48 घंटे के भीतर Doqto ऐप में "समस्या बताएँ" से सूचित करें।
+
+Doqto
+```
+
+## doqto_pharmacy_order_refunded
+
+- Category: **UTILITY**
+- Code keys: `pharmacy_order_refunded`
+- Sent when: A refund of a pharmacy order is made: cancel, items unavailable, or a support decision (PH-44, PH-51).
+
+### English (en)
+
+Body:
+
+```
+Your order {{1}}: Rs {{2}} is being returned to you. It usually reaches your account within 5 to 7 working days.
+
+Doqto
+```
+
+Samples:
+
+1. orderNumber: PH-20261128-4821
+2. amountRupees: 350
+
+Preview:
+
+```
+Your order PH-20261128-4821: Rs 350 is being returned to you. It usually reaches your account within 5 to 7 working days.
+
+Doqto
+```
+
+### Hindi (hi)
+
+Body:
+
+```
+आपका ऑर्डर {{1}}: Rs {{2}} आपको लौटाए जा रहे हैं। यह आम तौर पर 5 से 7 कार्यदिवस में आपके खाते में पहुँच जाता है।
+
+Doqto
+```
+
+Samples:
+
+1. orderNumber: PH-20261128-4821
+2. amountRupees: 350
+
+Preview:
+
+```
+आपका ऑर्डर PH-20261128-4821: Rs 350 आपको लौटाए जा रहे हैं। यह आम तौर पर 5 से 7 कार्यदिवस में आपके खाते में पहुँच जाता है।
+
+Doqto
+```
+
+## doqto_pharmacy_items_unavailable
+
+- Category: **UTILITY**
+- Code keys: `pharmacy_items_unavailable`
+- Sent when: The shop marks items of an accepted order unavailable; the patient must answer (PH-51).
+
+### English (en)
+
+Body:
+
+```
+Some items in your order {{1}} from {{2}} are unavailable.
+
+Open the Doqto app within 15 minutes to accept the rest of the order or cancel it.
+
+Doqto
+```
+
+Samples:
+
+1. orderNumber: PH-20261128-4821
+2. shopName: Sharma Medical Store
+
+Preview:
+
+```
+Some items in your order PH-20261128-4821 from Sharma Medical Store are unavailable.
+
+Open the Doqto app within 15 minutes to accept the rest of the order or cancel it.
+
+Doqto
+```
+
+### Hindi (hi)
+
+Body:
+
+```
+आपके ऑर्डर {{1}} ({{2}} से) की कुछ चीज़ें उपलब्ध नहीं हैं।
+
+बाकी ऑर्डर स्वीकार करने या रद्द करने के लिए 15 मिनट के भीतर Doqto ऐप खोलें।
+
+Doqto
+```
+
+Samples:
+
+1. orderNumber: PH-20261128-4821
+2. shopName: शर्मा मेडिकल स्टोर
+
+Preview:
+
+```
+आपके ऑर्डर PH-20261128-4821 (शर्मा मेडिकल स्टोर से) की कुछ चीज़ें उपलब्ध नहीं हैं।
+
+बाकी ऑर्डर स्वीकार करने या रद्द करने के लिए 15 मिनट के भीतर Doqto ऐप खोलें।
+
+Doqto
+```
+
+## doqto_pharmacy_partial_fill_timed_out
+
+- Category: **UTILITY**
+- Code keys: `pharmacy_partial_fill_timed_out`
+- Sent when: The patient did not answer about unavailable items in time; the order is cancelled (PH-51).
+
+### English (en)
+
+Body:
+
+```
+We did not hear from you about the unavailable items in order {{1}}, so it was cancelled. Rs {{2}} will be refunded to your original payment method.
+
+Doqto
+```
+
+Samples:
+
+1. orderNumber: PH-20261128-4821
+2. amountRupees: 350
+
+Preview:
+
+```
+We did not hear from you about the unavailable items in order PH-20261128-4821, so it was cancelled. Rs 350 will be refunded to your original payment method.
+
+Doqto
+```
+
+### Hindi (hi)
+
+Body:
+
+```
+ऑर्डर {{1}} की अनुपलब्ध चीज़ों पर आपका जवाब नहीं मिला, इसलिए ऑर्डर रद्द कर दिया गया। Rs {{2}} आपके मूल भुगतान माध्यम में वापस किए जाएँगे।
+
+Doqto
+```
+
+Samples:
+
+1. orderNumber: PH-20261128-4821
+2. amountRupees: 350
+
+Preview:
+
+```
+ऑर्डर PH-20261128-4821 की अनुपलब्ध चीज़ों पर आपका जवाब नहीं मिला, इसलिए ऑर्डर रद्द कर दिया गया। Rs 350 आपके मूल भुगतान माध्यम में वापस किए जाएँगे।
+
+Doqto
+```
+
+## doqto_pharmacy_dispute_resolved
+
+- Category: **UTILITY**
+- Code keys: `pharmacy_dispute_resolved`
+- Sent when: Doqto support closes a problem report on a pharmacy order (PH-51).
+
+### English (en)
+
+Body:
+
+```
+Doqto support has looked at your report about order {{1}}. Open the Doqto app to see the outcome.
+
+Doqto
+```
+
+Samples:
+
+1. orderNumber: PH-20261128-4821
+
+Preview:
+
+```
+Doqto support has looked at your report about order PH-20261128-4821. Open the Doqto app to see the outcome.
+
+Doqto
+```
+
+### Hindi (hi)
+
+Body:
+
+```
+आपके ऑर्डर {{1}} की शिकायत पर Doqto सहायता ने विचार कर लिया है। नतीजा देखने के लिए Doqto ऐप खोलें।
+
+Doqto
+```
+
+Samples:
+
+1. orderNumber: PH-20261128-4821
+
+Preview:
+
+```
+आपके ऑर्डर PH-20261128-4821 की शिकायत पर Doqto सहायता ने विचार कर लिया है। नतीजा देखने के लिए Doqto ऐप खोलें।
+
+Doqto
+```
+
 ## Keywords the webhook handles (INT-10)
 
 Patients can reply **STATUS** (today's doctor status), **CANCEL** (starts a cancel confirmation) and **STOP** (turns off non-OTP WhatsApp updates; sets `whatsappOptIn: false`). Replies within 24 hours of the patient writing in are session messages and need no template.

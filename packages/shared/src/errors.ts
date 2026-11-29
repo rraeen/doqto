@@ -12,6 +12,11 @@ export const ERROR_CODES = [
   'NOT_FOUND', // 404
   'CONFLICT', // 409: generic conflict
   'SLOT_TAKEN', // 409: the slot was booked by someone else (sprint 5)
+  'OUT_OF_STOCK', // 409: a pharmacy checkout line has too little stock; `details.items` (PH-40)
+  'PRICE_CHANGED', // 409: the pharmacy total changed since it was shown; `details.newTotalPaise`, `details.bill`
+  'NOT_SERVICEABLE', // 409: the shop does not deliver here (or has no pickup); `details.reason`
+  'BELOW_MINIMUM', // 409: the order is under the shop's minimum; `details.amountToMinimumPaise`
+  'SHOP_CLOSED', // 409: the shop is closed and takes no new orders
   'RATE_LIMITED', // 429: `details.retryAfterSeconds` when known
   'OTP_INVALID', // 400: wrong code; `details.attemptsLeft`
   'OTP_EXPIRED', // 400: no live OTP for this phone (expired, never requested, or already used)

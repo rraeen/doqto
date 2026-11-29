@@ -82,6 +82,14 @@ const hi: Messages = {
       title: 'सेटिंग्स',
       description: 'खाता, पासवर्ड, सूचनाएँ और सुरक्षा।',
     },
+    shopProfile: {
+      title: 'दुकान की प्रोफ़ाइल',
+      description: 'ग्राहक आपकी दुकान के बारे में क्या देखते हैं, और वह कहाँ है।',
+    },
+    shopSettings: {
+      title: 'दुकान की सेटिंग',
+      description: 'खुलने का समय, डिलीवरी, पिकअप और डिलीवरी पर भुगतान।',
+    },
     labBookings: {
       title: 'बुकिंग',
       description: 'मरीज़ों की टेस्ट बुकिंग: स्वीकार करें, समय बदलें और हर एक को देखें।',
@@ -110,6 +118,10 @@ const hi: Messages = {
       title: 'डिस्पैच',
       description: 'स्वीकार किए ऑर्डर पैक करके भेजें और डिलीवरी ट्रैक करें।',
     },
+    categories: {
+      title: 'श्रेणियाँ',
+      description: 'अपने प्रोडक्ट समूहों में रखें और मरीज़ों को दिखने का क्रम चुनें।',
+    },
   },
   nav: {
     dashboard: 'डैशबोर्ड',
@@ -130,7 +142,10 @@ const hi: Messages = {
     reports: 'रिपोर्ट',
     orders: 'ऑर्डर',
     products: 'प्रोडक्ट और स्टॉक',
+    categories: 'श्रेणियाँ',
     dispatch: 'डिस्पैच',
+    shopProfile: 'दुकान की प्रोफ़ाइल',
+    shopSettings: 'दुकान की सेटिंग',
   },
   staff: {
     title: 'स्टाफ',
@@ -182,6 +197,15 @@ const hi: Messages = {
       orders: 'ऑर्डर',
       products: 'प्रोडक्ट और स्टॉक',
       dispatch: 'डिस्पैच',
+      categories: 'श्रेणियाँ',
+      shopProfile: 'दुकान की प्रोफ़ाइल',
+      shopSettings: 'दुकान की सेटिंग: समय, डिलीवरी, पिकअप और भुगतान',
+    },
+    roleLabel: 'भूमिका',
+    role: {
+      manager: 'मैनेजर: आय, निपटान और बैंक विवरण को छोड़कर सब कुछ',
+      pharmacist: 'फ़ार्मासिस्ट: ऑर्डर, उत्पाद और स्टॉक, श्रेणियाँ',
+      custom: 'अपनी पसंद: नीचे चुनें',
     },
   },
   lab: {

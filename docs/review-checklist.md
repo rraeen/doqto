@@ -109,3 +109,18 @@ Review note template: `docs/reviews/_template.md`.
 - [ ] Swagger and `CONTRACT.md` reflect the change.
 - [ ] `.env.example` lists any new variable with a comment.
 - [ ] Anything a later story or Raunak must know is in the owner's status file or an ADR, not only in code comments.
+
+## N. Pharmacy module (stories under `apps/api/src/pharmacy/**` and pharmacy screens; [ADR 0011](adr/0011-pharmacy-ordering.md))
+
+Apply on top of sections A to M for any pharmacy story. Until ADR 0011 is Accepted and counsel has reviewed it, these rules apply to code behind `PHARMACY_ENABLED` and the flag stays off in live.
+
+- [ ] **Server-side totals:** items, GST, delivery fee and total are computed on the server; client-sent totals and prices are ignored (a tampering test exists). A changed price returns `PRICE_CHANGED` with the new total instead of charging. The order stores a price and address snapshot (ADR 0011, product rules 4).
+- [ ] **Atomic stock:** stock is decremented in one `findOneAndUpdate` with `stock >= qty` at order placement and restored on cancel, reject and expiry; never below 0. A concurrent last-unit test shows exactly one order succeeds.
+- [ ] **Idempotency:** order placing takes a client idempotency key (double-click Pay creates one order); payment verify and webhook are idempotent on the payment id (replay is a no-op); expiry and refund jobs are safe to run twice. Payment captured with no order is reconcilable by gateway order id.
+- [ ] **Role 403 per route:** every pharmacy console route checks workspace membership and the staff role (owner, manager, pharmacist, delivery) on the server, not only by hiding a menu. Revenue, settlements and bank details are owner/manager only; the delivery role acts only on orders assigned to them. There is a test per role per route group (see section D).
+- [ ] **No medicine names in notifications or logs:** notification text, SMS, WhatsApp and the Demo inbox carry only the order number and status; logs and Sentry carry no item names, address or phone (extend the Pino redaction list for new fields). Delivery OTP stored as a hash only (ADR 0011, data kept and retention).
+- [ ] **Rx never purchasable:** a product with `prescriptionRequired` cannot be added to a cart or ordered. This is enforced on the server (cart and checkout), not only by hiding the button; the UI shows the "Prescription needed" notice. Schedule H, H1 and X block list rejects at product create (ADR 0011, product rules 1 and 2). No prescription upload or clinical field exists.
+- [ ] **Money in paise:** all pharmacy amounts (MRP, price, fees, ledger, settlements) are integer paise in schema, API and database; no floats; selling price is at or below MRP. Rounding is tested.
+- [ ] **Ranking boundary:** shop order uses distance and availability only; no commission or payment field in its input type; search and ranking code does not import pharmacy or payments code (ADR 0008, ADR 0011 rule 5).
+- [ ] **Licence gate:** a shop is published only after admin review of the drug licence and pharmacist registration, audit-logged (ADR 0011, rule 3).
+- [ ] **Policy copy:** returns, refund and privacy text is not published until counsel has reviewed it (ADR 0011, consequences).

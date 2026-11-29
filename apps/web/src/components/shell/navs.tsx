@@ -9,6 +9,7 @@ import {
   ListOrdered,
   Menu,
   MessageCircle,
+  Pill,
   Stethoscope,
   Star,
   Bell,
@@ -18,6 +19,7 @@ import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { useT } from '@/i18n/provider';
 import { cn } from '@/lib/cn';
+import { env } from '@/lib/env';
 import { BottomNav, isActive, TopNav, type NavItem } from './bottom-nav';
 
 function usePatientItems(): NavItem[] {
@@ -27,6 +29,8 @@ function usePatientItems(): NavItem[] {
     { href: '/appointments', label: t('nav.appointments'), icon: CalendarDays },
     { href: '/records', label: t('nav.records'), icon: FileText },
     { href: '/labs', label: t('nav.labs'), icon: FlaskConical },
+    // Only where the pharmacy is switched on (off in live until the legal review is done).
+    ...(env.pharmacyEnabled ? [{ href: '/pharmacy', label: t('nav.pharmacy'), icon: Pill }] : []),
     { href: '/consult', label: t('nav.consult'), icon: MessageCircle },
     { href: '/profile', label: t('nav.profile'), icon: UserRound },
   ];
@@ -49,7 +53,9 @@ function isConsultChatPath(pathname: string) {
 export function PatientNav() {
   const pathname = usePathname();
   // The phone bar has five places; Messages and Lab tests are reached from Home instead.
-  const items = usePatientItems().filter((item) => item.href !== '/consult' && item.href !== '/labs');
+  const items = usePatientItems().filter(
+    (item) => item.href !== '/consult' && item.href !== '/labs',
+  );
   if (isConsultChatPath(pathname)) return null;
   return <BottomNav label="Main" items={items} />;
 }

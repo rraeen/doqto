@@ -12,6 +12,7 @@ import {
   Settings,
   ShoppingBag,
   Star,
+  Tags,
   Stethoscope,
   TestTube,
   Truck,
@@ -46,7 +47,10 @@ export type AreaKey =
   | 'reports'
   | 'orders'
   | 'products'
-  | 'dispatch';
+  | 'categories'
+  | 'dispatch'
+  | 'shopProfile'
+  | 'shopSettings';
 
 export interface AreaItem {
   key: AreaKey;
@@ -169,6 +173,7 @@ export const workspaces: Record<WorkspaceType, WorkspaceConfig> = {
           { key: 'dashboard', href: '/pharmacy', icon: LayoutDashboard, phase: '3B' },
           { key: 'orders', href: '/pharmacy/orders', icon: ShoppingBag, phase: '3B' },
           { key: 'products', href: '/pharmacy/products', icon: Pill, phase: '3B' },
+          { key: 'categories', href: '/pharmacy/categories', icon: Tags, phase: '3B' },
           { key: 'dispatch', href: '/pharmacy/dispatch', icon: Truck, phase: '3B' },
         ],
       },
@@ -176,8 +181,8 @@ export const workspaces: Record<WorkspaceType, WorkspaceConfig> = {
         labelKey: 'groups.manage',
         items: [
           { key: 'staff', href: '/pharmacy/staff', icon: Users, phase: '3B' },
-          { key: 'profile', href: '/pharmacy/profile', icon: UserRound, phase: '3B' },
-          { key: 'settings', href: '/pharmacy/settings', icon: Settings, phase: '3B' },
+          { key: 'shopProfile', href: '/pharmacy/profile', icon: UserRound, phase: '3B' },
+          { key: 'shopSettings', href: '/pharmacy/settings', icon: Settings, phase: '3B' },
         ],
       },
     ],
@@ -209,7 +214,10 @@ export const AREA_PERMISSION: Record<AreaKey, string | 'owner' | null> = {
   reports: 'reports',
   orders: 'orders',
   products: 'products',
+  categories: 'categories',
   dispatch: 'dispatch',
+  shopProfile: 'shopProfile',
+  shopSettings: 'shopSettings',
 };
 
 export interface Member {

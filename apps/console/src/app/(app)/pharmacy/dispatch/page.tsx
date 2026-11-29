@@ -1,5 +1,5 @@
-import { PlannedScreen } from '@/components/planned-screen';
+import { PharmacyDispatchScreen } from '@/components/pharmacy/dispatch-board';
 
 export default function Page() {
-  return <PlannedScreen type="pharmacy" area="dispatch" />;
+  return <PharmacyDispatchScreen />;
 }

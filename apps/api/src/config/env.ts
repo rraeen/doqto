@@ -99,6 +99,15 @@ export const EnvSchema = z.object({
     .optional()
     .transform((v) => (v === undefined ? undefined : v === 'true')),
 
+  /**
+   * Pharmacy ordering (PH-02). Not cleared for live yet (legal note, ADR 0011), so it is off in live
+   * mode unless set to `true` on purpose. Unset: on in demo mode, off otherwise.
+   */
+  PHARMACY_ENABLED: z
+    .enum(['true', 'false'])
+    .optional()
+    .transform((v) => (v === undefined ? undefined : v === 'true')),
+
   /** Web Push (INT-16). All three empty means no push; generate a pair with `npx web-push generate-vapid-keys`. */
   VAPID_PUBLIC_KEY: z.string().default(''),
   VAPID_PRIVATE_KEY: z.string().default(''),

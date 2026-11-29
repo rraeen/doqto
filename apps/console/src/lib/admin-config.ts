@@ -10,6 +10,7 @@ import {
   ScrollText,
   Settings,
   Star,
+  Truck,
   Stethoscope,
   UserCog,
   type LucideIcon,
@@ -23,6 +24,7 @@ export type AreaKey =
   | 'clinics'
   | 'labs'
   | 'pharmacies'
+  | 'pharmacyOrders'
   | 'bookings'
   | 'reviews'
   | 'payments'
@@ -74,6 +76,7 @@ export const groups: { labelKey: `groups.${string}`; items: AreaItem[] }[] = [
     items: [
       { key: 'bookings', href: '/admin/bookings', icon: CalendarCheck, phase: '2D' },
       { key: 'reviews', href: '/admin/reviews', icon: Star, phase: '2D' },
+      { key: 'pharmacyOrders', href: '/admin/pharmacy-orders', icon: Truck, phase: '4' },
     ],
   },
   {

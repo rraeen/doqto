@@ -169,6 +169,254 @@ Outbox rules (TDD 6.4, 7):
 - Dedupe keys: `delay:<appointmentId>:<minutes>`, `cancel:<appointmentId>`, `turn:<appointmentId>`.
 - `GET /doctors/:id/status` (BE-23): `Cache-Control: public, s-maxage=15, max-age=15`, no personal data.
 
+## Pharmacy console (contract 6.23.0, PH-10)
+
+Schemas: `pharmacy.ts`; paths: `ENDPOINTS.consolePharmacy`. All routes are under `/console/workspaces/:id/pharmacy` and need a console session that is a member of the approved `pharmacy` service with the needed permission (`FORBIDDEN` otherwise; a service that is not approved or not a pharmacy is `FORBIDDEN`/`NOT_FOUND` as for labs). Every route may also return `UNAUTHENTICATED`. Money is integer paise (the CSV file uses rupees). Stock changes only on the server. The API is behind `PHARMACY_ENABLED`.
+
+| Method | Path | Request | Response | Errors |
+| --- | --- | --- | --- | --- |
+| GET | `/shop` | | `PharmacyShop` | `FORBIDDEN`, `NOT_FOUND` (shop not published yet) |
+| PUT | `/shop` | `PutPharmacyShopRequest` (replaces profile, hours, delivery, pickup, COD) | `PharmacyShop` | `VALIDATION_FAILED` (overlapping hours, radius <= 0 or > 50 km, radius without a map pin, neither delivery nor pickup, bad PIN code, phone or GST number), `FORBIDDEN` |
+| PUT | `/shop/open` | `SetPharmacyOpenRequest` | `PharmacyShop` | `FORBIDDEN`, `NOT_FOUND` |
+| GET | `/categories` | | `PharmacyCategoryList` (by `order`, with `productCount`) | `FORBIDDEN` |
+| POST | `/categories` | `CreatePharmacyCategoryRequest` | `PharmacyCategory` | `VALIDATION_FAILED`, `CONFLICT` (same name or `PHARMACY_CATEGORIES_MAX` reached) |
+| PUT | `/categories/order` | `ReorderPharmacyCategoriesRequest` (all ids) | `PharmacyCategoryList` | `VALIDATION_FAILED` (repeated id), `CONFLICT` (ids are not exactly the shop's categories) |
+| PATCH | `/categories/:categoryId` | `UpdatePharmacyCategoryRequest` | `PharmacyCategory` | `VALIDATION_FAILED`, `NOT_FOUND`, `CONFLICT` (name in use) |
+| DELETE | `/categories/:categoryId` | | 204 | `NOT_FOUND`, `CONFLICT` (the category still has products; hide it or move them) |
+| GET | `/products?q=&categoryId=&status=&stock=&cursor=&limit=` | `PharmacyProductListQuery` | `PharmacyProductPage` (`total` included) | `VALIDATION_FAILED` |
+| POST | `/products` | `CreatePharmacyProductRequest` (`stock` is the opening count) | `PharmacyProduct` | `VALIDATION_FAILED` (price above MRP, bad GST or HSN, restricted drug name with a clear message), `NOT_FOUND` (category), `CONFLICT` (SKU in use) |
+| GET | `/products/:productId` | | `PharmacyProduct` | `NOT_FOUND` |
+| PATCH | `/products/:productId` | `UpdatePharmacyProductRequest` (no `stock`) | `PharmacyProduct` | `VALIDATION_FAILED` (a lone price is checked against the stored other one), `NOT_FOUND`, `CONFLICT` (SKU in use) |
+| DELETE | `/products/:productId` | | 204 (hides the product; history is kept) | `NOT_FOUND` |
+| POST | `/products/:productId/images` | multipart `file` (`PHARMACY_IMAGE_MIME_TYPES`, up to `PHARMACY_IMAGE_MAX_BYTES`) | `PharmacyProduct` | `VALIDATION_FAILED` (type or size), `CONFLICT` (already `PHARMACY_PRODUCT_IMAGES_MAX` pictures), `NOT_FOUND` |
+| DELETE | `/products/:productId/images/:index` | | `PharmacyProduct` | `NOT_FOUND` |
+| POST | `/products/:productId/stock` | `AdjustPharmacyStockRequest` (`delta`, `reason`, `note`) | `PharmacyStockAdjustmentResult` | `VALIDATION_FAILED` (delta 0, wrong sign for the reason, unknown reason), `CONFLICT` (stock would go below 0; `details.stock` has the current count), `NOT_FOUND` |
+| GET | `/products/:productId/stock-movements?cursor=&limit=` | `PharmacyStockMovementQuery` | `PharmacyStockMovementPage` (newest first) | `NOT_FOUND` |
+| GET | `/products/import/template` | | CSV file with the `PHARMACY_IMPORT_COLUMNS` header | `FORBIDDEN` |
+| POST | `/products/import` | multipart `file` (CSV, up to `PHARMACY_IMPORT_FILE_MAX_BYTES` and `PHARMACY_IMPORT_ROWS_MAX` rows) | `PharmacyImportResult` (valid rows saved, invalid skipped; same SKU updates, no duplicates) | `VALIDATION_FAILED` (not a CSV, too big, too many rows, wrong header) |
+
+Rules: `pricePaise <= mrpPaise`; a product with `prescriptionRequired: true` is listed but not sold online yet; `outOfStock` and `lowStock` are set by the server (`stock` 0, and `stock <= lowStockAt`); a closed shop (`isOpen: false`) takes no new orders whatever its hours say.
+
+## Pharmacy: browse and cart (contract 6.24.0, PH-30)
+
+Schemas: `pharmacy-public.ts`; paths: `ENDPOINTS.pharmacies`, `pharmacyProduct`, `myPharmacyCart*`. Behind `PHARMACY_ENABLED` (off: `NOT_FOUND`). Money is integer paise and prices include GST. **ADR 0008:** no public shape carries a commission, a payment or a boost, and the shop list has no `sort`: shops are ordered by distance (those without a pin after, then by name), so a shop cannot pay for position. An unknown query key is `VALIDATION_FAILED`. Prescription-only products are listed and shown but cannot be added to a cart.
+
+| Method | Path | Request | Response | Errors |
+| --- | --- | --- | --- | --- |
+| GET | `/pharmacies?city=&near=&radiusKm=&pincode=&q=&openNow=&cursor=&limit=` | `PharmacySearchQuery` (public) | `PharmacyShopList` (published shops; `open`, `distanceKm`, `deliveryFeePaise`, `etaMinutes`, `deliversToYou`) | `VALIDATION_FAILED` (bad `near`, `pincode`, unknown key) |
+| GET | `/pharmacies/:slug` | | `PharmacyShopPage` (card plus about, hours, licence number, categories with visible products) | `NOT_FOUND` (unknown or unpublished) |
+| GET | `/pharmacies/:slug/products?category=&q=&inStock=&cursor=&limit=` | `PharmacyProductsQuery` | `PharmacyProductCardPage` (`total` included; hidden and inactive products never returned) | `VALIDATION_FAILED`, `NOT_FOUND` (shop) |
+| GET | `/pharmacy-products/:id` | | `PharmacyProductDetail` | `NOT_FOUND` (hidden, inactive or unpublished shop) |
+| GET | `/me/pharmacy-cart?fulfilment=` | `PharmacyCartQuery` (`delivery` default, or `pickup`) | `PharmacyCart` (price and stock re-checked on this read) | `UNAUTHENTICATED`, `VALIDATION_FAILED` |
+| PUT | `/me/pharmacy-cart` | `PutPharmacyCartRequest` (`shopSlug`, `items`, `replace`) | `PharmacyCart` | `UNAUTHENTICATED`, `VALIDATION_FAILED` (repeated product, product of another shop), `NOT_FOUND` (shop or product), `CONFLICT` (see below) |
+| DELETE | `/me/pharmacy-cart` | | `PharmacyCart` (empty; safe to repeat) | `UNAUTHENTICATED` |
+| POST | `/me/pharmacy-cart/items` | `AddPharmacyCartItemRequest` (`productId`, `qty` default 1, `replace` default false; adds to the quantity) | `PharmacyCart` | `UNAUTHENTICATED`, `VALIDATION_FAILED`, `NOT_FOUND` (product), `CONFLICT` |
+| PATCH | `/me/pharmacy-cart/items/:productId` | `UpdatePharmacyCartItemRequest` (`qty` 1 to `PHARMACY_CART_LINE_QTY_MAX`) | `PharmacyCart` | `UNAUTHENTICATED`, `VALIDATION_FAILED`, `NOT_FOUND` (not in the cart), `CONFLICT` (`not_enough_stock`) |
+| DELETE | `/me/pharmacy-cart/items/:productId` | | `PharmacyCart` (an unknown line is not an error) | `UNAUTHENTICATED` |
+
+**Cart conflicts.** A cart change that cannot go through is `CONFLICT` (409) with `error.details` = `PharmacyCartConflictDetails`; the client branches on `details.reason`: `different_shop` (the cart holds another shop; `currentShop`, `requestedShop` and `currentItemCount` let the client ask "replace your cart?", then send the same request again with `replace: true`), `prescription_required`, `not_enough_stock` (`availableQty`, `productId`), `unavailable` (hidden, removed or out of stock), `shop_unavailable` (shop not published).
+
+**Cart read.** `shop` is `null` for an empty cart. Each line is priced at today's price and has `availableQty` and an `issue` (`out_of_stock`, `not_enough_stock`, `unavailable`, `prescription_required`, else `null`); lines with an issue stay in the cart but are left out of `bill`. `bill` has `itemsPaise`, `deliveryFeePaise` (0 when free or for pickup), `gstIncludedPaise` (inside the items, never added), `totalPaise = itemsPaise + deliveryFeePaise`, `mrpTotalPaise`, and the hints `amountToFreeDeliveryPaise` and `amountToMinimumPaise`. `blockers` lists what stops checkout (`empty`, `unavailable_items`, `below_minimum`, `shop_closed`, `delivery_off`); `canCheckout` is true when it is empty. The server's totals are the truth: `computePharmacyBill`, `pharmacyGstIncludedPaise` and `pharmacyDiscountPercent` are exported so the API and the mocks use the same rules.
+
+## Pharmacy: admin review and takedown (contract 6.26.0, PH-23)
+
+Schemas: `pharmacy-admin.ts`; paths: `ENDPOINTS.platform.pharmacies`, `pharmacy`, `pharmacyProducts`, `pharmacyProductHide`. Every route needs the admin role (`PlatformAuthGuard`; a provider or a patient is `FORBIDDEN`/`UNAUTHENTICATED`) and is behind `PHARMACY_ENABLED`. The application itself is reviewed with the existing `/platform/applications` routes: its detail already carries the drug licence number and validity, the pharmacist name and registration number, the GST number and the address, and approving or sending it back publishes or unlists the shop (PH-12) and is audit-logged. Nothing there changes.
+
+| Method | Path | Request | Response | Errors |
+| --- | --- | --- | --- | --- |
+| GET | `/platform/pharmacies?status=` | `status` is a unit status (default: all submitted) | `AdminPharmacyList` | `VALIDATION_FAILED`, `FORBIDDEN` |
+| GET | `/platform/pharmacies/:unitId` | | `AdminPharmacyDetail` (shop address, GST, licence number and document, pharmacist registration, licence end date, counts) | `NOT_FOUND`, `FORBIDDEN` |
+| GET | `/platform/pharmacies/:unitId/products?q=&hidden=&cursor=&limit=` | `AdminPharmacyProductsQuery` | `AdminPharmacyProductPage` (every product of the shop, hidden ones included, with `visible` and `hidden`) | `VALIDATION_FAILED`, `NOT_FOUND`, `FORBIDDEN` |
+| POST | `/platform/pharmacies/:unitId/products/:productId/hide` | `HidePharmacyProductRequest` (`reason`, 5 to 300 characters) | `AdminPharmacyProduct` | `VALIDATION_FAILED` (no reason), `NOT_FOUND`, `FORBIDDEN` |
+| DELETE | `/platform/pharmacies/:unitId/products/:productId/hide` | | `AdminPharmacyProduct` (restored to what it was before it was hidden; safe to repeat) | `NOT_FOUND`, `FORBIDDEN` |
+
+Rules: hiding sets the product inactive and records the reason, the time and the admin, and writes an audit entry (`pharmacy.product_hide` with the reason, `pharmacy.product_restore`; the product name is not copied into it). A hidden product disappears from the patient site, shop pages and carts at once (carts show the line as `unavailable`). The shop sees `PharmacyProduct.adminHidden` (`reason`, `at`) in its console product list and **cannot turn the product back on**: `PATCH .../products/:id` with `active: true` is `CONFLICT` while it is hidden. Hiding again replaces the reason. The shop owner is told by email with a fixed text that names no medicine (ADR 0011); a failed email never stops the takedown.
+
+## Pharmacy: addresses, orders and statuses (contract 6.27.0, PH-40)
+
+Schemas and the status table: `pharmacy-orders.ts`; paths: `ENDPOINTS.myAddresses`, `myAddress`, `myPharmacyOrders`, `consolePharmacy.order*`, `platform.pharmacyOrder*`. Behind `PHARMACY_ENABLED` (off: `NOT_FOUND`). Money is integer paise and prices include GST; the bill is `PharmacyBill` from the cart. Patient routes return only the signed-in patient's data (another patient's id is `NOT_FOUND`). Every route may also return `UNAUTHENTICATED`.
+
+**Owner decisions applied.** D3: Doqto's own team delivers. The shop accepts, rejects, packs and marks an order `dispatched` (= ready for Doqto delivery); Doqto staff (actor `doqto_delivery`, in the admin console) mark it `out_for_delivery` and `delivered` with the delivery OTP. There is no rider assignment and no shop delivery role. D4: Doqto collects all money, so the payment method is `online`; `cod` is reserved in `PharmacyPaymentMethod` but checkout answers `VALIDATION_FAILED` for it (`isPharmacyPaymentMethodEnabled`) until the owner decides. **PENDING OWNER DECISION: shop pickup.** `fulfilment: 'pickup'`, the statuses `ready_for_pickup` and `picked_up`, `pickupCode`, and the routes `orderReady` and `orderPickedUp` exist only for it and can be deleted together if pickup is dropped.
+
+### Status table
+
+Actors: `patient`, `shop`, `doqto_delivery` (Doqto staff: delivery and support), `system` (payment confirmation, expiry jobs). `canTransition(from, to, actor)` is the only rule; the server refuses everything else (`CONFLICT`, or `FORBIDDEN` for the wrong actor). A move to the same status is refused. `PHARMACY_ORDER_TRANSITIONS` is the table:
+
+| From | To | Actors |
+| --- | --- | --- |
+| `payment_pending` | `placed` | `patient` (verify call), `system` (webhook) |
+| `payment_pending` | `cancelled` | `patient`, `system` |
+| `payment_pending` | `expired` | `system` (after `PHARMACY_PAYMENT_WINDOW_MINUTES`) |
+| `placed` | `accepted` | `shop` |
+| `placed` | `rejected` | `shop` (reason) |
+| `placed` | `cancelled` | `patient`, `doqto_delivery` (support) |
+| `placed` | `expired` | `system` (shop did not answer within `PHARMACY_SHOP_RESPONSE_MINUTES`) |
+| `accepted` | `packed` | `shop` |
+| `accepted` | `cancelled` | `patient`, `shop` (reason), `doqto_delivery` |
+| `packed` | `dispatched` | `shop` (= ready for Doqto delivery) |
+| `packed` | `cancelled` | `doqto_delivery` |
+| `dispatched` | `out_for_delivery` | `doqto_delivery` (picked up from the shop) |
+| `dispatched` | `cancelled` | `doqto_delivery` |
+| `out_for_delivery` | `delivered` | `doqto_delivery`, only with the correct OTP |
+| `out_for_delivery` | `cancelled` | `doqto_delivery` (failed delivery) |
+| `packed` | `ready_for_pickup` | `shop` (**pending owner decision**) |
+| `ready_for_pickup` | `picked_up` | `shop` (**pending owner decision**) |
+| `ready_for_pickup` | `cancelled` | `shop`, `doqto_delivery` (**pending owner decision**) |
+
+Finished (no move leaves them): `rejected`, `delivered`, `cancelled`, `expired`, `picked_up`. After packing, the patient and the shop can no longer cancel; only Doqto can. Moving to `rejected`, `cancelled` or `expired` gives the stock back and, if the order was paid, starts a refund (`payment.status` `refund_pending`, then `refunded` or `refund_failed`). **Settlement:** an order counts for the shop's settlement only when `delivered` (`isPharmacySettlementEligible`; if pickup stays the owner decides whether `picked_up` counts). Every move appends to `statusHistory` with actor and time.
+
+### Patient routes
+
+| Method | Path | Request | Response | Errors |
+| --- | --- | --- | --- | --- |
+| GET | `/me/addresses` | | `PharmacyAddressList` (default first, then newest; up to `MY_ADDRESSES_MAX` = 10) | |
+| POST | `/me/addresses` | `CreatePharmacyAddressRequest` (`label`, `name`, `phone`, `line1`, `line2`, `city`, `state`, 6-digit `pincode`, optional map pin, `isDefault`) | `PharmacyAddress` (the first address is the default; `isDefault: true` makes this the only default) | `VALIDATION_FAILED`, `CONFLICT` (already 10) |
+| PATCH | `/me/addresses/:id` | `UpdatePharmacyAddressRequest` (any field) | `PharmacyAddress` | `VALIDATION_FAILED`, `NOT_FOUND` |
+| DELETE | `/me/addresses/:id` | | 204 (deleting the default makes the newest other address the default; orders keep their own copy) | `NOT_FOUND` |
+| POST | `/me/pharmacy-orders` | `CreatePharmacyOrderRequest` + header `Idempotency-Key` | `CreatePharmacyOrderResponse` (`order` in `payment_pending`, `payment` = the gateway order to pay) | see checkout errors |
+| POST | `/me/pharmacy-orders/:id/pay/verify` | `VerifyPharmacyPaymentRequest` (Razorpay result) | `PharmacyOrder` (`placed`) | `VALIDATION_FAILED` (bad signature), `NOT_FOUND`, `CONFLICT` (not payable now) |
+| POST | `/me/pharmacy-orders/:id/pay/demo` | `{}` (demo mode only) | `PharmacyOrder` | `NOT_FOUND` (live mode), `CONFLICT` |
+| POST | `/me/pharmacy-orders/:id/pay/retry` | `{}` | `CreatePharmacyOrderResponse` (the same open gateway order, or a new one after a failed payment) | `NOT_FOUND`, `CONFLICT` (not `payment_pending`, or the payment window passed) |
+| GET | `/me/pharmacy-orders?filter=&cursor=&limit=` | `PharmacyOrderListQuery` (`all`, `active`, `past`; newest first) | `PharmacyOrderPage` of `PharmacyOrderSummary` | `VALIDATION_FAILED` |
+| GET | `/me/pharmacy-orders/:id` | | `PharmacyOrder` (items, bill, address and shop copies, payment, `statusHistory`, `canCancel`) | `NOT_FOUND` |
+| POST | `/me/pharmacy-orders/:id/cancel` | `CancelPharmacyOrderRequest` (`reason` optional) | `PharmacyOrder` | `NOT_FOUND`, `CONFLICT` (already packed or finished) |
+| POST | `/me/pharmacy-orders/:id/report-problem` | `ReportPharmacyProblemRequest` (`kind`, `note`) | `PharmacyOrder` | `NOT_FOUND`, `CONFLICT` (not delivered) |
+
+**Checkout.** The server recomputes everything from the patient's cart; the only client number it reads is `expectedTotalPaise`, which it compares with its own total. Stock is taken atomically when the order is created and given back on reject, cancel and expiry. Send `Idempotency-Key` (8 to 64 of `A-Z a-z 0-9 _ -`): the same key and body returns the same answer without a second order or charge; the same key with a different body is `CONFLICT`; a missing or malformed key is `VALIDATION_FAILED`. `paymentMethod` defaults to `online`; `cod` is `VALIDATION_FAILED` for now. `fulfilment: 'delivery'` needs `addressId` (one of the patient's own, else `NOT_FOUND`); `pickup` must not send one (pending owner decision). Checkout errors (all `409` unless said): `OUT_OF_STOCK` (`details` = `PharmacyOutOfStockDetails`), `PRICE_CHANGED` (`PharmacyPriceChangedDetails`: `expectedTotalPaise`, `newTotalPaise`, `bill`; nothing is charged, the client shows the new bill and asks again), `NOT_SERVICEABLE` (`PharmacyNotServiceableDetails.reason`: `pincode_not_served`, `outside_radius`, `delivery_off`, `pickup_off`), `BELOW_MINIMUM` (`minOrderPaise`, `amountToMinimumPaise`), `SHOP_CLOSED`; an empty cart or a cart line that cannot be sold is `VALIDATION_FAILED`.
+
+**Delivery OTP.** `PharmacyOrder.deliveryOtp` (6 digits) is set only while the status is `out_for_delivery`, for the patient to read to Doqto delivery; it is `null` in every other status and never appears in the shop or admin shapes. The server stores only a hash and allows `PHARMACY_DELIVERY_OTP_ATTEMPTS` (5) wrong entries (`OTP_INVALID` with `details.attemptsLeft`), then the order is locked (`OTP_LOCKED`) for Doqto support. The code works once.
+
+### Shop routes (console)
+
+Under `/console/workspaces/:id/pharmacy`. Need the `orders` permission (owner, manager and pharmacist have it, PH-22); `FORBIDDEN` otherwise; `NOT_FOUND` for another shop's order. The shop never sees the delivery OTP or gateway ids, and has no rider routes.
+
+| Method | Path | Request | Response | Errors |
+| --- | --- | --- | --- | --- |
+| GET | `/orders?status=&q=&cursor=&limit=` | `PharmacyShopOrderListQuery` (`q`: order number or patient phone) | `PharmacyShopOrderPage` (`total` included; `respondBy` on `placed` rows) | `VALIDATION_FAILED` |
+| GET | `/orders/:orderId` | | `PharmacyShopOrder` (`actions` = the moves the table allows the shop now) | `NOT_FOUND` |
+| POST | `/orders/:orderId/accept` | `{}` | `PharmacyShopOrder` | `NOT_FOUND`, `CONFLICT` (not `placed`, or expired meanwhile) |
+| POST | `/orders/:orderId/reject` | `PharmacyReasonRequest` (`reason`, 3 to 200 characters; the patient sees it) | `PharmacyShopOrder` (refund started) | `VALIDATION_FAILED`, `NOT_FOUND`, `CONFLICT` |
+| POST | `/orders/:orderId/pack` | `{}` | `PharmacyShopOrder` | `NOT_FOUND`, `CONFLICT` (not `accepted`) |
+| POST | `/orders/:orderId/dispatch` | `{}` | `PharmacyShopOrder` (`dispatched`: ready for Doqto delivery) | `NOT_FOUND`, `CONFLICT` (not `packed`) |
+| POST | `/orders/:orderId/cancel` | `PharmacyReasonRequest` | `PharmacyShopOrder` (only from `accepted`; refund started) | `VALIDATION_FAILED`, `NOT_FOUND`, `CONFLICT` |
+| POST | `/orders/:orderId/ready` | `{}` | `PharmacyShopOrder` (**pending owner decision**: pickup only) | `NOT_FOUND`, `CONFLICT` |
+| POST | `/orders/:orderId/picked-up` | `{}` | `PharmacyShopOrder` (**pending owner decision**: pickup only) | `NOT_FOUND`, `CONFLICT` |
+
+### Doqto delivery and support routes (platform)
+
+Need a console session with the platform `admin` role (checked in the database on every request); a provider gets `FORBIDDEN`. Actor `doqto_delivery`.
+
+| Method | Path | Request | Response | Errors |
+| --- | --- | --- | --- | --- |
+| GET | `/platform/pharmacy-orders?status=&q=&cursor=&limit=` | `PharmacyAdminOrderListQuery` (`q`: number or phone) | `PharmacyAdminOrderPage` (`total`; rows carry `shopName`, `pincode`) | `VALIDATION_FAILED`, `FORBIDDEN` |
+| GET | `/platform/pharmacy-orders/:id` | | `PharmacyAdminOrder` (shop address to collect from, patient address and phone, `otpAttemptsLeft`) | `NOT_FOUND`, `FORBIDDEN` |
+| POST | `/platform/pharmacy-orders/:id/out-for-delivery` | `{}` | `PharmacyAdminOrder` | `NOT_FOUND`, `CONFLICT` (not `dispatched`), `FORBIDDEN` |
+| POST | `/platform/pharmacy-orders/:id/deliver` | `DeliverPharmacyOrderRequest` (`otp`) | `PharmacyAdminOrder` (`delivered`, settlement-eligible) | `VALIDATION_FAILED`, `OTP_INVALID`, `OTP_LOCKED`, `NOT_FOUND`, `CONFLICT` (not `out_for_delivery`), `FORBIDDEN` |
+| POST | `/platform/pharmacy-orders/:id/cancel` | `PharmacyReasonRequest` | `PharmacyAdminOrder` (failed delivery or support force-cancel; a paid order is refunded) | `VALIDATION_FAILED`, `NOT_FOUND`, `CONFLICT`, `FORBIDDEN` |
+| POST | `/platform/pharmacy-orders/:id/unlock-otp` | `PharmacyReasonRequest` | `PharmacyAdminOrder` (wrong-code counter reset; the same OTP works again) | `VALIDATION_FAILED`, `NOT_FOUND`, `CONFLICT` (not `out_for_delivery`, or not locked), `FORBIDDEN` |
+
+**Delivery OTP lock.** After `PHARMACY_DELIVERY_OTP_ATTEMPTS` (5) wrong codes `deliver` answers `OTP_LOCKED` (400, `details.attemptsLeft` 0) for that order, and a correct code is refused too until an admin calls `unlock-otp` with a reason (audit-logged). A wrong code before that is `OTP_INVALID` with `details.attemptsLeft`. A delivered order cannot be delivered again (`CONFLICT`).
+
+## Pharmacy: invoices and GST export (contract 6.30.0, PH-63)
+
+Schemas: `pharmacy-invoices.ts`; paths: `ENDPOINTS.myPharmacyOrders.invoice`, `consolePharmacy.orderInvoice`, `consolePharmacy.gstExport`. Behind `PHARMACY_ENABLED` (off: `NOT_FOUND`). A tax invoice exists only for a `delivered` order (anything earlier is `CONFLICT`). It is made on the server the first time it is asked for (or when the shop exports the month it was delivered in), and every later download is the same invoice: same number, same content.
+
+| Method | Path | Request | Response | Errors |
+| --- | --- | --- | --- | --- |
+| GET | `/me/pharmacy-orders/:id/invoice` | | `application/pdf` (attachment `invoice-<number>.pdf`) | `UNAUTHENTICATED`, `NOT_FOUND` (not the caller's order), `CONFLICT` (not delivered yet) |
+| GET | `/console/workspaces/:id/pharmacy/orders/:orderId/invoice` | | `application/pdf` | `FORBIDDEN` (no `orders` permission), `NOT_FOUND`, `CONFLICT` (not delivered yet) |
+| GET | `/console/workspaces/:id/pharmacy/gst-export?month=YYYY-MM` | `PharmacyGstExportQuery` | `text/csv` (attachment `gst-sales-<month>.csv`, columns `PHARMACY_GST_EXPORT_COLUMNS`) | `FORBIDDEN` (owner and manager only: it needs the `shopSettings` permission, which a pharmacist does not have), `VALIDATION_FAILED` (bad month) |
+
+**Invoice.** Shop name, address, GST number and drug licence number; invoice number, order number and dates; the patient's name and delivery address (as on the order); a line per item with HSN, quantity, unit price (GST included), taxable value, GST rate and GST amount; a tax summary by rate (CGST and SGST halves when the shop and the patient are in the same state, IGST otherwise); the delivery fee on its own line **with no GST** (the cart has none; to be revisited with the accountant); the total. Prices include GST, so tax is `pharmacyGstIncludedPaise(line amount, rate)` per line and the taxable value is the rest; the invoice tax is the sum of the line taxes and equals the order's `bill.gstIncludedPaise`. The HSN comes from the product when the invoice is first made and is then kept. The PDF carries no delivery code, payment ids or internal ids, and its text is Latin-1 (a character outside it, such as Devanagari, prints as `?`).
+
+**Invoice number.** `PH/<shop code>/<financial year>/<serial>` (`PHARMACY_INVOICE_NUMBER_REGEX`): the shop code is the last six characters of the pharmacy's service id, the financial year runs April to March of the **delivery date in IST**, the serial is 6 digits from 000001 per shop and year. **Guarantee:** a serial is taken only by successfully storing the invoice that carries it (unique on shop, year and serial), so a failure, a retry or a crash can never use up a number and leave a gap, and a number is never reused or given to a second order. Two requests at the same moment cannot both take the same serial: the loser retries with the next. Numbers stay consecutive as long as no invoice record is deleted (nothing in the API deletes one). Order of numbers follows when each invoice was first made, not strictly the delivery date.
+
+**GST sales CSV.** One `Invoice` row per GST rate of each invoice delivered in the month (IST), with the delivery fee in the 0% row, and one `Credit` row (negative) per refund processed in the month for a delivered order, its tax in proportion to the invoice (all of it for a refund of the whole). Amounts are rupees with two decimals; text cells starting with `=`, `+`, `-` or `@` are prefixed with `'` so a spreadsheet never runs them. Exporting makes any missing invoices of that month first (oldest delivery first), up to `PHARMACY_GST_EXPORT_MAX_INVOICES`.
+
+## Pharmacy: partial fill and problems (contract 6.31.0, PH-51)
+
+Schemas: `pharmacy-orders.ts` (partial-fill and problem shapes) and `pharmacy-cases.ts` (disputes). Behind `PHARMACY_ENABLED`. Money is integer paise. Every refund goes through one refund service: a refund is named by a key, asking again with the same key changes nothing, and the sum of refunds can never pass what the patient paid.
+
+**Partial fill (some items unavailable).** While an order is `accepted` (before packing) the shop can mark an item unavailable. The order then waits for the patient (`partialFill.status` `awaiting_patient`) and the shop cannot pack it (`CONFLICT`); the shop can mark more items in the same round, which restarts the patient's `PHARMACY_PARTIAL_FILL_WINDOW_MINUTES` (15) clock. The patient accepts or declines:
+
+- **Accept:** the server removes the marked lines (`items[].unavailable` is `true`), rebuilds the bill with the shared bill rules, gives the stock of those lines back once, and refunds the difference (key `partial-<changeId>`). The delivery fee never goes up: it stays what was charged, or drops if free delivery now applies. The shop's minimum order is not checked again (the shop started the change). Prices, GST and the delivery OTP of the kept lines do not change. The order stays `accepted`; the shop can pack it, or start another round for other lines.
+- **Decline:** the whole order is cancelled (actor `patient`), stock returns and everything paid is refunded.
+- **No answer:** after the window the system cancels the whole order the same way (history note says so; the actor shown is `patient`, because the table gives `system` no move out of `accepted`) and refunds in full.
+
+| Method | Path | Request | Response | Errors |
+| --- | --- | --- | --- | --- |
+| POST | `/console/workspaces/:id/pharmacy/orders/:orderId/unavailable` | `MarkPharmacyItemUnavailableRequest` (`productId`, optional `reason`) | `PharmacyShopOrder` (needs `orders`) | `VALIDATION_FAILED`, `FORBIDDEN`, `NOT_FOUND` (not this shop's order, or the product is not on it), `CONFLICT` (not `accepted`, already marked, or it would remove every line: reject or cancel instead) |
+| POST | `/me/pharmacy-orders/:id/partial-fill/accept` | `{}` | `PharmacyOrder` | `NOT_FOUND`, `CONFLICT` (nothing waiting for an answer) |
+| POST | `/me/pharmacy-orders/:id/partial-fill/decline` | `{}` | `PharmacyOrder` (cancelled, refunded) | `NOT_FOUND`, `CONFLICT` |
+
+`PharmacyOrder`, `PharmacyShopOrder` and `PharmacyAdminOrder` carry `partialFill` (`PharmacyPartialFill` or `null`: `changeId`, `status`, `reason`, `lines`, `requestedAt`, `respondBy` while waiting, `decidedAt`, `refundPaise`, `newTotalPaise`) and `dispute` (`PharmacyDisputeSummary` or `null`). Both are optional in the schema so older clients and mocks keep parsing.
+
+**Report a problem.** `POST /me/pharmacy-orders/:id/report-problem` (`ReportPharmacyProblemRequest`) works for a `delivered` order within `PHARMACY_PROBLEM_WINDOW_HOURS` (48, a placeholder for counsel) of delivery, else `CONFLICT`. It opens a dispute (one open dispute per order and `kind`; a second is `CONFLICT`) and answers with the order, whose `dispute` shows it. The dispute keeps the order id, the `kind` and its status only: the patient's `note` is not stored on it.
+
+| Method | Path | Request | Response | Errors |
+| --- | --- | --- | --- | --- |
+| GET | `/platform/pharmacy-disputes?status=&cursor=&limit=` | `PharmacyDisputeListQuery` | `PharmacyDisputePage` (open ones oldest first, `total`) | `VALIDATION_FAILED`, `FORBIDDEN` |
+| GET | `/platform/pharmacy-disputes/:id` | | `PharmacyDispute` | `NOT_FOUND`, `FORBIDDEN` |
+| POST | `/platform/pharmacy-disputes/:id/resolve` | `ResolvePharmacyDisputeRequest` (`outcome` `resolved`, `refunded` or `rejected`, `note`, `refundPaise` for a refund) | `PharmacyDispute` | `VALIDATION_FAILED`, `NOT_FOUND`, `CONFLICT` (already closed, or a refund above what is left), `FORBIDDEN` |
+
+Admin role only, every action audit-logged. A refund outcome refunds through the order's refund service with key `dispute-<id>`.
+
+## Pharmacy: revenue (contract 6.32.0, PH-61)
+
+Schemas: `pharmacy-revenue.ts`; path: `ENDPOINTS.consolePharmacy.revenue`. Behind `PHARMACY_ENABLED`. **Owner and manager only** (it needs the `shopSettings` permission, as the GST export does): a pharmacist, a staff member without it and a non-member get `FORBIDDEN`.
+
+| Method | Path | Request | Response | Errors |
+| --- | --- | --- | --- | --- |
+| GET | `/console/workspaces/:id/pharmacy/revenue?from=&to=&granularity=` | `PharmacyRevenueQuery` (`from`, `to` as IST `YYYY-MM-DD`, default the last 30 days; `granularity` `day` default, `week` from Monday, `month` from the 1st; at most 400 days) | `PharmacyRevenue` | `FORBIDDEN`, `VALIDATION_FAILED` (bad date, `to` before `from`, over 400 days), `UNAUTHENTICATED` |
+
+Every figure is a sum of the shop's ledger entries (PH-60), in integer paise, with positive magnitudes (`commissionPaise` and `refundsPaise` are what is taken off). D4: Doqto collects, the shop is paid after delivery, so **delivered sales, commission and the delivery fee are counted on the day the order was delivered** and **refunds on the day they were processed** (for delivered orders). `netPaise = deliveredSalesPaise - commissionPaise - refundsPaise` (the delivery fee is in no net: who gets it is an open owner point). A refund takes back the items first and the delivery fee last: the part of a refund that gave back the fee is taken off `deliveryFeesPaise` (which is therefore net of refunded fees and can be negative in a period), not off `refundsPaise`. `periods` has every period of the range, empty ones as zeros. `awaitingDelivery` is paid, undelivered orders as of now (sales minus refunds; a cancelled and refunded order counts for nothing). `payableNowPaise` is the ledger's unsettled eligible balance (`balanceEligible`); `payableNowWithDeliveryFeesPaise` adds the fees. `topProducts` (10) and `categories` come from the line snapshots of orders delivered in the range; a product's category is its current category. `ended` counts paid orders rejected, cancelled or expired in the range, with their share of all ended and delivered orders. Nothing in the response names a patient or an address.
+
+## Pharmacy: settlements (contract 6.34.0, PH-62)
+
+Schemas: `pharmacy-settlements.ts`; paths: `ENDPOINTS.platform.pharmacySettlements*` and `ENDPOINTS.consolePharmacy.settlement*`. Behind `PHARMACY_ENABLED`. D4: Doqto collects the money and pays the shop after delivery (by hand, weekly, at first). D5: commission is the shop's percentage, default 0%.
+
+**What a statement is.** For one shop and a period end (`periodTo`, an IST day), a statement takes every ledger entry that is **payable** (an order was delivered, or a refund was made after delivery) and **not settled yet** that became payable before the end of that day, and puts them on one statement. So an entry is on exactly one statement, and a refund made after a statement was settled lands on the next one as a deduction. `grossPaise` is the delivered sales, `commissionPaise` and `refundsPaise` are what is taken off, `netPaise = gross - commission - refunds`. The delivery fee is shown on its own (`deliveryFeesPaise`, less any refunded) and is in no net: who receives it is an open owner point (one switch in the API). A statement is made once per shop and period (`ST/<shop code>/<period end>`); asking again returns it (`exists`). The lines of a statement carry the order number, the kind of entry and the amount: no patient, address or medicine.
+
+**Negative balances.** If what is payable adds up to less than nothing (a refund after the last statement and no sales since), no statement is made: the result is `carried_forward` with the negative amount, the entries stay unsettled, and the next run that has sales takes them as a deduction. The shop sees the amount as a negative `payableNowPaise`.
+
+**Doqto staff** (admin role, `PlatformAuthGuard`):
+
+| Method | Path | Request | Response | Errors |
+| --- | --- | --- | --- | --- |
+| GET | `/platform/pharmacy-settlements?status=&unitId=&from=&to=&cursor=&limit=` | `AdminPharmacySettlementsQuery` | `AdminPharmacySettlementList` (`from`, `to` bound `periodTo`) | `VALIDATION_FAILED`, `FORBIDDEN` |
+| GET | `/platform/pharmacy-settlements/:id` | | `AdminPharmacySettlementDetail` (with `lines`) | `NOT_FOUND`, `FORBIDDEN` |
+| POST | `/platform/pharmacy-settlements/generate` | `GeneratePharmacySettlementRequest` | `PharmacySettlementResult` | `VALIDATION_FAILED`, `NOT_FOUND` (shop), `FORBIDDEN` |
+| POST | `/platform/pharmacy-settlements/generate-all` | `GenerateAllPharmacySettlementsRequest` | `GenerateAllPharmacySettlementsResult` (shops with nothing are only counted) | `VALIDATION_FAILED`, `FORBIDDEN` |
+| POST | `/platform/pharmacy-settlements/:id/pay` | `MarkPharmacySettlementPaidRequest` (`reference`) | `AdminPharmacySettlementDetail` | `VALIDATION_FAILED`, `NOT_FOUND`, `CONFLICT` (already paid with another reference, or the reference is used by another statement), `FORBIDDEN` |
+| GET | `/platform/pharmacy-settlements/export?status=&unitId=&from=&to=` | as the list | `text/csv` (`PHARMACY_SETTLEMENT_EXPORT_COLUMNS`, default `status=pending`) | `VALIDATION_FAILED`, `FORBIDDEN` |
+
+Marking paid needs a payout reference, writes the audit log, and cannot be undone. The same reference on the same statement again is safe and returns it; a different one is `CONFLICT`. A reference can be used on only one statement.
+
+**The shop** (owner only: it needs the `settlements` permission, which is never given to staff; a manager, a pharmacist and non-members get `FORBIDDEN`):
+
+| Method | Path | Request | Response | Errors |
+| --- | --- | --- | --- | --- |
+| GET | `/console/workspaces/:id/pharmacy/settlements?cursor=&limit=` | `CursorQuery` | `PharmacySettlementList` (with `payableNowPaise`) | `FORBIDDEN` |
+| GET | `/console/workspaces/:id/pharmacy/settlements/:settlementId` | | `PharmacySettlementDetail` | `NOT_FOUND` (another shop's statement too), `FORBIDDEN` |
+| GET | `/console/workspaces/:id/pharmacy/settlements/:settlementId/export` | | `text/csv` of the lines (order number, entry, amount in rupees, date) | `NOT_FOUND`, `FORBIDDEN` |
+
+## Pharmacy: commission and suspension (contract 6.35.0, PH-64)
+
+Schemas: `pharmacy-admin-controls.ts`; paths: `ENDPOINTS.platform.pharmacyCommission`, `pharmacyCommissionHistory`, `pharmacySuspend`, `pharmacyReinstate`. Admin role only (signed out `UNAUTHENTICATED`, a provider `FORBIDDEN`), behind `PHARMACY_ENABLED`, every action audit-logged. The disputes queue uses the routes of 6.31.0 (`/platform/pharmacy-disputes`).
+
+**Commission (owner decision D5).** A percentage per shop, from 0 to 100 with at most 2 decimals, 0 until Doqto sets it. Each change is kept in a history (percent, previous percent, who, when, note). The shop reads its current percent in its profile (`PharmacyShop.commissionPercent`, read-only) and is emailed when it changes (the email carries the percent only). A change applies only to orders **delivered after it**: the ledger takes the percent when an order is delivered and never rewrites an entry already written.
+
+**Suspension.** A suspended shop is not listed (shop list, shop page, product pages), cannot be put in a cart (the cart shows it unavailable) and checkout answers `SHOP_CLOSED`. Orders already placed finish as normal: the shop can accept, pack and dispatch, Doqto delivers, refunds, expiry and the payment webhook keep working. Approving or re-approving the application does not list a suspended shop again; only `reinstate` does. The reason is shown to the shop (console banner and shop settings, `PharmacyShop.suspension`) and to Doqto staff (`AdminPharmacyDetail.suspension`); the shop owner is also emailed (the email names no reason).
+
+| Method | Path | Request | Response | Errors |
+| --- | --- | --- | --- | --- |
+| PUT | `/platform/pharmacies/:unitId/commission` | `SetPharmacyCommissionRequest` (`percent`, optional `note`) | `PharmacyCommissionHistory` (the same value again changes nothing) | `VALIDATION_FAILED` (above 100, below 0, more than 2 decimals), `NOT_FOUND` (no published shop), `FORBIDDEN` |
+| GET | `/platform/pharmacies/:unitId/commission-history` | | `PharmacyCommissionHistory` (newest first) | `NOT_FOUND`, `FORBIDDEN` |
+| POST | `/platform/pharmacies/:unitId/suspend` | `SuspendPharmacyRequest` (`reason`, 5 to 300 characters) | `AdminPharmacyDetail` | `VALIDATION_FAILED`, `NOT_FOUND`, `CONFLICT` (already suspended), `FORBIDDEN` |
+| POST | `/platform/pharmacies/:unitId/reinstate` | `{}` | `AdminPharmacyDetail` | `NOT_FOUND`, `CONFLICT` (not suspended), `FORBIDDEN` |
+
+Additive optional fields: `PharmacyShop.suspension` (`{ at, reason }` or `null`), `AdminPharmacySummary.suspended`, `AdminPharmacyDetail.suspension` and `AdminPharmacyDetail.commissionPercent`.
+
 ## Read shapes still to be finalised
 
 | Schema | DB doc | Used by | Final in |
@@ -177,6 +425,19 @@ Outbox rules (TDD 6.4, 7):
 
 ## Changelog
 
+- **6.35.0** (2026-11-28, pharmacy commission and suspension, PH-64): `pharmacy-admin-controls.ts` (`SetPharmacyCommissionRequest`, `PharmacyCommissionChange`, `PharmacyCommissionHistory`, `SuspendPharmacyRequest`) and routes `platform.pharmacyCommission`, `pharmacyCommissionHistory`, `pharmacySuspend`, `pharmacyReinstate`. Additive optional fields: `PharmacyShop.suspension` (new `PharmacySuspension` in `pharmacy.ts`), `AdminPharmacySummary.suspended`, `AdminPharmacyDetail.suspension` and `commissionPercent`.
+- **6.34.0** (2026-11-28, pharmacy settlements, PH-62): `pharmacy-settlements.ts`, `ENDPOINTS.platform.pharmacySettlements*` and `ENDPOINTS.consolePharmacy.settlement*`: statements per shop and period from the ledger, paid with a payout reference, a CSV payout list, and the shop's own statements (owner only). Additive.
+- **6.33.0** (2026-11-28, admin order fields, PH-52): additive optional fields on the Doqto-side order: `PharmacyAdminOrder` gains `dispatchedAt`, `deliveredAt` and `otpLocked`; `PharmacyAdminOrderRow` gains `patientPhone` (for the call link, Doqto staff only), `dispatchedAt`, `deliveredAt` and `otpLocked`. The delivery OTP, its hash and the gateway and payment ids still never appear.
+- **6.32.0** (2026-11-28, pharmacy revenue, PH-61): `pharmacy-revenue.ts` and `ENDPOINTS.consolePharmacy.revenue`: sales by day, week or month from the ledger, top products, category split, ended orders, commission and what Doqto owes the shop. Owner and manager only. Additive.
+- **6.31.0** (2026-11-28, pharmacy partial fill and problems, PH-51): `pharmacy-cases.ts` (disputes) and, in `pharmacy-orders.ts`, `PharmacyPartialFill`, `PharmacyDisputeSummary`, `MarkPharmacyItemUnavailableRequest`, `PHARMACY_PROBLEM_WINDOW_HOURS`, `PHARMACY_PARTIAL_FILL_WINDOW_MINUTES`. Routes: shop `orderUnavailable`; patient `partialFillAccept` and `partialFillDecline`; platform `pharmacyDisputes`, `pharmacyDispute`, `pharmacyDisputeResolve`. Additive optional fields: `items[].unavailable`, `partialFill` and `dispute` on the patient, shop and admin order. `PHARMACY_PROBLEM_KINDS` moved up in the file (same values).
+- **6.30.0** (2026-11-28, pharmacy invoices, PH-63): `pharmacy-invoices.ts`, `ENDPOINTS.myPharmacyOrders.invoice`, `consolePharmacy.orderInvoice` and `gstExport`. A PDF tax invoice per delivered order with a gap-free number per shop and financial year, and a monthly GST sales CSV with refund credit lines. Additive.
+- **6.29.0** (2026-11-27, pharmacy fulfilment, PH-50): `ENDPOINTS.platform.pharmacyOrderUnlockOtp` and `POST /platform/pharmacy-orders/:id/unlock-otp` (`PharmacyReasonRequest`): an admin unlocks the delivery OTP after it locked at 5 wrong codes. The platform routes for list, one, out-for-delivery, deliver and cancel are now served. Additive.
+- **6.28.0** (2026-11-27, pharmacy order payment, PH-44): `ENDPOINTS.myPharmacyOrders.payRetry` and `POST /me/pharmacy-orders/:id/pay/retry` (no body; returns `CreatePharmacyOrderResponse`): a failed or abandoned online payment can be tried again while the order is `payment_pending` and inside `PHARMACY_PAYMENT_WINDOW_MINUTES`; the open gateway order is reused, a new one is made after a failed payment. A payment captured after the order expired or was cancelled is refunded automatically and never reopens the order. Additive.
+- **6.27.0** (2026-11-26, pharmacy contract v3, PH-40): `pharmacy-orders.ts`: `PHARMACY_ORDER_STATUSES`, `PHARMACY_ORDER_ACTORS` (`patient`, `shop`, `doqto_delivery`, `system`), the transition table and `canTransition`, `nextPharmacyStatuses`, `isTerminalPharmacyStatus`, `isPharmacySettlementEligible` (only `delivered`); address schemas (`/me/addresses`, up to 10, one default, 6-digit PIN code); checkout (`CreatePharmacyOrderRequest`, header `Idempotency-Key`, `online` only, `cod` reserved and refused), `PharmacyOrder` (price, address and shop copies, bill, payment, history, delivery OTP only while out for delivery), lists, patient cancel and report-problem, shop order routes (accept, reject, pack, dispatch, cancel) and Doqto delivery routes (out-for-delivery, deliver with the OTP, cancel). New error codes `OUT_OF_STOCK`, `PRICE_CHANGED`, `NOT_SERVICEABLE`, `BELOW_MINIMUM`, `SHOP_CLOSED` with typed `details`. Pickup (`ready_for_pickup`, `picked_up`, `pickupCode`, two routes) is marked pending owner decision. Additive; the routes arrive with PH-41, PH-43 to PH-46 and PH-50.
+- **6.26.0** (2026-11-26, pharmacy admin, PH-23): `pharmacy-admin.ts` and `ENDPOINTS.platform.pharmacies*`. The Doqto team lists pharmacies, reads a shop's licence, GST and pharmacist details, and hides or restores any product with a reason. `PharmacyProduct` gains an optional `adminHidden` (`reason`, `at`) for the shop's console. Additive.
+- **6.25.0** (2026-11-26, pharmacy staff roles, PH-22): `PERMISSIONS_BY_KIND.pharmacy` is now `orders`, `products` (stock and CSV import too), `categories`, `dispatch`, `shopProfile` (shop profile) and `shopSettings` (delivery, hours, pickup, cash on delivery). New `PHARMACY_ROLES` (`manager`, `pharmacist`), `PHARMACY_ROLE_PERMISSIONS` (the bundles the console offers when adding staff) and `PHARMACY_OWNER_ONLY_PERMISSIONS` (`revenue`, `settlements`, `bank`: never granted). There is no shop delivery role (Doqto delivers). Console pharmacy routes check these permissions instead of owner-only: shop `GET` any member, `PUT /shop` `shopProfile` or `shopSettings`, `PUT /shop/open` `orders` or `products`, categories `categories`, products, stock and import `products`; a missing permission is `FORBIDDEN`. Staff saved with the old three permissions keep them.
+- **6.24.0** (2026-11-26, pharmacy contract v2, PH-30): `pharmacy-public.ts`, `ENDPOINTS.pharmacies`, `pharmacyProduct`, `myPharmacyCart*`. Public shop card and page, product card and detail, shop and product search queries, the patient's cart (lines with price, availability and issue, the bill, checkout blockers), cart requests and the `CONFLICT` details a client can resolve with `replace: true`, and the shared bill rules. No commission, payment or boost field in any public shape. Additive; the routes arrive with PH-31 to PH-33.
+- **6.23.0** (2026-11-26, pharmacy contract v1, PH-10): `pharmacy.ts` and `ENDPOINTS.consolePharmacy`. Schemas and types for the shop profile, opening hours (no overlap on a day), delivery settings (PIN codes or a radius above 0, fee, free-above, minimum order, ETA, cut-off), categories, products (every field of the data model; price at most the MRP; money in paise), stock adjustments and movements, product images and the CSV import result; `applyPharmacyStockDelta` and `pharmacyStockFlags`. Additive; the routes are documented in "Pharmacy console" above and arrive with PH-13 to PH-17.
 - **6.22.0** (2026-11-15, find a doctor, complete): `GET /doctors` takes `sort` (`best` default, `nearest` needs `near`, `rating`, `fee`; there is no sort by payment and an unknown value is `400`), `maxFee` (paise), `language`, `gender`, `minExperience` (years) and `availableToday=true` (hours today and not on leave). Filters combine; every order ends on the id so pages never repeat or skip. `GET /me/favourites`, `PUT` and `DELETE /me/favourites/:doctorId` keep a patient's private list of saved doctors (up to `FAVOURITES_MAX` = 100; both writes are safe to repeat; only listed doctors can be saved; saves are never counted or used for ranking); `GET /me/export` now includes `favourites`. Public: `GET /facilities` (city, `q` by name, type, area, street, state or PIN), `GET /facilities/:slug` (the page: places, and listed doctors with active links and their titles; no review of the clinic itself) and `GET /search?q=` (hospitals and clinics, and doctors, each up to `SEARCH_GROUP_MAX`). A doctor profile's `clinics[]` may carry `facility: { slug, name }` for a place that belongs to a listed Hospital / Clinic. Fix: `ratingSummary` on search cards and profiles was copied from a database sub-document and came back without its numbers for doctors with five or more reviews.
 - **6.21.0** (2026-11-15, search to link): `GET /console/workspaces/:id/affiliations/candidates?q=` finds who this service can link with: a Hospital / Clinic gets listed doctors (by name, city, speciality or the `DR-…` ID, `Dr` in front of a name is ignored), a doctor gets listed Hospitals / Clinics (by name, area, city or state). Words narrow the result; fewer than `AFFILIATION_SEARCH_MIN` (2) characters returns nothing; at most 8 come back. Each match (`AffiliationCandidate`) carries `ref` (what to send as `doctor` or `facility` on `POST …/affiliations`) and the open link, if any (`link`, `byYou`). Same permission as creating a link. Nothing else changed.
 - **6.20.1** (2026-11-15, a doctor at several places): `GET /console/workspaces/:id/places` lists a doctor service's places (their own, then clinics they work at, `DoctorPlace[]`). The doctor's schedule (`GET/PUT .../schedule`), day sheet (`GET .../appointments`), walk-in (`POST .../appointments`), `queue/next` and `PUT .../status` take an optional `placeId` (query or body); without it they work on the doctor's own place, as before. A `placeId` that is neither the doctor's own place nor an active link is `NOT_FOUND`. Hours are set per place and never copied between them.

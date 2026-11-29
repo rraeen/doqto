@@ -13,6 +13,7 @@ import { AffiliationsService } from './affiliations.service';
 import { ConsoleAuthController } from './console-auth.controller';
 import { ConsoleAuthGuard } from './console-auth.guard';
 import { ConsoleAuthService } from './console-auth.service';
+import { PharmacyPublishingService } from '../pharmacy/pharmacy-publishing.service';
 import { PasswordService } from './password.service';
 import { StaffController } from './staff.controller';
 import { StaffService } from './staff.service';
@@ -75,6 +76,7 @@ import { WorkspacesService } from './workspaces.service';
     UnitReviewsService,
     PlatformAdminSyncService,
     UnitPublishingService,
+    PharmacyPublishingService,
     UnitScheduleService,
     ConsoleAuthGuard,
     PlatformAuthGuard,

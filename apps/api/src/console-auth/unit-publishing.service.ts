@@ -14,6 +14,7 @@ import { Clinic } from '../clinics/clinic.schema';
 import { Doctor } from '../doctors/doctor.schema';
 import { Facility } from '../facilities/facility.schema';
 import { Lab } from '../labs/lab.schema';
+import { PharmacyPublishingService } from '../pharmacy/pharmacy-publishing.service';
 import { AffiliationSyncService } from './affiliation-sync.service';
 import { computeIsListed } from '../doctors/listing';
 import { baseSlug, plainSlug, retryOnSlugConflict, uniqueSlug } from '../doctors/slug';
@@ -31,8 +32,8 @@ const list = (v: unknown): string[] =>
  * Puts an approved application on the patient site. A clinic or doctor application becomes a
  * `doctors` record (what search lists) and a `clinics` record (where they practise), linked back to
  * the unit by `unitId`. Approval again later updates those records; any other decision takes the
- * doctor off the list. A lab application becomes a `labs` record the same way. Pharmacies have no
- * patient-facing list yet.
+ * doctor off the list. A lab application becomes a `labs` record the same way, and a pharmacy a
+ * `pharmacyShops` record with its default categories (`PharmacyPublishingService`).
  */
 @Injectable()
 export class UnitPublishingService {
@@ -45,6 +46,7 @@ export class UnitPublishingService {
     @InjectModel(Facility.name) private readonly facilities: Model<Facility>,
     private readonly config: AppConfig,
     private readonly links: AffiliationSyncService,
+    private readonly pharmacies: PharmacyPublishingService,
   ) {}
 
   /**
@@ -52,7 +54,6 @@ export class UnitPublishingService {
    * that lacks something the patient listing needs is sent back for changes instead of approved.
    */
   assertPublishable(unit: Pick<UnitDocument, 'kind' | 'profile'>): void {
-    if (unit.kind === 'pharmacy') return;
     const res = checkUnitProfile(unit.kind, unit.profile ?? {});
     if (!res.ok) {
       throw new AppException(
@@ -69,6 +70,11 @@ export class UnitPublishingService {
     if (unit.kind === 'lab') {
       if (unit.status === 'verified') await this.publishLab(unit);
       else await this.unpublishLab(unit);
+      return;
+    }
+    if (unit.kind === 'pharmacy') {
+      if (unit.status === 'verified') await this.pharmacies.publish(unit, ownerAccountId);
+      else await this.pharmacies.unpublish(unit);
       return;
     }
     if (unit.kind === 'facility') {

@@ -22,10 +22,19 @@ export * from './records';
 export * from './schedules';
 export * from './clinic-console';
 export * from './labs';
+export * from './pharmacy';
+export * from './pharmacy-public';
+export * from './pharmacy-admin';
+export * from './pharmacy-admin-controls';
+export * from './pharmacy-orders';
+export * from './pharmacy-cases';
+export * from './pharmacy-invoices';
+export * from './pharmacy-revenue';
+export * from './pharmacy-settlements';
 export * from './chat';
 export * from './profile-change';
 export * from './notifications';
 export * from './endpoints';
 
 /** Contract version. Bumped by BE with every contract story (v0 = BE-02). */
-export const CONTRACT_VERSION = '6.22.0';
+export const CONTRACT_VERSION = '6.35.0';

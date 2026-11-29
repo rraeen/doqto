@@ -1,5 +1,5 @@
-import { PlannedScreen } from '@/components/planned-screen';
+import { ShopProfileScreen } from '@/components/pharmacy/shop-profile-screen';
 
 export default function Page() {
-  return <PlannedScreen type="pharmacy" area="profile" />;
+  return <ShopProfileScreen />;
 }

@@ -30,3 +30,5 @@ export const chatsApi = lazyModule(() => import('./chats'));
 export const labsApi = lazyModule(() => import('./labs'));
 export const facilitiesApi = lazyModule(() => import('./facilities'));
 export const favouritesApi = lazyModule(() => import('./favourites'));
+export const pharmacyApi = lazyModule(() => import('./pharmacy'));
+export const pharmacyOrdersApi = lazyModule(() => import('./pharmacy-orders'));

@@ -173,9 +173,25 @@ export const PERMISSIONS_BY_KIND = {
   doctor: ['appointments', 'queue', 'messages', 'schedule', 'reviews'],
   facility: ['frontdesk', 'doctors', 'reviews'],
   lab: ['bookings', 'catalogue', 'collection', 'reports'],
-  pharmacy: ['orders', 'products', 'dispatch'],
+  // Stock and CSV import belong to `products`. The shop has no delivery role: Doqto delivers.
+  pharmacy: ['orders', 'products', 'categories', 'dispatch', 'shopProfile', 'shopSettings'],
 } as const satisfies Record<WorkspaceType, readonly string[]>;
 export type StaffPermission = (typeof PERMISSIONS_BY_KIND)[WorkspaceType][number];
+
+/**
+ * Pharmacy roles (PH-22) are bundles of the permissions above, for the owner to pick when adding
+ * staff. The owner holds everything. A manager has every permission an owner can hand out; a
+ * pharmacist works orders, products (with stock and import) and categories. Revenue, settlements and
+ * bank details are the owner's alone: they are never granted, so they are not in the lists above.
+ */
+export const PHARMACY_ROLES = ['manager', 'pharmacist'] as const;
+export type PharmacyRole = (typeof PHARMACY_ROLES)[number];
+export const PHARMACY_ROLE_PERMISSIONS: Record<PharmacyRole, readonly string[]> = {
+  manager: PERMISSIONS_BY_KIND.pharmacy,
+  pharmacist: ['orders', 'products', 'categories'],
+};
+/** Only the owner may use these (their routes arrive in phase 5). */
+export const PHARMACY_OWNER_ONLY_PERMISSIONS = ['revenue', 'settlements', 'bank'] as const;
 
 export const permissionsFor = (kind: WorkspaceType): readonly string[] => PERMISSIONS_BY_KIND[kind];
 
