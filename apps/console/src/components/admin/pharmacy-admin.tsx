@@ -24,6 +24,7 @@ import {
   pharmacyAdminKey,
   type PharmacyAdminClient,
 } from '@/lib/api/pharmacy-admin';
+import { PharmacyAdminControls } from './pharmacy-admin-controls';
 import { licenceState, reasonProblem } from '@/lib/pharmacy-admin-logic';
 import { unitStatusTone } from '@/lib/unit-status';
 
@@ -242,9 +243,14 @@ export function PharmacyAdminDetail({
         eyebrow={t('kinds.pharmacy')}
         title={d.name}
         actions={
-          <StatusChip tone={unitStatusTone[d.status]}>
-            {t(('unitStatus.' + d.status) as Parameters<typeof t>[0])}
-          </StatusChip>
+          <span className="flex items-center gap-2">
+            {d.suspension && (
+              <StatusChip tone="danger">{t('pharmacyControls.suspended')}</StatusChip>
+            )}
+            <StatusChip tone={unitStatusTone[d.status]}>
+              {t(('unitStatus.' + d.status) as Parameters<typeof t>[0])}
+            </StatusChip>
+          </span>
         }
       />
       <div className="grid gap-4 lg:grid-cols-3">
@@ -302,6 +308,8 @@ export function PharmacyAdminDetail({
           </div>
         </Panel>
       </div>
+
+      <PharmacyAdminControls unitId={unitId} detail={d} client={api} />
 
       <Panel
         className="mt-4"

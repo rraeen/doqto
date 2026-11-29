@@ -24,6 +24,7 @@ import { Doctor } from '../doctors/doctor.schema';
 import { Notification } from '../notifications/notification.schema';
 import { ChatService } from '../chat/chat.service';
 import { RecordsService } from '../records/records.service';
+import { PharmacyAccountDeletionService } from '../pharmacy/pharmacy-account-deletion.service';
 import { Review } from '../reviews/review.schema';
 import { toMyReview } from '../reviews/reviews.service';
 import { User } from '../users/user.schema';
@@ -54,6 +55,7 @@ export class AccountService {
     private readonly audit: AuditService,
     private readonly records: RecordsService,
     private readonly chat: ChatService,
+    private readonly pharmacyDeletion: PharmacyAccountDeletionService,
   ) {}
 
   // ------------------------------------------------------------------ web push devices
@@ -168,6 +170,9 @@ export class AccountService {
       throw conflict('Doctor and clinic accounts are removed by Doqto support');
     }
 
+    // Before anything is changed: open pharmacy orders block the deletion (PH-94).
+    await this.pharmacyDeletion.assertNoOpenOrders(user._id);
+
     const open = await this.appointments
       .find({ patientUserId: user._id, status: { $in: ACTIVE_BOOKINGS } }, { _id: 1 })
       .lean()
@@ -193,6 +198,7 @@ export class AccountService {
     await this.chat.deleteAllOfPatient(user._id);
     await this.notifications.deleteMany({ userId: user._id }).exec();
     await this.favouriteRows.deleteMany({ userId: user._id }).exec();
+    await this.pharmacyDeletion.anonymise(user._id);
     await this.tokens.revokeAllForUser(user._id);
     await this.users
       .updateOne(

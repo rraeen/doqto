@@ -16,7 +16,10 @@ export const env = {
 } as const;
 
 /** An explicit true or false wins; unset follows demo mode, so live stays off by default. */
-export function pharmacyEnabledFrom(flag: string | undefined, demoMode: string | undefined): boolean {
+export function pharmacyEnabledFrom(
+  flag: string | undefined,
+  demoMode: string | undefined,
+): boolean {
   if (flag === 'true') return true;
   if (flag === 'false') return false;
   return demoMode === 'true';

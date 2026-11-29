@@ -41,6 +41,21 @@ describe('createApiClient', () => {
     expect(err).toMatchObject({ status: 409, code: 'SLOT_TAKEN' });
   });
 
+  it('sends custom headers next to the JSON content type', async () => {
+    const fetchMock = vi.spyOn(globalThis, 'fetch').mockResolvedValue(json(200, { ok: true }));
+    const api = createApiClient({ apiUrl: 'http://localhost:4000/api/v1' });
+    await api.apiRequest('/x', {
+      method: 'POST',
+      body: {},
+      schema,
+      headers: { 'Idempotency-Key': 'k1' },
+    });
+    expect(fetchMock.mock.calls[0]![1]!.headers).toEqual({
+      'Content-Type': 'application/json',
+      'Idempotency-Key': 'k1',
+    });
+  });
+
   it('rejects a response that does not match the contract', async () => {
     vi.spyOn(globalThis, 'fetch').mockResolvedValue(json(200, { nope: 1 }));
     const api = createApiClient({ apiUrl: 'http://localhost:4000/api/v1' });

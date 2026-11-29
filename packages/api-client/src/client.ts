@@ -15,6 +15,8 @@ export interface RequestOptions<T> {
   /** Skip the automatic refresh-and-retry on 401 (used by the auth endpoints themselves). */
   noRefresh?: boolean;
   signal?: AbortSignal;
+  /** Extra request headers (for example `Idempotency-Key`). */
+  headers?: Record<string, string>;
 }
 
 export interface ApiClientConfig {
@@ -163,7 +165,10 @@ export function createApiClient(config: ApiClientConfig): ApiClient {
         method: opts.method ?? 'GET',
         // Auth rides on httpOnly cookies set by the API (TDD 9.2).
         credentials: 'include',
-        headers: opts.body === undefined ? undefined : { 'Content-Type': 'application/json' },
+        headers: {
+          ...(opts.body === undefined ? {} : { 'Content-Type': 'application/json' }),
+          ...opts.headers,
+        },
         body: opts.formData ?? (opts.body === undefined ? undefined : JSON.stringify(opts.body)),
         signal: controller.signal,
       });

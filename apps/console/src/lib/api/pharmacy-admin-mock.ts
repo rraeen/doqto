@@ -1,5 +1,8 @@
 import {
   HidePharmacyProductRequestSchema,
+  SetPharmacyCommissionRequestSchema,
+  SuspendPharmacyRequestSchema,
+  type PharmacyCommissionHistory,
   type AdminPharmacyDetail,
   type AdminPharmacyList,
   type AdminPharmacyProduct,
@@ -57,6 +60,8 @@ function shop(
     pharmacistName: 'Anita Verma',
     pharmacistRegistrationNumber: `UPPC-${5000 + unit}`,
     licenceValidUntil: '2030-12-31',
+    commissionPercent: 0,
+    suspension: null,
     ...over,
     products: list,
   };
@@ -106,6 +111,7 @@ export class MockPharmacyAdmin {
           licenceNumber: d.licenceNumber,
           productCount: d.productCount,
           hiddenCount: d.hiddenCount,
+          suspended: d.suspension != null,
         };
       });
     return { items };
@@ -151,6 +157,67 @@ export class MockPharmacyAdmin {
     p.hidden = null;
     p.visible = true;
     return { ...p };
+  }
+
+  private readonly history = new Map<string, PharmacyCommissionHistory['items']>();
+
+  async commissionHistory(unitId: string): Promise<PharmacyCommissionHistory> {
+    const s = this.find(unitId);
+    return { percent: s.commissionPercent ?? 0, items: [...(this.history.get(unitId) ?? [])] };
+  }
+
+  async setCommission(
+    unitId: string,
+    percent: number,
+    note?: string,
+  ): Promise<PharmacyCommissionHistory> {
+    const parsed = SetPharmacyCommissionRequestSchema.safeParse({
+      percent,
+      ...(note ? { note } : {}),
+    });
+    if (!parsed.success) {
+      throw new ApiError(400, 'VALIDATION_FAILED', 'Some fields are invalid', {
+        issues: [{ path: 'percent', message: 'Use 0 to 100, at most 2 decimals' }],
+      });
+    }
+    const s = this.find(unitId);
+    const previous = s.commissionPercent ?? 0;
+    if (previous !== percent) {
+      s.commissionPercent = percent;
+      const items = this.history.get(unitId) ?? [];
+      this.history.set(unitId, [
+        {
+          id: oid(9000 + items.length + 1),
+          percent,
+          previousPercent: previous,
+          at: new Date().toISOString(),
+          changedByName: 'You',
+          note: parsed.data.note ?? null,
+        },
+        ...items,
+      ]);
+    }
+    return this.commissionHistory(unitId);
+  }
+
+  async suspend(unitId: string, reason: string): Promise<AdminPharmacyDetail> {
+    const parsed = SuspendPharmacyRequestSchema.safeParse({ reason });
+    if (!parsed.success) {
+      throw new ApiError(400, 'VALIDATION_FAILED', 'Some fields are invalid', {
+        issues: [{ path: 'reason', message: 'Write at least 5 characters' }],
+      });
+    }
+    const s = this.find(unitId);
+    s.suspension = { at: new Date().toISOString(), reason: parsed.data.reason };
+    s.listed = false;
+    return this.summary(s);
+  }
+
+  async reinstate(unitId: string): Promise<AdminPharmacyDetail> {
+    const s = this.find(unitId);
+    s.suspension = null;
+    s.listed = s.status === 'verified';
+    return this.summary(s);
   }
 
   private product(unitId: string, productId: string): AdminPharmacyProduct {

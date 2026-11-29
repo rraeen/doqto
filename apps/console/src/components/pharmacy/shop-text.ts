@@ -40,6 +40,8 @@ export const shopEn = {
     licenceHint: 'Approved by Doqto. Contact support to change it.',
     commission: 'Doqto commission',
     commissionValue: '{percent}% of each order, set by Doqto.',
+    suspendedBanner:
+      'Doqto has suspended your shop. It is hidden from patients and takes no new orders. Open orders can still be finished. Reason: {reason}',
   },
   settings: {
     title: 'Shop settings',
@@ -145,6 +147,8 @@ export const shopHi: Catalogue = {
     licenceHint: 'Doqto से मंज़ूर। बदलने के लिए सहायता से संपर्क करें।',
     commission: 'Doqto कमीशन',
     commissionValue: 'हर ऑर्डर का {percent}%, Doqto तय करता है।',
+    suspendedBanner:
+      'Doqto ने आपकी दुकान निलंबित की है। वह मरीज़ों को नहीं दिखती और नए ऑर्डर नहीं लेती। खुले ऑर्डर पूरे किए जा सकते हैं। कारण: {reason}',
   },
   settings: {
     title: 'दुकान की सेटिंग',

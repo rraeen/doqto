@@ -23,43 +23,21 @@ import { ApiError, ContractError, isApiError } from './errors';
 const routes = ENDPOINTS.myPharmacyOrders;
 
 /**
- * Places the order. Needs the `Idempotency-Key` header, which the shared client cannot send yet
- * (`RequestOptions` has no `headers`), so this one call does its own fetch: same cookies, one
- * refresh-and-retry on 401, the same error envelope. Sending the same key and body again returns
+ * Places the order. Sends the `Idempotency-Key` header: the same key and body again returns
  * the same answer and never a second order.
  */
-export async function createPharmacyOrder(
+export function createPharmacyOrder(
   body: CreatePharmacyOrderRequest,
   idempotencyKey: string,
   signal?: AbortSignal,
 ): Promise<CreatePharmacyOrderResponse> {
-  const send = () =>
-    fetch(buildUrl(routes.list), {
-      method: 'POST',
-      credentials: 'include',
-      headers: { 'Content-Type': 'application/json', [IDEMPOTENCY_KEY_HEADER]: idempotencyKey },
-      body: JSON.stringify(body),
-      signal,
-    });
-  let res = await send();
-  if (res.status === 401 && (await refreshNow())) res = await send();
-  if (!res.ok) {
-    const payload: unknown = await res.json().catch(() => undefined);
-    const parsed = ApiErrorSchema.safeParse(payload);
-    if (parsed.success) {
-      const { code, message, details } = parsed.data.error;
-      throw new ApiError(res.status, code, message, details ?? {});
-    }
-    throw new ApiError(
-      res.status,
-      res.status >= 500 ? 'INTERNAL' : `HTTP_${res.status}`,
-      res.statusText || 'Request failed',
-      {},
-    );
-  }
-  const parsed = CreatePharmacyOrderResponseSchema.safeParse(await res.json());
-  if (!parsed.success) throw new ContractError(routes.list, parsed.error.issues);
-  return parsed.data;
+  return apiRequest(routes.list, {
+    method: 'POST',
+    body,
+    schema: CreatePharmacyOrderResponseSchema,
+    headers: { [IDEMPOTENCY_KEY_HEADER]: idempotencyKey },
+    signal,
+  });
 }
 
 /** Demo mode payment: the order becomes `placed`. */

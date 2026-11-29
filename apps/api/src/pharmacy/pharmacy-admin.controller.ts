@@ -3,6 +3,7 @@ import type {
   AdminPharmacyList,
   AdminPharmacyProduct,
   AdminPharmacyProductPage,
+  PharmacyCommissionHistory,
 } from '@doqto/shared';
 import {
   Body,
@@ -13,6 +14,7 @@ import {
   HttpStatus,
   Param,
   Post,
+  Put,
   Query,
   UseGuards,
 } from '@nestjs/common';
@@ -80,5 +82,47 @@ export class PharmacyAdminController {
     @Param('productId') productId: string,
   ): Promise<AdminPharmacyProduct> {
     return this.pharmacies.restore(admin, unitId, productId);
+  }
+
+  @Get(':unitId/commission-history')
+  @ApiOkResponse({ description: 'PharmacyCommissionHistory, newest first.' })
+  commissionHistory(@Param('unitId') unitId: string): Promise<PharmacyCommissionHistory> {
+    return this.pharmacies.commissionHistory(unitId);
+  }
+
+  @Put(':unitId/commission')
+  @ApiOkResponse({
+    description:
+      'PharmacyCommissionHistory. Body SetPharmacyCommissionRequest. Applies to orders delivered afterwards.',
+  })
+  setCommission(
+    @CurrentPlatformUser() admin: PlatformUser,
+    @Param('unitId') unitId: string,
+    @Body() body: unknown,
+  ): Promise<PharmacyCommissionHistory> {
+    return this.pharmacies.setCommission(admin, unitId, body);
+  }
+
+  @Post(':unitId/suspend')
+  @HttpCode(HttpStatus.OK)
+  @ApiOkResponse({
+    description: 'AdminPharmacyDetail. Body SuspendPharmacyRequest (reason required).',
+  })
+  suspend(
+    @CurrentPlatformUser() admin: PlatformUser,
+    @Param('unitId') unitId: string,
+    @Body() body: unknown,
+  ): Promise<AdminPharmacyDetail> {
+    return this.pharmacies.suspend(admin, unitId, body);
+  }
+
+  @Post(':unitId/reinstate')
+  @HttpCode(HttpStatus.OK)
+  @ApiOkResponse({ description: 'AdminPharmacyDetail. Safe to repeat.' })
+  reinstate(
+    @CurrentPlatformUser() admin: PlatformUser,
+    @Param('unitId') unitId: string,
+  ): Promise<AdminPharmacyDetail> {
+    return this.pharmacies.reinstate(admin, unitId);
   }
 }

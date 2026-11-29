@@ -632,6 +632,34 @@ export type PharmacyShopOrderPage = z.infer<typeof PharmacyShopOrderPageSchema>;
 
 // ---- Doqto side (platform: delivery and support, `ENDPOINTS.platform.pharmacyOrder*`) --------
 
+/**
+ * The support picture of an order (PH-55): refunds asked of the gateway, how many payment attempts
+ * there were, the money ledger entries by type and amount, and the invoice number. No gateway or
+ * payment ids and no keys.
+ */
+export const PharmacyAdminSupportSchema = z.object({
+  paymentAttempts: z.number().int().min(0),
+  paidPaise: PaiseSchema,
+  refunds: z.array(
+    z.object({
+      amountPaise: PaiseSchema,
+      status: z.enum(['requested', 'pending', 'processed']),
+      reason: z.string(),
+      at: IsoDateTimeSchema,
+    }),
+  ),
+  ledger: z.array(
+    z.object({
+      type: z.string(),
+      /** Signed: deductions (commission, refund) are negative. */
+      amountPaise: z.number().int(),
+      at: IsoDateTimeSchema,
+    }),
+  ),
+  invoiceNumber: z.string().nullable(),
+});
+export type PharmacyAdminSupport = z.infer<typeof PharmacyAdminSupportSchema>;
+
 /** What Doqto delivery needs: where to collect, where to deliver, whom to call. */
 export const PharmacyAdminOrderSchema = z.object({
   ...orderCore,
@@ -646,6 +674,8 @@ export const PharmacyAdminOrderSchema = z.object({
   deliveredAt: IsoDateTimeSchema.nullable().optional(),
   /** The delivery OTP is locked after too many wrong codes and needs an admin unlock. */
   otpLocked: z.boolean().optional(),
+  /** Refunds, ledger and invoice for support (PH-55). */
+  support: PharmacyAdminSupportSchema.optional(),
   actions: z.array(PharmacyOrderStatusSchema),
   settlementEligible: z.boolean(),
 });

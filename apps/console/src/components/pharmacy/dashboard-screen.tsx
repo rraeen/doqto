@@ -30,6 +30,11 @@ import {
   type DateRange,
   type RangePreset,
 } from '@/lib/api/pharmacy-revenue-logic';
+import {
+  getPharmacyAlertsClient,
+  pharmacyAlertsKey,
+  type PharmacyAlertsClient,
+} from '@/lib/api/pharmacy-alerts';
 import { getMe, meKey } from '@/lib/auth';
 import { useDashboardText, type DashboardText } from './dashboard-text';
 
@@ -75,12 +80,14 @@ export function PharmacyDashboardPanel({
   unitId,
   rights,
   client = getPharmacyRevenueClient(),
+  alertsClient = getPharmacyAlertsClient(),
   localeOverride,
   nowOverride,
 }: {
   unitId: string;
   rights: DashboardRights;
   client?: PharmacyRevenueClient;
+  alertsClient?: PharmacyAlertsClient;
   localeOverride?: 'en' | 'hi';
   nowOverride?: Date;
 }) {
@@ -89,6 +96,7 @@ export function PharmacyDashboardPanel({
     <>
       <PageHeader title={t('title')} description={t('intro')} />
       <QuickLinks rights={rights} t={t} />
+      {rights.products && <StockAlerts unitId={unitId} client={alertsClient} t={t} />}
       {rights.revenue ? (
         <Revenue unitId={unitId} client={client} t={t} nowOverride={nowOverride} />
       ) : (
@@ -133,6 +141,100 @@ function QuickLinks({ rights, t }: { rights: DashboardRights; t: DashboardText }
         </Link>
       ))}
     </nav>
+  );
+}
+
+/** Low-stock and expiring products (PH-65), for anyone who manages products. */
+function StockAlerts({
+  unitId,
+  client,
+  t,
+}: {
+  unitId: string;
+  client: PharmacyAlertsClient;
+  t: DashboardText;
+}) {
+  const q = useQuery({
+    queryKey: pharmacyAlertsKey(unitId),
+    queryFn: () => client.get(unitId),
+  });
+  const a = q.data;
+  return (
+    <section aria-label={t('alertsTitle')} className="mb-4">
+      <Panel title={t('alertsTitle')}>
+        {q.isPending ? (
+          <p role="status" className="text-sm text-ink-muted">
+            {t('loading')}
+          </p>
+        ) : q.isError || !a ? (
+          <div role="alert" className="text-sm text-danger">
+            {t('alertsError')}{' '}
+            <Button
+              size="sm"
+              variant="outline"
+              className="min-h-11"
+              onClick={() => void q.refetch()}
+            >
+              {t('retry')}
+            </Button>
+          </div>
+        ) : a.lowStockCount === 0 && a.expiringCount === 0 ? (
+          <p className="text-sm text-ink-muted">{t('alertsNone')}</p>
+        ) : (
+          <div className="grid gap-4 lg:grid-cols-2">
+            <div>
+              <h3 className="text-sm font-semibold">{t('alertsLow', { n: a.lowStockCount })}</h3>
+              <ul className="mt-1 divide-y divide-line text-sm">
+                {a.lowStock.map((p) => (
+                  <li key={p.productId} className="flex justify-between gap-2 py-1">
+                    <span>{p.name}</span>
+                    <span className="text-ink-muted">
+                      {t('alertsStock', { stock: p.stock, at: p.lowStockAt })}
+                    </span>
+                  </li>
+                ))}
+              </ul>
+              {a.lowStockCount > a.lowStock.length && (
+                <p className="mt-1 text-xs text-ink-muted">
+                  {t('alertsMore', { n: a.lowStockCount - a.lowStock.length })}
+                </p>
+              )}
+              {a.lowStockCount > 0 && (
+                <Link
+                  href="/pharmacy/products?stock=low"
+                  className="mt-2 inline-flex min-h-11 items-center text-sm font-medium text-brand-700 underline"
+                >
+                  {t('alertsSeeLow')}
+                </Link>
+              )}
+            </div>
+            <div>
+              <h3 className="text-sm font-semibold">
+                {t('alertsExpiring', { n: a.expiringCount })}
+              </h3>
+              <ul className="mt-1 divide-y divide-line text-sm">
+                {a.expiring.map((p) => (
+                  <li key={p.productId} className="flex justify-between gap-2 py-1">
+                    <span>{p.name}</span>
+                    <span className={p.expired ? 'text-danger' : 'text-ink-muted'}>
+                      {t(p.expired ? 'alertsExpiredOn' : 'alertsExpiresOn', {
+                        date: p.nearestExpiry,
+                        stock: p.stock,
+                      })}
+                    </span>
+                  </li>
+                ))}
+              </ul>
+              {a.expiringCount > a.expiring.length && (
+                <p className="mt-1 text-xs text-ink-muted">
+                  {t('alertsMore', { n: a.expiringCount - a.expiring.length })}
+                </p>
+              )}
+            </div>
+          </div>
+        )}
+      </Panel>
+    </section>
   );
 }
 

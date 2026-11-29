@@ -79,7 +79,11 @@ describe('account, push and transparency against the contract mocks', { timeout:
       text: 'The doctor explained everything clearly and kindly.',
     });
     // The Doqto team approves it, then the patient deletes the account.
-    putReview({ ...reviewById(made.id)!, state: 'published', publishedAt: new Date().toISOString() });
+    putReview({
+      ...reviewById(made.id)!,
+      state: 'published',
+      publishedAt: new Date().toISOString(),
+    });
     await deleteMyAccount();
 
     expect(await codeOf(getMe())).toBe('UNAUTHENTICATED');

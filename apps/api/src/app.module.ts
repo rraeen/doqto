@@ -32,7 +32,9 @@ import { PharmacyFulfilmentModule } from './pharmacy/pharmacy-fulfilment.module'
 import { PharmacyOrdersModule } from './pharmacy/pharmacy-orders.module';
 import { PharmacyCartModule } from './pharmacy/pharmacy-cart.module';
 import { PharmacyInvoicesModule } from './pharmacy/pharmacy-invoices.module';
+import { PharmacyAlertsModule } from './pharmacy/pharmacy-alerts.module';
 import { PharmacyRevenueModule } from './pharmacy/pharmacy-revenue.module';
+import { PharmacySettlementsModule } from './pharmacy/pharmacy-settlements.module';
 import { PharmacyPublicModule } from './pharmacy/pharmacy-public.module';
 import { PharmacyShopModule } from './pharmacy/pharmacy-shop.module';
 import { RecordsModule } from './records/records.module';
@@ -83,6 +85,8 @@ import { UsersModule } from './users/users.module';
     PharmacyShopModule,
     PharmacyPublicModule,
     PharmacyRevenueModule,
+    PharmacyAlertsModule,
+    PharmacySettlementsModule,
     PharmacyInvoicesModule,
     PharmacyCartModule,
     PharmacyAddressesModule,

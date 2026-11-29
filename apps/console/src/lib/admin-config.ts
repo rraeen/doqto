@@ -6,11 +6,13 @@ import {
   Inbox,
   IndianRupee,
   LayoutDashboard,
+  MessageSquareWarning,
   Pill,
   ScrollText,
   Settings,
   Star,
   Truck,
+  Wallet,
   Stethoscope,
   UserCog,
   type LucideIcon,
@@ -25,6 +27,8 @@ export type AreaKey =
   | 'labs'
   | 'pharmacies'
   | 'pharmacyOrders'
+  | 'pharmacySettlements'
+  | 'pharmacyDisputes'
   | 'bookings'
   | 'reviews'
   | 'payments'
@@ -77,11 +81,20 @@ export const groups: { labelKey: `groups.${string}`; items: AreaItem[] }[] = [
       { key: 'bookings', href: '/admin/bookings', icon: CalendarCheck, phase: '2D' },
       { key: 'reviews', href: '/admin/reviews', icon: Star, phase: '2D' },
       { key: 'pharmacyOrders', href: '/admin/pharmacy-orders', icon: Truck, phase: '4' },
+      {
+        key: 'pharmacyDisputes',
+        href: '/admin/pharmacy-disputes',
+        icon: MessageSquareWarning,
+        phase: '4',
+      },
     ],
   },
   {
     labelKey: 'groups.money',
-    items: [{ key: 'payments', href: '/admin/payments', icon: IndianRupee, phase: '2E' }],
+    items: [
+      { key: 'payments', href: '/admin/payments', icon: IndianRupee, phase: '2E' },
+      { key: 'pharmacySettlements', href: '/admin/pharmacy-settlements', icon: Wallet, phase: '4' },
+    ],
   },
   {
     labelKey: 'groups.operations',

@@ -155,11 +155,18 @@ function setup(status: PharmacyOrderStatus = 'out_for_delivery') {
   };
   const audit = { record: (e: Record<string, unknown>) => (audits.push(e), Promise.resolve()) };
   const users = { find: () => q([]) };
+  const ledger = {
+    entriesFor: () =>
+      Promise.resolve([{ type: 'sale', amountPaise: 4000, at: new Date(), key: 'SECRET_KEY' }]),
+  };
+  const invoices = { findOne: () => ({ lean: () => q({ number: 'INV-1' }) }) };
   const service = new PharmacyAdminOrdersService(
     orderModel as never,
     users as never,
     ordersService as never,
     audit as never,
+    ledger as never,
+    invoices as never,
   );
   return { service, row, audits, id: row._id.toHexString() };
 }
@@ -289,6 +296,49 @@ describe('PharmacyAdminOrdersService delivery (PH-50)', () => {
     expect((await code(t.service.cancel(admin, t.id, { reason: 'no' })))?.getStatus()).toBe(400);
   });
 
+  it('shows the support picture: attempts, refunds, ledger and invoice, no ids or keys', async () => {
+    const t = setup('delivered');
+    Object.assign(t.row.payment as object, {
+      previousGatewayOrderIds: ['old_gw_1'],
+      refunds: [
+        {
+          key: 'SECRET_KEY',
+          amountPaise: 1000,
+          reason: 'damaged',
+          status: 'processed',
+          refundId: 'rf_SECRET',
+          at: new Date(),
+        },
+      ],
+    });
+    const out = await t.service.one(t.id);
+    expect(PharmacyAdminOrderSchema.safeParse(out).success).toBe(true);
+    expect(out.support).toMatchObject({
+      paymentAttempts: 2,
+      paidPaise: 7000,
+      invoiceNumber: 'INV-1',
+      refunds: [{ amountPaise: 1000, status: 'processed', reason: 'damaged' }],
+      ledger: [{ type: 'sale', amountPaise: 4000 }],
+    });
+    expect(Object.keys(out.support?.refunds[0] ?? {}).sort()).toEqual([
+      'amountPaise',
+      'at',
+      'reason',
+      'status',
+    ]);
+    expect(JSON.stringify(out)).not.toMatch(/SECRET|old_gw/);
+  });
+
+  it('searches by order number or phone, and audits writes but not reads', async () => {
+    const t = setup('dispatched');
+    const page = await t.service.list({ q: '+919876' });
+    expect(page.items[0]?.patientPhone).toBe('+919876543210');
+    await t.service.one(t.id);
+    expect(t.audits).toHaveLength(0);
+    await t.service.cancel(admin, t.id, { reason: 'Support request' });
+    expect(t.audits).toHaveLength(1);
+  });
+
   it('allows every move of actor doqto_delivery and no other, for every status pair', async () => {
     for (const from of PHARMACY_ORDER_STATUSES) {
       const t = setup(from);
@@ -334,6 +384,7 @@ describe('what Doqto staff see of an order (PH-50)', () => {
         'shop',
         'status',
         'statusHistory',
+        'support',
         'updatedAt',
       ].sort(),
     );

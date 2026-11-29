@@ -252,6 +252,8 @@ export const ENDPOINTS = {
     gstExport: (id: string) => `/console/workspaces/${id}/pharmacy/gst-export`,
     /** `GET ?from=&to=&granularity=`: sales, commission and what Doqto owes the shop (owner and manager). */
     revenue: (id: string) => `/console/workspaces/${id}/pharmacy/revenue`,
+    /** `GET`: low-stock and expiring products (anyone with the products permission). */
+    alerts: (id: string) => `/console/workspaces/${id}/pharmacy/alerts`,
     /** `GET`: the shop's settlement statements (owner only). */
     settlements: (id: string) => `/console/workspaces/${id}/pharmacy/settlements`,
     /** `GET`: one statement with its lines. */

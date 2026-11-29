@@ -1,7 +1,7 @@
 import type { PharmacyOrderStatus } from '@doqto/shared';
 import { Inject, Injectable, Logger } from '@nestjs/common';
 import { InjectModel } from '@nestjs/mongoose';
-import { Model } from 'mongoose';
+import { Model, type Types } from 'mongoose';
 import { Account } from '../console-auth/account.schema';
 import { Membership } from '../console-auth/organization.schema';
 import { EMAIL_PROVIDER, type EmailProvider } from '../integrations';
@@ -9,6 +9,9 @@ import type { TemplateKey } from '../integrations/whatsapp/templates';
 import { rupeesParam } from '../notifications/message-format';
 import { NotificationsService } from '../notifications/notifications.service';
 import { PharmacyOrder, type PharmacyOrderDocument } from './pharmacy-order.schema';
+
+/** The daily stock summary email to the shop (PH-65): two counts, no medicine names. */
+export const PHARMACY_STOCK_ALERTS_EMAIL = 'pharmacy_stock_alerts';
 
 /** The email the shop gets for a new paid order. Its wording is the email provider's (ADR 0011). */
 export const PHARMACY_NEW_ORDER_EMAIL = 'pharmacy_new_order';
@@ -140,6 +143,38 @@ export class PharmacyNotificationsService {
       params: () => params,
       dedupeKey: `pharmacy:${order._id.toHexString()}:${event}`,
     });
+  }
+
+  /**
+   * The daily stock summary (PH-65): one email each to the owner and to staff with the `products`
+   * permission. Parameters are only the two counts. The caller makes sure it runs once a day.
+   */
+  async onStockAlerts(unitId: Types.ObjectId, lowStock: number, expiring: number): Promise<void> {
+    try {
+      const members = await this.memberships.find({ unitId }).exec();
+      const wanted = members.filter(
+        (m) => m.role === 'owner' || m.permissions.includes('products'),
+      );
+      if (wanted.length === 0) return;
+      const people = await this.accounts
+        .find({ _id: { $in: wanted.map((m) => m.accountId) } }, { email: 1 })
+        .exec();
+      for (const person of people) {
+        if (!person.email) continue;
+        try {
+          await this.email.send({
+            to: person.email,
+            templateKey: PHARMACY_STOCK_ALERTS_EMAIL,
+            language: 'en',
+            params: [String(lowStock), String(expiring)],
+          });
+        } catch {
+          this.logger.warn('Could not email a stock alert');
+        }
+      }
+    } catch {
+      this.logger.warn('Could not send the stock alert emails');
+    }
   }
 
   /** New paid order: one email each to the owner and to staff with the `orders` permission, once. */

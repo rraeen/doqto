@@ -423,8 +423,20 @@ Additive optional fields: `PharmacyShop.suspension` (`{ at, reason }` or `null`)
 | --- | --- | --- | --- |
 | `Appointment` | 3.5 | my appointments, position | v2/v3 (BE-12, BE-24) |
 
+## Pharmacy: stock alerts (contract 6.36.0, PH-65)
+
+Schemas: `pharmacy-alerts.ts`; path: `ENDPOINTS.consolePharmacy.alerts`. Behind `PHARMACY_ENABLED`. Needs the `products` permission (owner, manager, pharmacist); a non-member or staff without it get `FORBIDDEN`. Only active products. Nothing beyond what the product list shows.
+
+| Method | Path | Request | Response | Errors |
+| --- | --- | --- | --- | --- |
+| GET | `/console/workspaces/:id/pharmacy/alerts` | none | `PharmacyAlerts`: `today` (IST), `lowStockCount`, `expiringCount` (full counts), `lowStock` and `expiring` (first 20 each: product id, name, stock, and threshold or nearest expiry). Low stock = stock at or below `lowStockAt` (so out of stock too). Expiring = a batch with stock left that is expired or expires within 30 days (`PHARMACY_EXPIRY_ALERT_DAYS`, today included). | `FORBIDDEN`, `UNAUTHENTICATED` |
+
+A daily job (about 08:00 IST) emails the owner and staff with `products` the two counts (template `pharmacy_stock_alerts`), once per shop per day, never for a suspended shop or when both counts are 0.
+
 ## Changelog
 
+- **6.37.0** (2026-11-29, pharmacy support orders, PH-55): `PharmacyAdminOrder.support` (optional, no ids or keys): `paymentAttempts`, `paidPaise`, `refunds[]` (amount, status, reason, at), `ledger[]` (type, signed amount, at), `invoiceNumber`. Additive.
+- **6.36.0** (2026-11-29, pharmacy stock alerts, PH-65): `pharmacy-alerts.ts` and `ENDPOINTS.consolePharmacy.alerts`: low-stock and expiring-soon products for the console dashboard. Additive.
 - **6.35.0** (2026-11-28, pharmacy commission and suspension, PH-64): `pharmacy-admin-controls.ts` (`SetPharmacyCommissionRequest`, `PharmacyCommissionChange`, `PharmacyCommissionHistory`, `SuspendPharmacyRequest`) and routes `platform.pharmacyCommission`, `pharmacyCommissionHistory`, `pharmacySuspend`, `pharmacyReinstate`. Additive optional fields: `PharmacyShop.suspension` (new `PharmacySuspension` in `pharmacy.ts`), `AdminPharmacySummary.suspended`, `AdminPharmacyDetail.suspension` and `commissionPercent`.
 - **6.34.0** (2026-11-28, pharmacy settlements, PH-62): `pharmacy-settlements.ts`, `ENDPOINTS.platform.pharmacySettlements*` and `ENDPOINTS.consolePharmacy.settlement*`: statements per shop and period from the ledger, paid with a payout reference, a CSV payout list, and the shop's own statements (owner only). Additive.
 - **6.33.0** (2026-11-28, admin order fields, PH-52): additive optional fields on the Doqto-side order: `PharmacyAdminOrder` gains `dispatchedAt`, `deliveredAt` and `otpLocked`; `PharmacyAdminOrderRow` gains `patientPhone` (for the call link, Doqto staff only), `dispatchedAt`, `deliveredAt` and `otpLocked`. The delivery OTP, its hash and the gateway and payment ids still never appear.

@@ -34,4 +34,8 @@ An email, sent once when an order is paid, to the shop owner and to staff who ho
 
 | Template key | Params | Content (the email provider owns the final wording) |
 | --- | --- | --- |
+| `pharmacy_commission_changed` | new commission percent only (PH-64) | "Doqto changed your commission to {percent}%. It applies to orders delivered from now on." No order, patient or medicine data. |
+| `pharmacy_shop_suspended` | none (PH-64) | "Your shop has been suspended and is hidden from patients. Open orders can still be finished. The reason is in your Doqto console." |
+| `pharmacy_shop_reinstated` | none (PH-64) | "Your shop is active again and visible to patients." |
 | `pharmacy_new_order` | order number, number of items | "New paid order {order} with {n} items. Open the Doqto console to accept or reject it within 15 minutes." No patient name, phone, address or medicine name. |
+| `pharmacy_stock_alerts` | number of low-stock products, number of products expiring within 30 days (PH-65) | "Stock check: {low} products are at or below their alert level and {expiring} have stock expiring within 30 days or already expired. Open Products in your Doqto console to see them." Counts only: no medicine name. Sent once a day, around 08:00 IST, to the owner and staff with the products permission; not sent when both are 0 or the shop is suspended. |

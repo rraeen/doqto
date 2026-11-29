@@ -9,15 +9,20 @@ import { ConfirmSheet } from '@/components/ui/confirm-sheet';
 import { useI18n } from '@/i18n/provider';
 import { cartConflictOf } from '@/lib/pharmacy';
 import { useReorderPharmacyOrder, type ReorderResult } from '@/lib/pharmacy-reorder';
+import { CancelAction, InvoiceAction, ReportProblemAction } from './order-panels';
 
 /**
- * What the patient can do with an order. Today: order it again. PH-53 adds cancel, answering
- * "some items are unavailable", report a problem, the delivery code and the invoice here, so the
- * order page itself does not change shape.
+ * What the patient can do with an order: cancel (while allowed), report a problem, the invoice and
+ * order again. The delivery code and the answer to "some items are unavailable" are in `OrderLiveInfo`.
  */
 export function OrderActions({ order }: { order: PharmacyOrder }) {
   return (
     <div className="space-y-4">
+      <CancelAction order={order} />
+      <ReportProblemAction order={order} />
+      <div className="flex flex-wrap gap-2">
+        <InvoiceAction order={order} />
+      </div>
       <ReorderAction order={order} />
     </div>
   );

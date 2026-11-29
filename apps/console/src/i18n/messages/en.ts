@@ -112,6 +112,10 @@ const en = {
       title: 'Products and stock',
       description: 'Your catalogue, prices and what is in stock.',
     },
+    settlements: {
+      title: 'Settlements',
+      description: 'What Doqto pays you after delivery: weekly statements.',
+    },
     dispatch: {
       title: 'Dispatch',
       description: 'Pack and dispatch accepted orders and track delivery.',
@@ -142,6 +146,7 @@ const en = {
     products: 'Products and stock',
     categories: 'Categories',
     dispatch: 'Dispatch',
+    settlements: 'Settlements',
     shopProfile: 'Shop profile',
     shopSettings: 'Shop settings',
   },

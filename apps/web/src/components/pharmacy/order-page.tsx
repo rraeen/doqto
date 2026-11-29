@@ -13,6 +13,7 @@ import { formatE164ForDisplay } from '@/lib/phone';
 import { usePharmacyOrder } from '@/lib/pharmacy-checkout';
 import { useMe } from '@/lib/session';
 import { OrderActions } from './order-actions';
+import { OrderLiveInfo } from './order-panels';
 import {
   OrderDelivery,
   OrderItemsAndPayment,
@@ -103,6 +104,7 @@ export function OrderPage({ id }: { id: string }) {
         </span>
       </div>
 
+      <OrderLiveInfo order={o} />
       <OrderNotices order={o} />
 
       {o.status === 'placed' && (

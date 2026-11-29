@@ -78,6 +78,9 @@ export class PharmacyShop {
   /** Shown to patients. Off when the unit is suspended. */
   @Prop({ default: false }) isListed: boolean;
   @Prop({ default: false }) isDemo: boolean;
+  /** Set by Doqto (PH-64). While set the shop stays unlisted and `publish` does not re-list it. */
+  @Prop({ type: Date }) suspendedAt?: Date;
+  @Prop({ type: String }) suspendedReason?: string;
 }
 export type PharmacyShopDocument = HydratedDocument<PharmacyShop>;
 export const PharmacyShopSchema = SchemaFactory.createForClass(PharmacyShop);
@@ -180,3 +183,17 @@ export class StockMovement {
 export type StockMovementDocument = HydratedDocument<StockMovement>;
 export const StockMovementSchema = SchemaFactory.createForClass(StockMovement);
 StockMovementSchema.index({ productId: 1, at: -1 });
+
+/** One change of a shop's commission percent (PH-64). Holds no personal data of patients. */
+@Schema({ collection: 'pharmacyCommissionHistory', timestamps: true, strict: true })
+export class PharmacyCommissionHistory {
+  @Prop({ type: Types.ObjectId, ref: 'Unit', required: true }) unitId: Types.ObjectId;
+  @Prop({ required: true }) percent: number;
+  @Prop({ required: true }) previousPercent: number;
+  @Prop({ type: Types.ObjectId, ref: 'Account' }) changedBy?: Types.ObjectId;
+  @Prop({ type: String }) note?: string;
+}
+export type PharmacyCommissionHistoryDocument = HydratedDocument<PharmacyCommissionHistory>;
+export const PharmacyCommissionHistorySchema =
+  SchemaFactory.createForClass(PharmacyCommissionHistory);
+PharmacyCommissionHistorySchema.index({ unitId: 1, createdAt: -1 });

@@ -37,6 +37,11 @@ export function ShopProfileScreen() {
         );
         return (
           <>
+            {shop.suspension && (
+              <p role="alert" className="rounded-md border border-danger p-3 text-sm text-danger">
+                {t('profile.suspendedBanner', { reason: shop.suspension.reason })}
+              </p>
+            )}
             <Panel title={t('profile.shopPanel')}>
               <div className="grid gap-4 sm:grid-cols-2">
                 {text('name', 'name', 'profile.name')}

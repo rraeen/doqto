@@ -53,7 +53,9 @@ export class PharmacyPublishingService {
     if (existing) {
       // What the owner edited since (name, hours, delivery) is kept; the licence is the
       // application's, and the pin is filled only if it is still missing.
-      existing.set({ 'licence.number': licence, isListed: true });
+      existing.set({ 'licence.number': licence });
+      // A suspended shop stays off the site until Doqto reinstates it (PH-64).
+      if (!existing.suspendedAt) existing.set({ isListed: true });
       if (!existing.location) await this.setLocation(existing, address, cityLabel);
       await existing.save();
     } else {

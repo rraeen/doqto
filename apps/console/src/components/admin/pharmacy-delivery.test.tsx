@@ -186,6 +186,29 @@ describe('an order, for the delivery staff', () => {
     expect(document.body.textContent).not.toContain('123456');
   });
 
+  it('shows the support picture: attempts, refunds, ledger and invoice', async () => {
+    const client = makeClient();
+    const base = await client.get(ID.deliveredToday);
+    client.get = () =>
+      Promise.resolve({
+        ...base,
+        support: {
+          paymentAttempts: 2,
+          paidPaise: 7000,
+          refunds: [
+            { amountPaise: 1000, status: 'processed', reason: 'damaged', at: NOW.toISOString() },
+          ],
+          ledger: [{ type: 'sale', amountPaise: 4000, at: NOW.toISOString() }],
+          invoiceNumber: 'INV-77',
+        },
+      });
+    setup(detail(ID.deliveredToday), client);
+    await screen.findByText('pharmacyDelivery.supportTitle');
+    expect(screen.getByText(/supportInvoice/)).toBeTruthy();
+    expect(screen.getAllByText(/supportRefund/).length).toBeGreaterThan(1);
+    expect(screen.getByText(/supportLedgerRow/)).toBeTruthy();
+  });
+
   it('marks an unpaid order as not paid and offers nothing', async () => {
     setup(detail(ID.unpaid));
     await screen.findByText(/pharmacyDelivery\.detailTitle/);

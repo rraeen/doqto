@@ -2,6 +2,10 @@ import { ApiError } from '@doqto/api-client';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import {
+  createMockPharmacyAlertsClient,
+  type PharmacyAlertsClient,
+} from '@/lib/api/pharmacy-alerts';
 import { createMockPharmacyRevenueClient } from '@/lib/api/pharmacy-revenue';
 import { dashboardRights, type DashboardRights } from '@/lib/api/pharmacy-revenue-logic';
 import { PharmacyDashboardPanel } from './dashboard-screen';
@@ -30,6 +34,7 @@ function setup(
   rights: DashboardRights = owner,
   client = createMockPharmacyRevenueClient({ delayMs: 0 }),
   locale: 'en' | 'hi' = 'en',
+  alertsClient: PharmacyAlertsClient = createMockPharmacyAlertsClient({ delayMs: 0, empty: true }),
 ) {
   const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   render(
@@ -38,6 +43,7 @@ function setup(
         unitId={unit}
         rights={rights}
         client={client}
+        alertsClient={alertsClient}
         nowOverride={NOW}
         localeOverride={locale}
       />
@@ -205,5 +211,46 @@ describe('the dashboard for a pharmacist', () => {
     setup(dashboardRights({ role: 'staff', permissions: [] }));
     await screen.findByText('Sales and earnings are for the owner and managers.');
     expect(screen.queryByRole('navigation', { name: 'Quick links' })).toBeNull();
+  });
+});
+
+describe('the stock alerts card (PH-65)', () => {
+  it('shows low-stock and expiring products with a link to the filtered product list', async () => {
+    const client = createMockPharmacyRevenueClient({ delayMs: 0 });
+    setup(pharmacist, client, 'en', createMockPharmacyAlertsClient({ delayMs: 0 }));
+    const card = await screen.findByRole('region', { name: 'Stock alerts' });
+    expect(await within(card).findByText('Low or out of stock (3)')).toBeTruthy();
+    expect(within(card).getByText('Cough syrup')).toBeTruthy();
+    expect(within(card).getByText('Stock 5, alert at 5')).toBeTruthy();
+    expect(within(card).getByText('Expiring within 30 days or expired (2)')).toBeTruthy();
+    expect(within(card).getByText('Expired 2026-01-01 (stock 8)')).toBeTruthy();
+    expect(
+      within(card).getByRole('link', { name: 'See low-stock products' }).getAttribute('href'),
+    ).toBe('/pharmacy/products?stock=low');
+  });
+
+  it('says so when nothing needs attention', async () => {
+    setup(owner);
+    expect(await screen.findByText(/Nothing needs attention/)).toBeTruthy();
+  });
+
+  it('is not shown, nor asked for, without the products permission', async () => {
+    const alertsClient = { get: vi.fn() };
+    setup(
+      dashboardRights({ role: 'staff', permissions: ['orders'] }),
+      undefined,
+      'en',
+      alertsClient,
+    );
+    await screen.findByText('Orders');
+    expect(screen.queryByRole('region', { name: 'Stock alerts' })).toBeNull();
+    expect(alertsClient.get).not.toHaveBeenCalled();
+  });
+
+  it('shows an error with a retry, and is in Hindi when asked', async () => {
+    const alertsClient = { get: vi.fn().mockRejectedValue(new Error('x')) };
+    setup(owner, undefined, 'hi', alertsClient);
+    expect(await screen.findByText(/स्टॉक अलर्ट लोड नहीं हो सके/)).toBeTruthy();
+    expect(screen.getByRole('region', { name: 'स्टॉक अलर्ट' })).toBeTruthy();
   });
 });

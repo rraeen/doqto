@@ -5,6 +5,10 @@ import {
   AdminPharmacyProductSchema,
   ENDPOINTS,
   HidePharmacyProductRequestSchema,
+  PharmacyCommissionHistorySchema,
+  SetPharmacyCommissionRequestSchema,
+  SuspendPharmacyRequestSchema,
+  type PharmacyCommissionHistory,
   type AdminPharmacyDetail,
   type AdminPharmacyList,
   type AdminPharmacyProduct,
@@ -27,6 +31,11 @@ export interface PharmacyAdminClient {
   ): Promise<AdminPharmacyProductPage>;
   hide(unitId: string, productId: string, reason: string): Promise<AdminPharmacyProduct>;
   restore(unitId: string, productId: string): Promise<AdminPharmacyProduct>;
+  /** Commission and suspension (PH-64). */
+  commissionHistory(unitId: string): Promise<PharmacyCommissionHistory>;
+  setCommission(unitId: string, percent: number, note?: string): Promise<PharmacyCommissionHistory>;
+  suspend(unitId: string, reason: string): Promise<AdminPharmacyDetail>;
+  reinstate(unitId: string): Promise<AdminPharmacyDetail>;
 }
 
 const paths = ENDPOINTS.platform;
@@ -59,6 +68,28 @@ export const realPharmacyAdminClient: PharmacyAdminClient = {
     apiRequest(paths.pharmacyProductHide(unitId, productId), {
       method: 'DELETE',
       schema: AdminPharmacyProductSchema,
+    }),
+  commissionHistory: (unitId) =>
+    apiRequest(paths.pharmacyCommissionHistory(unitId), {
+      schema: PharmacyCommissionHistorySchema,
+    }),
+  setCommission: (unitId, percent, note) =>
+    apiRequest(paths.pharmacyCommission(unitId), {
+      method: 'PUT',
+      body: SetPharmacyCommissionRequestSchema.parse({ percent, ...(note ? { note } : {}) }),
+      schema: PharmacyCommissionHistorySchema,
+    }),
+  suspend: (unitId, reason) =>
+    apiRequest(paths.pharmacySuspend(unitId), {
+      method: 'POST',
+      body: SuspendPharmacyRequestSchema.parse({ reason }),
+      schema: AdminPharmacyDetailSchema,
+    }),
+  reinstate: (unitId) =>
+    apiRequest(paths.pharmacyReinstate(unitId), {
+      method: 'POST',
+      body: {},
+      schema: AdminPharmacyDetailSchema,
     }),
 };
 

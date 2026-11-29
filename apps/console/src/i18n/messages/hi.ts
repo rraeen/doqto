@@ -114,6 +114,10 @@ const hi: Messages = {
       title: 'प्रोडक्ट और स्टॉक',
       description: 'आपकी सूची, कीमतें और स्टॉक में क्या है।',
     },
+    settlements: {
+      title: 'सेटलमेंट',
+      description: 'डिलीवरी के बाद Doqto आपको क्या देता है: साप्ताहिक स्टेटमेंट।',
+    },
     dispatch: {
       title: 'डिस्पैच',
       description: 'स्वीकार किए ऑर्डर पैक करके भेजें और डिलीवरी ट्रैक करें।',
@@ -144,6 +148,7 @@ const hi: Messages = {
     products: 'प्रोडक्ट और स्टॉक',
     categories: 'श्रेणियाँ',
     dispatch: 'डिस्पैच',
+    settlements: 'सेटलमेंट',
     shopProfile: 'दुकान की प्रोफ़ाइल',
     shopSettings: 'दुकान की सेटिंग',
   },

@@ -46,10 +46,17 @@ export function PharmacyProductsScreen({ client }: { client?: PharmacyProductsCl
           {m('noShop')}
         </p>
       ) : (
-        <PharmacyProductsPanel unitId={unitId} client={client} />
+        <PharmacyProductsPanel unitId={unitId} client={client} initialStock={stockFromUrl()} />
       )}
     </>
   );
+}
+
+/** `?stock=low` or `?stock=out` opens the list already filtered (the dashboard stock alerts link here, PH-65). */
+function stockFromUrl(): ProductFilters['stock'] {
+  if (typeof window === 'undefined') return 'all';
+  const v = new URLSearchParams(window.location.search).get('stock');
+  return v === 'low' || v === 'out' ? v : 'all';
 }
 
 /** Search, filters, the table and the add / edit form. Works on any client (mock or real). */
@@ -58,14 +65,16 @@ export function PharmacyProductsPanel({
   client = getPharmacyProductsClient(),
   stockClient = getPharmacyStockClient(),
   localeOverride,
+  initialStock = 'all',
 }: {
   unitId: string;
   client?: PharmacyProductsClient;
   stockClient?: PharmacyStockClient;
   localeOverride?: 'en' | 'hi';
+  initialStock?: ProductFilters['stock'];
 }) {
   const m = useProductText(localeOverride);
-  const [filters, setFilters] = useState<ProductFilters>(NO_FILTERS);
+  const [filters, setFilters] = useState<ProductFilters>({ ...NO_FILTERS, stock: initialStock });
   const [search, setSearch] = useState('');
   const [editing, setEditing] = useState<{ product?: PharmacyProduct }>();
   const [message, setMessage] = useState<{ ok: boolean; text: string }>();

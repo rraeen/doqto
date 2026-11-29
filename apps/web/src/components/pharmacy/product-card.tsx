@@ -1,12 +1,12 @@
 'use client';
 
 import type { PharmacyProductCard } from '@doqto/shared';
-import { Pill } from 'lucide-react';
 import Link from 'next/link';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { useI18n } from '@/i18n/provider';
 import { useMoney } from './pharmacy-shared';
+import { ProductThumb } from './product-image';
 
 /**
  * One product in a grid. A prescription item shows the notice and has no add button (ADR 0011);
@@ -32,12 +32,7 @@ export function ProductCard({
         href={`/pharmacy/products/${product.id}`}
         className="flex min-w-0 flex-1 gap-3 rounded-2xl focus-visible:outline-2 focus-visible:outline-brand-500"
       >
-        <span
-          aria-hidden
-          className="flex size-14 shrink-0 items-center justify-center rounded-2xl bg-brand-50 text-brand-600"
-        >
-          <Pill className="size-7" />
-        </span>
+        <ProductThumb src={product.imageUrl} name={product.name} />
         <span className="min-w-0">
           <span className="block font-semibold leading-snug text-ink">{product.name}</span>
           {detail && <span className="block text-sm text-ink-muted">{detail}</span>}

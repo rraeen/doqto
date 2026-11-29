@@ -16,6 +16,7 @@ import {
   Stethoscope,
   TestTube,
   Truck,
+  Wallet,
   UserRound,
   Users,
   type LucideIcon,
@@ -49,6 +50,7 @@ export type AreaKey =
   | 'products'
   | 'categories'
   | 'dispatch'
+  | 'settlements'
   | 'shopProfile'
   | 'shopSettings';
 
@@ -175,6 +177,7 @@ export const workspaces: Record<WorkspaceType, WorkspaceConfig> = {
           { key: 'products', href: '/pharmacy/products', icon: Pill, phase: '3B' },
           { key: 'categories', href: '/pharmacy/categories', icon: Tags, phase: '3B' },
           { key: 'dispatch', href: '/pharmacy/dispatch', icon: Truck, phase: '3B' },
+          { key: 'settlements', href: '/pharmacy/settlements', icon: Wallet, phase: '3B' },
         ],
       },
       {
@@ -216,6 +219,7 @@ export const AREA_PERMISSION: Record<AreaKey, string | 'owner' | null> = {
   products: 'products',
   categories: 'categories',
   dispatch: 'dispatch',
+  settlements: 'owner',
   shopProfile: 'shopProfile',
   shopSettings: 'shopSettings',
 };

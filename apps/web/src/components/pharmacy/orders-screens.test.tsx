@@ -57,9 +57,17 @@ afterAll(() => server.close());
 const SHOP_A = 'sharma-medical-store';
 const SHOP_B = 'city-care-pharmacy';
 
+/** Signs in through the mock API. The first request after a long run of tests can fail at the socket: try again. */
 async function signIn() {
-  await requestOtp('+919876543210');
-  await verifyOtp({ phone: '+919876543210', code: '123456' });
+  for (let attempt = 0; ; attempt++) {
+    try {
+      await requestOtp('+919876543210');
+      await verifyOtp({ phone: '+919876543210', code: '123456' });
+      return;
+    } catch (err) {
+      if (!(err instanceof TypeError) || attempt >= 2) throw err;
+    }
+  }
 }
 async function product(name: string, shop = SHOP_A) {
   const page = await api.listPharmacyProducts(shop, { limit: 50 });
@@ -215,7 +223,14 @@ describe('my orders list', () => {
     const { http, HttpResponse } = await import('msw');
     const { url } = await import('@/mocks/respond');
     const { ENDPOINTS } = await import('@doqto/shared');
-    server.use(http.get(url(ENDPOINTS.myPharmacyOrders.list), () => HttpResponse.error()));
+    server.use(
+      http.get(url(ENDPOINTS.myPharmacyOrders.list), () =>
+        HttpResponse.json(
+          { error: { code: 'INTERNAL', message: 'down', details: {}, requestId: 'm' } },
+          { status: 500 },
+        ),
+      ),
+    );
     fireEvent.click(screen.getByRole('tab', { name: 'Past' }));
     expect(
       await screen.findByRole('button', { name: 'Try again' }, { timeout: 8000 }),
@@ -347,46 +362,6 @@ describe('order detail for each status', () => {
 });
 
 describe('order again', () => {
-  it('plans line by line: skips gone, out of stock and prescription items, lowers a quantity to the stock', () => {
-    const detail = (over: Record<string, unknown>) =>
-      ({
-        stockStatus: 'in_stock',
-        maxQuantity: 20,
-        canAddToCart: true,
-        prescriptionRequired: false,
-        ...over,
-      }) as never;
-    const item = (id: string, qty: number, extra: Record<string, unknown> = {}) =>
-      ({ productId: id, name: `P${id}`, qty, ...extra }) as never;
-    const plan = planReorder(
-      [
-        item('1', 2),
-        item('2', 1),
-        item('3', 1),
-        item('4', 1),
-        item('5', 5),
-        item('6', 1, { unavailable: true }),
-      ],
-      new Map([
-        ['1', detail({})],
-        ['2', null],
-        ['3', detail({ stockStatus: 'out', maxQuantity: 0, canAddToCart: false })],
-        ['4', detail({ prescriptionRequired: true, canAddToCart: false })],
-        ['5', detail({ maxQuantity: 3 })],
-      ]),
-    );
-    expect(plan.add.map((a) => [a.productId, a.qty])).toEqual([
-      ['1', 2],
-      ['5', 3],
-    ]);
-    expect(plan.skipped.map((s) => [s.productId, s.reason])).toEqual([
-      ['2', 'unavailable'],
-      ['3', 'out_of_stock'],
-      ['4', 'prescription'],
-    ]);
-    expect(plan.reduced).toEqual([{ productId: '5', name: 'P5', from: 5, to: 3 }]);
-  });
-
   it('refills the cart from an old order and says what was added', async () => {
     await signIn();
     const o = await placeOrder([
@@ -463,6 +438,46 @@ describe('order again', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Replace cart' }));
     expect(await screen.findByText('1 items added to your cart.')).toBeTruthy();
     expect((await api.getPharmacyCart()).shop?.slug).toBe(SHOP_A);
+  });
+
+  it('plans line by line: skips gone, out of stock and prescription items, lowers a quantity to the stock', () => {
+    const detail = (over: Record<string, unknown>) =>
+      ({
+        stockStatus: 'in_stock',
+        maxQuantity: 20,
+        canAddToCart: true,
+        prescriptionRequired: false,
+        ...over,
+      }) as never;
+    const item = (id: string, qty: number, extra: Record<string, unknown> = {}) =>
+      ({ productId: id, name: `P${id}`, qty, ...extra }) as never;
+    const plan = planReorder(
+      [
+        item('1', 2),
+        item('2', 1),
+        item('3', 1),
+        item('4', 1),
+        item('5', 5),
+        item('6', 1, { unavailable: true }),
+      ],
+      new Map([
+        ['1', detail({})],
+        ['2', null],
+        ['3', detail({ stockStatus: 'out', maxQuantity: 0, canAddToCart: false })],
+        ['4', detail({ prescriptionRequired: true, canAddToCart: false })],
+        ['5', detail({ maxQuantity: 3 })],
+      ]),
+    );
+    expect(plan.add.map((a) => [a.productId, a.qty])).toEqual([
+      ['1', 2],
+      ['5', 3],
+    ]);
+    expect(plan.skipped.map((s) => [s.productId, s.reason])).toEqual([
+      ['2', 'unavailable'],
+      ['3', 'out_of_stock'],
+      ['4', 'prescription'],
+    ]);
+    expect(plan.reduced).toEqual([{ productId: '5', name: 'P5', from: 5, to: 3 }]);
   });
 });
 

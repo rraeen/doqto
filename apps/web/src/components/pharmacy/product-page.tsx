@@ -10,6 +10,7 @@ import { Skeleton } from '@/components/ui/skeleton';
 import { useI18n } from '@/i18n/provider';
 import { usePharmacyProduct } from '@/lib/pharmacy';
 import { PharmacyHeader, useCartAdder, useMoney } from './pharmacy-shared';
+import { ProductGallery } from './product-image';
 
 /** One product: price against MRP, availability, and the add button. Rx items cannot be added. */
 export function ProductPage({ id }: { id: string }) {
@@ -59,13 +60,12 @@ export function ProductPage({ id }: { id: string }) {
         }
       />
       <div className="neu-card space-y-3 rounded-3xl p-5">
+        <ProductGallery
+          images={p.images.length > 0 ? p.images : p.imageUrl ? [p.imageUrl] : []}
+          name={p.name}
+          label={(n, total) => t('pharmacy.product.imageN', { n, total })}
+        />
         <div className="flex items-center gap-4">
-          <span
-            aria-hidden
-            className="flex size-20 shrink-0 items-center justify-center rounded-3xl bg-brand-50 text-brand-600"
-          >
-            <Pill className="size-10" />
-          </span>
           <div className="min-w-0 text-sm text-ink-muted">
             {p.brand && <p>{p.brand}</p>}
             {p.generic && <p>{t('pharmacy.product.generic', { name: p.generic })}</p>}
@@ -105,6 +105,11 @@ export function ProductPage({ id }: { id: string }) {
               <Badge tone="warning">{t('pharmacy.product.lowStock')}</Badge>
             ) : (
               <Badge tone="success">{t('pharmacy.product.inStock')}</Badge>
+            )}
+            {!out && p.maxQuantity > 0 && (
+              <p className="text-sm text-ink-muted">
+                {t('pharmacy.product.maxQuantity', { count: p.maxQuantity })}
+              </p>
             )}
             <Button
               type="button"

@@ -15,13 +15,29 @@ function forbiddenDirsFor(filename) {
   return FORBIDDEN_MODULES.map((m) => path.join(src, m));
 }
 
+// PH-90 / ADR 0008, 0011: pharmacy money code (payments, ledger, refunds, settlements,
+// invoices, revenue, commission, orders, disputes) is off limits to trust code.
+const PHARMACY_MONEY_FILE = /^pharmacy-(?:[a-z-]*-)?(?:payment|ledger|refund|settlement|invoice|revenue|commission|order|dispute)/;
+
+function isPharmacyMoney(resolved) {
+  const marker = `${path.sep}pharmacy${path.sep}`;
+  const i = resolved.lastIndexOf(marker);
+  if (i === -1) return false;
+  const rest = resolved.slice(i + marker.length);
+  return PHARMACY_MONEY_FILE.test(rest);
+}
+
 function isPaymentsSpecifier(specifier, filename) {
   if (typeof specifier !== 'string') return false;
   if (specifier.startsWith('.')) {
     const resolved = path.resolve(path.dirname(filename), specifier);
+    if (isPharmacyMoney(resolved)) return true;
     return forbiddenDirsFor(filename).some(
       (dir) => resolved === dir || resolved.startsWith(dir + path.sep),
     );
+  }
+  if (/(^|\/)pharmacy\/pharmacy-/.test(specifier)) {
+    return isPharmacyMoney(specifier.replace(/\//g, path.sep));
   }
   // Aliases such as `src/payments`, `@/payments/x`, `@payments/x`,
   // `@doqto/api/subscriptions`, and gateway SDKs, which belong only to payments.

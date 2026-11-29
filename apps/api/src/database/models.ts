@@ -32,6 +32,10 @@ import {
   LabTest,
   LabTestSchema,
 } from '../labs/lab.schema';
+import {
+  PharmacyStockAlertRun,
+  PharmacyStockAlertRunSchema,
+} from '../pharmacy/pharmacy-alerts.schema';
 import { PharmacyAddress, PharmacyAddressSchema } from '../pharmacy/pharmacy-address.schema';
 import { PharmacyDispute, PharmacyDisputeSchema } from '../pharmacy/pharmacy-dispute.schema';
 import { PharmacyOrder, PharmacyOrderSchema } from '../pharmacy/pharmacy-order.schema';
@@ -45,6 +49,8 @@ import { PharmacyLedgerEntry, PharmacyLedgerSchema } from '../pharmacy/pharmacy-
 import {
   PharmacyCategory,
   PharmacyCategorySchema,
+  PharmacyCommissionHistory,
+  PharmacyCommissionHistorySchema,
   PharmacyProduct,
   PharmacyProductSchema,
   PharmacyShop,
@@ -101,6 +107,7 @@ export const MODELS: ModelDefinition[] = [
   { name: LabBooking.name, schema: LabBookingSchema },
   { name: PharmacyShop.name, schema: PharmacyShopSchema },
   { name: PharmacyCategory.name, schema: PharmacyCategorySchema },
+  { name: PharmacyCommissionHistory.name, schema: PharmacyCommissionHistorySchema },
   { name: PharmacyProduct.name, schema: PharmacyProductSchema },
   { name: StockMovement.name, schema: StockMovementSchema },
   { name: PharmacyCart.name, schema: PharmacyCartSchema },
@@ -110,4 +117,5 @@ export const MODELS: ModelDefinition[] = [
   { name: PharmacyAddress.name, schema: PharmacyAddressSchema },
   { name: PharmacyOrder.name, schema: PharmacyOrderSchema },
   { name: PharmacyDispute.name, schema: PharmacyDisputeSchema },
+  { name: PharmacyStockAlertRun.name, schema: PharmacyStockAlertRunSchema },
 ];

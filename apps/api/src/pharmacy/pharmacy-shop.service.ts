@@ -54,6 +54,9 @@ export function toShopDto(shop: PharmacyShopDocument): PharmacyShopDto {
     codEnabled: shop.codEnabled,
     isOpen: shop.isOpen,
     commissionPercent: shop.commissionPercent,
+    suspension: shop.suspendedAt
+      ? { at: shop.suspendedAt.toISOString(), reason: shop.suspendedReason ?? '' }
+      : null,
     updatedAt: (shop as unknown as { updatedAt: Date }).updatedAt.toISOString(),
   };
 }

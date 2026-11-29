@@ -54,6 +54,15 @@ const forbidden = [
   ['apps/api/src/reviews/x.ts', "import { a } from '@payments/a';"],
   ['apps/api/src/search/search.service.ts', "import { a } from '../payments/a';"],
   ['apps/api/src/search/search.service.ts', "import { a } from '../subscriptions/plans';"],
+  // PH-90: pharmacy money code.
+  ['apps/api/src/pharmacy/pharmacy-ranking.ts', "import { a } from './pharmacy-ledger.service';"],
+  ['apps/api/src/pharmacy/pharmacy-ranking.ts', "import { a } from './pharmacy-orders.service';"],
+  ['apps/api/src/pharmacy/pharmacy-ranking.ts', "import { a } from './pharmacy-refund.service';"],
+  ['apps/api/src/pharmacy/pharmacy-ranking.ts', "import { a } from './pharmacy-settlement.schema';"],
+  ['apps/api/src/pharmacy/pharmacy-ranking.ts', "import { a } from '../payments/a';"],
+  ['apps/api/src/reviews/x.ts', "import { a } from '../pharmacy/pharmacy-payments.service';"],
+  ['apps/api/src/search/search.service.ts', "import { a } from '../pharmacy/pharmacy-invoices.service';"],
+  ['apps/api/src/ranking/x.ts', "import { a } from '../pharmacy/pharmacy-ledger.schema';"],
 ];
 
 for (const [file, code] of forbidden) {
@@ -68,6 +77,8 @@ const allowed = [
   ['apps/api/src/reviews/x.ts', "import { a } from './payment-reason.enum';"],
   ['apps/api/src/reviews/x.ts', "import { a } from '@doqto/shared';"],
   ['apps/api/src/search/search.service.ts', "import { a } from '../doctors/doctors.service';"],
+  ['apps/api/src/pharmacy/pharmacy-ranking.ts', "import { a } from './pharmacy-hours';"],
+  ['apps/api/src/search/search.service.ts', "import { a } from '../pharmacy/pharmacy-ranking';"],
   // Payments may be imported by other modules, e.g. appointments.
   ['apps/api/src/appointments/x.ts', "import { a } from '../payments/a';"],
 ];
@@ -78,3 +89,11 @@ for (const [file, code] of allowed) {
     assert.equal(errors.length, 0, JSON.stringify(errors));
   });
 }
+
+test('PH-90 violating fixture: pharmacy-ranking importing the ledger fails lint', async () => {
+  const errors = await boundaryErrors(
+    fixture('pharmacy-ranking-imports-ledger.ts'),
+    'apps/api/src/pharmacy/pharmacy-ranking.ts',
+  );
+  assert.equal(errors.length, 1);
+});

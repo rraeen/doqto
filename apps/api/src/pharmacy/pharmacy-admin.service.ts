@@ -1,5 +1,8 @@
 import {
   AdminPharmacyProductsQuerySchema,
+  SetPharmacyCommissionRequestSchema,
+  SuspendPharmacyRequestSchema,
+  type PharmacyCommissionHistory as CommissionHistoryDto,
   HidePharmacyProductRequestSchema,
   OBJECT_ID_REGEX,
   UNIT_STATUSES,
@@ -23,6 +26,7 @@ import { Organization, Unit } from '../console-auth/organization.schema';
 import { EMAIL_PROVIDER, type EmailProvider } from '../integrations';
 import { stockStatusOf } from './pharmacy-public-products.service';
 import {
+  PharmacyCommissionHistory,
   PharmacyProduct,
   PharmacyShop,
   type PharmacyProductDocument,
@@ -31,6 +35,11 @@ import {
 
 /** The fixed text of the takedown email is the provider's; it carries no parameters (ADR 0011). */
 export const PRODUCT_HIDDEN_EMAIL = 'pharmacy_product_hidden';
+/** Parameter: the new percent only (PH-64). */
+export const COMMISSION_CHANGED_EMAIL = 'pharmacy_commission_changed';
+/** No parameters: the reason is in the shop's console. */
+export const SHOP_SUSPENDED_EMAIL = 'pharmacy_shop_suspended';
+export const SHOP_REINSTATED_EMAIL = 'pharmacy_shop_reinstated';
 
 const escapeRegex = (s: string): string => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
@@ -51,6 +60,8 @@ export class PharmacyAdminService {
     @InjectModel(Account.name) private readonly accounts: Model<Account>,
     @InjectModel(PharmacyShop.name) private readonly shops: Model<PharmacyShop>,
     @InjectModel(PharmacyProduct.name) private readonly products: Model<PharmacyProduct>,
+    @InjectModel(PharmacyCommissionHistory.name)
+    private readonly commissions: Model<PharmacyCommissionHistory>,
     private readonly audit: AuditService,
     @Inject(EMAIL_PROVIDER) private readonly email: EmailProvider,
   ) {}
@@ -95,6 +106,10 @@ export class PharmacyAdminService {
       pharmacistName: text(p.pharmacistName),
       pharmacistRegistrationNumber: text(p.pharmacistRegistrationNumber),
       licenceValidUntil: text(p.drugLicenceValidUntil),
+      commissionPercent: shop?.commissionPercent ?? 0,
+      suspension: shop?.suspendedAt
+        ? { at: shop.suspendedAt.toISOString(), reason: shop.suspendedReason ?? '' }
+        : null,
     };
   }
 
@@ -204,6 +219,127 @@ export class PharmacyAdminService {
     return toAdminProduct(saved, new Map());
   }
 
+  // ---- Commission and suspension (PH-64) -----------------------------------------------------
+
+  async commissionHistory(unitId: string): Promise<CommissionHistoryDto> {
+    const unit = await this.unit(unitId);
+    const shop = await this.shops.findOne({ unitId: unit._id }).exec();
+    if (!shop) throw AppException.notFound('Pharmacy not found');
+    const rows = await this.commissions
+      .find({ unitId: unit._id })
+      .sort({ createdAt: -1, _id: -1 })
+      .limit(200)
+      .exec();
+    const ids = [...new Set(rows.flatMap((r) => (r.changedBy ? [r.changedBy.toHexString()] : [])))];
+    const accounts = ids.length
+      ? await this.accounts
+          .find({ _id: { $in: ids } }, { name: 1 })
+          .lean()
+          .exec()
+      : [];
+    const names = new Map(accounts.map((a) => [a._id.toHexString(), a.name]));
+    return {
+      percent: shop.commissionPercent,
+      items: rows.map((r) => ({
+        id: r._id.toHexString(),
+        percent: r.percent,
+        previousPercent: r.previousPercent,
+        at: (r as unknown as { createdAt: Date }).createdAt.toISOString(),
+        changedByName: r.changedBy ? (names.get(r.changedBy.toHexString()) ?? null) : null,
+        note: r.note ?? null,
+      })),
+    };
+  }
+
+  /** Applies to orders delivered afterwards: the ledger snapshots the percent at delivery. */
+  async setCommission(
+    admin: PlatformUser,
+    unitId: string,
+    body: unknown,
+  ): Promise<CommissionHistoryDto> {
+    const { percent, note } = zodCheck(SetPharmacyCommissionRequestSchema, body);
+    const unit = await this.unit(unitId);
+    const shop = await this.shops.findOne({ unitId: unit._id }).exec();
+    if (!shop) throw AppException.notFound('Pharmacy not found');
+    const previous = shop.commissionPercent;
+    if (previous !== percent) {
+      await this.shops
+        .updateOne({ _id: shop._id }, { $set: { commissionPercent: percent } })
+        .exec();
+      await this.commissions.create({
+        unitId: unit._id,
+        percent,
+        previousPercent: previous,
+        changedBy: new Types.ObjectId(admin.id),
+        ...(note ? { note } : {}),
+      });
+      await this.audit.record({
+        actorUserId: admin.id,
+        action: 'pharmacy.commission_set',
+        entity: 'pharmacyShop',
+        entityId: shop._id,
+        before: { percent: previous },
+        after: { percent, unitId, ...(note ? { note } : {}) },
+      });
+      await this.tellOwner(unit, COMMISSION_CHANGED_EMAIL, [String(percent)]);
+    }
+    return this.commissionHistory(unitId);
+  }
+
+  async suspend(admin: PlatformUser, unitId: string, body: unknown): Promise<AdminPharmacyDetail> {
+    const { reason } = zodCheck(SuspendPharmacyRequestSchema, body);
+    const unit = await this.unit(unitId);
+    const shop = await this.shops.findOne({ unitId: unit._id }).exec();
+    if (!shop) throw AppException.notFound('Pharmacy not found');
+    const now = new Date();
+    await this.shops
+      .updateOne(
+        { _id: shop._id },
+        {
+          $set: { isListed: false, suspendedAt: shop.suspendedAt ?? now, suspendedReason: reason },
+        },
+      )
+      .exec();
+    await this.audit.record({
+      actorUserId: admin.id,
+      action: 'pharmacy.suspend',
+      entity: 'pharmacyShop',
+      entityId: shop._id,
+      before: { suspended: shop.suspendedAt !== undefined },
+      after: { suspended: true, unitId, reason },
+    });
+    if (!shop.suspendedAt) await this.tellOwner(unit, SHOP_SUSPENDED_EMAIL, []);
+    return this.detail(unitId);
+  }
+
+  async reinstate(admin: PlatformUser, unitId: string): Promise<AdminPharmacyDetail> {
+    const unit = await this.unit(unitId);
+    const shop = await this.shops.findOne({ unitId: unit._id }).exec();
+    if (!shop) throw AppException.notFound('Pharmacy not found');
+    if (shop.suspendedAt) {
+      await this.shops
+        .updateOne(
+          { _id: shop._id },
+          {
+            // Back on the site only if the application is still approved.
+            $set: { isListed: unit.status === 'verified' },
+            $unset: { suspendedAt: '', suspendedReason: '' },
+          },
+        )
+        .exec();
+      await this.audit.record({
+        actorUserId: admin.id,
+        action: 'pharmacy.reinstate',
+        entity: 'pharmacyShop',
+        entityId: shop._id,
+        before: { suspended: true, reason: shop.suspendedReason },
+        after: { suspended: false, unitId },
+      });
+      await this.tellOwner(unit, SHOP_REINSTATED_EMAIL, []);
+    }
+    return this.detail(unitId);
+  }
+
   // ---- Helpers -----------------------------------------------------------------------------
 
   private async unit(unitId: string): Promise<Unit & { _id: Types.ObjectId }> {
@@ -240,6 +376,14 @@ export class PharmacyAdminService {
    * reason is in the shop's console. A failed email never undoes the takedown.
    */
   private async tellShop(unit: { organizationId: Types.ObjectId }): Promise<void> {
+    await this.tellOwner(unit, PRODUCT_HIDDEN_EMAIL, []);
+  }
+
+  private async tellOwner(
+    unit: { organizationId: Types.ObjectId },
+    templateKey: string,
+    params: string[],
+  ): Promise<void> {
     try {
       const org = await this.organizations.findById(unit.organizationId).exec();
       const owner = org
@@ -248,12 +392,12 @@ export class PharmacyAdminService {
       if (!owner?.email) return;
       await this.email.send({
         to: owner.email,
-        templateKey: PRODUCT_HIDDEN_EMAIL,
+        templateKey,
         language: 'en',
-        params: [],
+        params,
       });
     } catch {
-      this.logger.warn('Could not email a pharmacy about a hidden product');
+      this.logger.warn('Could not email a pharmacy owner');
     }
   }
 
@@ -295,6 +439,7 @@ export class PharmacyAdminService {
         licenceNumber: shop?.licence.number ?? text(p.drugLicenceNumber),
         productCount: c?.n ?? 0,
         hiddenCount: c?.hidden ?? 0,
+        suspended: shop?.suspendedAt !== undefined,
       };
     });
   }

@@ -42,6 +42,7 @@ Selling medicines online in India involves drug licensing, registered-pharmacist
 | Shop licence number and document, pharmacist registration | While the shop is active, then the legal or audit period | Admin-only access |
 | Prescription images or any clinical data | **Not collected** | Out of scope until Phase 6 ADR |
 
+- **Account deletion (PH-94):** blocked while any order is open (payment_pending to out_for_delivery, ready_for_pickup, an awaiting partial fill or an open dispute); the error gives only the count. Then orders keep items, totals, payment and status history but phone, delivery address copy and note are replaced by anonymised markers; address book and cart are deleted. **Invoices are not changed:** they are tax records kept byte-identical for the legal period and still carry the buyer name and address lines (counsel to confirm the period and whether the buyer name may be removed after it). Ledger entries hold no patient data.
 - Order data is health-adjacent: medicine names can reveal a condition. So **no medicine names in notifications, SMS or WhatsApp messages or logs**; messages say only "Your order DQ-1234 was accepted".
 - Orders and addresses are treated as personal data under DPDP 2023 (consent text, privacy section, grievance contact, data stored in India as in ADR 0007). Counsel to confirm whether order contents count as sensitive and what consent wording is needed.
 - Money is integer paise. Totals, stock and status changes happen only on the server.

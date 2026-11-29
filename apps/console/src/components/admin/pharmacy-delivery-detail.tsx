@@ -328,6 +328,51 @@ export function PharmacyDeliveryDetail({
         </ol>
       </Panel>
 
+      {o.support && (
+        <Panel className="mt-4" title={t('pharmacyDelivery.supportTitle')}>
+          <p className="text-sm text-ink">
+            {t('pharmacyDelivery.supportAttempts', { n: o.support.paymentAttempts })} ·{' '}
+            {t('pharmacyDelivery.supportPaid', { amount: formatRupees(o.support.paidPaise) })}
+          </p>
+          <p className="text-sm text-ink-muted">
+            {o.support.invoiceNumber
+              ? t('pharmacyDelivery.supportInvoice', { number: o.support.invoiceNumber })
+              : t('pharmacyDelivery.supportNoInvoice')}
+          </p>
+          <h3 className="mt-2 text-sm font-semibold">{t('pharmacyDelivery.supportRefunds')}</h3>
+          {o.support.refunds.length === 0 ? (
+            <p className="text-sm text-ink-muted">{t('pharmacyDelivery.supportNoRefunds')}</p>
+          ) : (
+            <ul className="text-sm">
+              {o.support.refunds.map((r, i) => (
+                <li key={`${r.at}-${i}`}>
+                  {t('pharmacyDelivery.supportRefund', {
+                    amount: formatRupees(r.amountPaise),
+                    status: r.status,
+                    reason: r.reason,
+                  })}
+                </li>
+              ))}
+            </ul>
+          )}
+          <h3 className="mt-2 text-sm font-semibold">{t('pharmacyDelivery.supportLedger')}</h3>
+          {o.support.ledger.length === 0 ? (
+            <p className="text-sm text-ink-muted">{t('pharmacyDelivery.supportNoLedger')}</p>
+          ) : (
+            <ul className="text-sm">
+              {o.support.ledger.map((e, i) => (
+                <li key={`${e.type}-${i}`}>
+                  {t('pharmacyDelivery.supportLedgerRow', {
+                    type: e.type,
+                    amount: formatRupees(e.amountPaise),
+                  })}
+                </li>
+              ))}
+            </ul>
+          )}
+        </Panel>
+      )}
+
       {dialog && (
         <ReasonDialog
           kind={dialog}

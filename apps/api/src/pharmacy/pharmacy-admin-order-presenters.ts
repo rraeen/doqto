@@ -4,6 +4,7 @@ import {
   nextPharmacyStatuses,
   type PharmacyAdminOrder,
   type PharmacyAdminOrderRow,
+  type PharmacyAdminSupport,
 } from '@doqto/shared';
 import type { PharmacyOrderDocument } from './pharmacy-order.schema';
 import { toPatientOrder } from './pharmacy-orders.service';
@@ -36,7 +37,40 @@ export function otpAttemptsLeft(o: PharmacyOrderDocument): number | null {
  * money. Built field by field, so the delivery OTP (hash or sealed copy), gateway and payment ids,
  * the idempotency key and the user id can never leak.
  */
-export function toAdminOrder(o: PharmacyOrderDocument, patientName: string): PharmacyAdminOrder {
+export interface SupportExtras {
+  ledger: readonly { type: string; amountPaise: number; at: Date }[];
+  invoiceNumber: string | null;
+}
+
+/** Refunds, ledger and invoice for support: amounts, statuses and reasons only, no ids or keys. */
+export function toSupport(
+  o: PharmacyOrderDocument,
+  extras: SupportExtras = { ledger: [], invoiceNumber: null },
+): PharmacyAdminSupport {
+  const pay = o.payment;
+  return {
+    paymentAttempts: (pay.previousGatewayOrderIds?.length ?? 0) + 1,
+    paidPaise: pay.paidAt ? pay.amountPaise : 0,
+    refunds: (pay.refunds ?? []).map((r) => ({
+      amountPaise: r.amountPaise,
+      status: r.status,
+      reason: r.reason,
+      at: r.at.toISOString(),
+    })),
+    ledger: extras.ledger.map((e) => ({
+      type: e.type,
+      amountPaise: e.amountPaise,
+      at: e.at.toISOString(),
+    })),
+    invoiceNumber: extras.invoiceNumber,
+  };
+}
+
+export function toAdminOrder(
+  o: PharmacyOrderDocument,
+  patientName: string,
+  extras?: SupportExtras,
+): PharmacyAdminOrder {
   const p = toPatientOrder(o, () => null);
   return {
     id: p.id,
@@ -61,6 +95,7 @@ export function toAdminOrder(o: PharmacyOrderDocument, patientName: string): Pha
     dispatchedAt: dispatchedAt(o),
     deliveredAt: deliveredAtOf(o),
     otpLocked: Boolean(o.otpLockedAt),
+    support: toSupport(o, extras),
     actions: nextPharmacyStatuses(o.status, 'doqto_delivery').filter(
       // The pickup move has no route (pending owner decision).
       (to) => to !== 'ready_for_pickup' && to !== 'picked_up',

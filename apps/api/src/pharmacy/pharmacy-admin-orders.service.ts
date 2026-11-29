@@ -16,6 +16,8 @@ import { zodCheck } from '../common/http/zod-check';
 import type { PlatformUser } from '../console-auth/platform-auth.guard';
 import { User } from '../users/user.schema';
 import { toAdminOrder, toAdminOrderRow } from './pharmacy-admin-order-presenters';
+import { PharmacyInvoice } from './pharmacy-invoice.schema';
+import { PharmacyLedgerService } from './pharmacy-ledger.service';
 import { PharmacyOrder, type PharmacyOrderDocument } from './pharmacy-order.schema';
 import { PharmacyOrdersService } from './pharmacy-orders.service';
 
@@ -38,6 +40,8 @@ export class PharmacyAdminOrdersService {
     @InjectModel(User.name) private readonly users: Model<User>,
     private readonly ordersService: PharmacyOrdersService,
     private readonly audit: AuditService,
+    private readonly ledger: PharmacyLedgerService,
+    @InjectModel(PharmacyInvoice.name) private readonly invoices: Model<PharmacyInvoice>,
   ) {}
 
   // ---- Reads ---------------------------------------------------------------------------------
@@ -233,8 +237,15 @@ export class PharmacyAdminOrdersService {
   }
 
   private async present(o: PharmacyOrderDocument): Promise<PharmacyAdminOrder> {
-    const names = await this.patientNames([o]);
-    return toAdminOrder(o, names.get(o._id.toHexString()) ?? 'Customer');
+    const [names, entries, invoice] = await Promise.all([
+      this.patientNames([o]),
+      this.ledger.entriesFor(o._id),
+      this.invoices.findOne({ orderId: o._id }, { number: 1 }).lean().exec(),
+    ]);
+    return toAdminOrder(o, names.get(o._id.toHexString()) ?? 'Customer', {
+      ledger: entries,
+      invoiceNumber: invoice?.number ?? null,
+    });
   }
 
   private async patientNames(rows: readonly PharmacyOrderDocument[]): Promise<Map<string, string>> {
