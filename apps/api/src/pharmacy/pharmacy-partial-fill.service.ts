@@ -215,6 +215,8 @@ export class PharmacyPartialFillService {
             'partialFill.decidedAt': now,
             'partialFill.refundPaise': refundPaise,
             'partialFill.newTotalPaise': bill.totalPaise,
+            // A cash on delivery order's amount due follows the new total (PH-101).
+            ...(order.cod ? { 'cod.amountDuePaise': bill.totalPaise } : {}),
             bill,
             'items.$[r].removed': true,
           },
@@ -345,7 +347,7 @@ export class PharmacyPartialFillService {
           .findOne({
             _id: new Types.ObjectId(orderId),
             unitId: new Types.ObjectId(unitId),
-            'payment.paidAt': { $ne: null },
+            $nor: [{ 'payment.method': 'online', 'payment.paidAt': null }],
           })
           .exec()
       : null;

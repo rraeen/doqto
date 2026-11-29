@@ -6,6 +6,7 @@ import { PageHeader } from '@doqto/ui/page-header';
 import { Panel } from '@doqto/ui/panel';
 import { StatusChip } from '@doqto/ui/status-chip';
 import { useQuery } from '@tanstack/react-query';
+import Link from 'next/link';
 import { useState } from 'react';
 import {
   getPharmacyOrdersClient,
@@ -28,6 +29,7 @@ const COLUMNS: { status: PharmacyOrderStatus; title: OrderMessageKey; action?: S
   { status: 'accepted', title: 'colToPack', action: 'pack' },
   { status: 'packed', title: 'colToHand', action: 'dispatch' },
   { status: 'dispatched', title: 'colWithDoqto' },
+  { status: 'ready_for_pickup', title: 'colPickup' },
 ];
 
 /**
@@ -89,7 +91,7 @@ export function PharmacyDispatchBoard({
           {message.text}
         </p>
       )}
-      <div className="grid gap-4 lg:grid-cols-3">
+      <div className="grid gap-4 lg:grid-cols-4">
         {COLUMNS.map((c) => (
           <Column
             key={c.status}
@@ -136,7 +138,13 @@ function Column({
     refetchInterval: pollMs,
   });
   const label = `${title}${q.data ? ` (${q.data.total})` : ''}`;
-  const forward = availableActions(status, rights).filter((a) => a === 'pack' || a === 'dispatch');
+  // A pickup order is marked ready, never dispatched: the card decides by its own fulfilment.
+  const forward = [
+    ...new Set([
+      ...availableActions(status, rights, undefined, 'delivery'),
+      ...availableActions(status, rights, undefined, 'pickup'),
+    ]),
+  ].filter((a) => a === 'pack' || a === 'dispatch' || a === 'ready');
   return (
     <Panel title={label} aria-label={label}>
       {q.isPending ? (
@@ -155,7 +163,20 @@ function Column({
       ) : (
         <ul className="space-y-3">
           {q.data.items.map((o) => (
-            <BoardCard key={o.id} o={o} forward={forward} m={m} busy={busy} onAct={onAct} />
+            <BoardCard
+              key={o.id}
+              o={o}
+              forward={forward.filter((a) =>
+                a === 'dispatch'
+                  ? o.fulfilment !== 'pickup'
+                  : a === 'ready'
+                    ? o.fulfilment === 'pickup'
+                    : true,
+              )}
+              m={m}
+              busy={busy}
+              onAct={onAct}
+            />
           ))}
         </ul>
       )}
@@ -179,7 +200,14 @@ function BoardCard({
   return (
     <li className="rounded-sm border border-line p-3 text-sm">
       <div className="flex items-center justify-between gap-2">
-        <span className="font-semibold text-ink">{o.number}</span>
+        <span className="font-semibold text-ink">
+          {o.number}
+          {o.fulfilment === 'pickup' && (
+            <StatusChip tone="info" className="ml-2">
+              {m('pickupBadge')}
+            </StatusChip>
+          )}
+        </span>
         <StatusChip>{formatRupees(o.totalPaise)}</StatusChip>
       </div>
       <p className="text-ink-muted">
@@ -191,6 +219,14 @@ function BoardCard({
             {m(a)}
           </Button>
         ))}
+        {o.status === 'ready_for_pickup' && (
+          <Link
+            href="/pharmacy/orders"
+            className="inline-flex h-8 items-center px-2 text-sm font-semibold text-brand-700 hover:underline"
+          >
+            {m('openOrder')}
+          </Link>
+        )}
         <a
           href={`/pharmacy/orders/${o.id}/slip`}
           className="inline-flex h-8 items-center px-2 text-sm font-semibold text-brand-700 hover:underline"

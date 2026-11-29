@@ -280,7 +280,7 @@ describe('order detail for each status', () => {
       expect(screen.getByText('Order progress')).toBeTruthy();
       expect(screen.getByText('Paracetamol 500 mg x 6')).toBeTruthy();
       // The server's bill, a pharmacy to call, the address and the phone.
-      expect(screen.getByTestId('bill-total').textContent).toBe('₹192');
+      expect(screen.getByTestId('bill-total').textContent).toBe('₹182');
       expect(
         screen.getByRole('link', { name: 'Call Sharma Medical Store' }).getAttribute('href'),
       ).toBe('tel:+919810000011');
@@ -322,7 +322,7 @@ describe('order detail for each status', () => {
       await screen.findByText('Reason: Changed my mind', { selector: 'p.text-danger' }),
     ).toBeTruthy();
     expect(screen.getByText('Refunded')).toBeTruthy();
-    expect(screen.getByText('₹192 refunded')).toBeTruthy();
+    expect(screen.getByText('₹182 refunded')).toBeTruthy();
   });
 
   it('shows unavailable items, the answer needed, and after accepting the new total and the refund', async () => {
@@ -488,7 +488,7 @@ describe('mock routes for PH-53', () => {
     const before = mockPharmacyProduct((await product('Paracetamol 500 mg')).id)!.stockNow;
     const cancelled = await ordersApi.cancelPharmacyOrder(o.id);
     expect(cancelled).toMatchObject({ status: 'cancelled', canCancel: false });
-    expect(cancelled.payment).toMatchObject({ status: 'refunded', refundedPaise: 19200 });
+    expect(cancelled.payment).toMatchObject({ status: 'refunded', refundedPaise: 18200 });
     expect(mockPharmacyProduct((await product('Paracetamol 500 mg')).id)!.stockNow).toBe(
       before + 6,
     );

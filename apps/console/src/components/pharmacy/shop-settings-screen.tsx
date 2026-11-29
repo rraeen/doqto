@@ -110,7 +110,13 @@ function Sections({ editor }: { editor: ShopEditor }) {
             </p>
           )}
           <div className="grid gap-4 sm:grid-cols-2">
-            {amount('feeRupees', 'fee', 'settings.fee')}
+            <div>
+              <p className="text-sm font-medium text-ink">{t('settings.fee')}</p>
+              <p className="mt-1 text-sm text-ink" data-testid="fee-set-by-doqto">
+                {t('settings.feeSetByDoqto')}
+              </p>
+              <p className="mt-1 text-xs text-ink-muted">{t('settings.feeSetByDoqtoHint')}</p>
+            </div>
             {amount('freeAboveRupees', 'freeAbove', 'settings.freeAbove', 'settings.freeAboveHint')}
             {amount('minOrderRupees', 'minOrder', 'settings.minOrder')}
             {amount('etaMinutes', 'eta', 'settings.eta')}

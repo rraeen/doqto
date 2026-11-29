@@ -23,7 +23,7 @@ import {
   formatIst,
 } from './order-sections';
 import { PaymentRetryPanel } from './payment-retry-panel';
-import { PharmacyHeader } from './pharmacy-shared';
+import { PharmacyHeader, useMoney } from './pharmacy-shared';
 
 /**
  * One order: the confirmation after paying (`?placed=1`), the status and its timeline, items and
@@ -32,6 +32,7 @@ import { PharmacyHeader } from './pharmacy-shared';
  */
 export function OrderPage({ id }: { id: string }) {
   const { t, locale } = useI18n();
+  const money = useMoney();
   const me = useMe();
   const params = useSearchParams();
   const order = usePharmacyOrder(id, Boolean(me.data));
@@ -95,6 +96,12 @@ export function OrderPage({ id }: { id: string }) {
         </section>
       )}
 
+      {justPlaced && o.cod && (
+        <p role="status" className="text-sm font-medium text-ink">
+          {t('pharmacy.order.placedCod', { amount: money(o.cod.amountDuePaise) })}
+        </p>
+      )}
+
       {waiting && <PaymentRetryPanel order={o} onPaid={() => void order.refetch()} />}
 
       <div className="flex flex-wrap items-center gap-2">
@@ -117,8 +124,12 @@ export function OrderPage({ id }: { id: string }) {
           </h2>
           <ol className="list-decimal space-y-1 pl-5 text-ink">
             <li>{t('pharmacy.order.next1', { minutes: PHARMACY_SHOP_RESPONSE_MINUTES })}</li>
-            <li>{t('pharmacy.order.next2')}</li>
-            <li>{t('pharmacy.order.next3')}</li>
+            <li>
+              {t(o.fulfilment === 'pickup' ? 'pharmacy.order.nextPickup2' : 'pharmacy.order.next2')}
+            </li>
+            <li>
+              {t(o.fulfilment === 'pickup' ? 'pharmacy.order.nextPickup3' : 'pharmacy.order.next3')}
+            </li>
           </ol>
           <p className="text-ink-muted">{t('pharmacy.order.refundNote')}</p>
         </section>

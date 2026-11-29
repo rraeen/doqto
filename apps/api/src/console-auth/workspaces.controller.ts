@@ -45,6 +45,7 @@ import { PlaceQueryDto } from './dto/place-query.dto';
 import { UnitProfileService } from './unit-profile.service';
 import { UnitReviewsService } from './unit-reviews.service';
 import { UnitScheduleService } from './unit-schedule.service';
+import { DevSeedService } from './dev-seed.service';
 import { WorkspacesService } from './workspaces.service';
 
 export class ApplicationItemDto {
@@ -105,6 +106,15 @@ export class WorkspacesController {
   @Get(':id')
   one(@CurrentConsoleUser() user: ConsoleUser, @Param('id') id: string): Promise<WorkspaceDetail> {
     return this.workspaces.detail(user.id, id);
+  }
+
+  /** The owner deletes a service that is not live (saved, sent back or rejected). */
+  @Delete(':id')
+  remove(
+    @CurrentConsoleUser() user: ConsoleUser,
+    @Param('id') id: string,
+  ): Promise<{ deleted: true }> {
+    return this.workspaces.remove(user.id, id);
   }
 
   /** The doctor's own profile: what patients see now, and the change waiting for approval. */
@@ -196,5 +206,20 @@ export class ApplicationsController {
   @HttpCode(HttpStatus.CREATED)
   apply(@CurrentConsoleUser() user: ConsoleUser, @Body() body: ApplyDto): Promise<Workspace[]> {
     return this.workspaces.apply(user.id, body.applications);
+  }
+}
+
+/** Demo mode only: one click creates every service with dummy data, already approved. */
+@ApiTags('console-dev')
+@Public()
+@UseGuards(ConsoleAuthGuard)
+@Controller('console/dev')
+export class DevSeedController {
+  constructor(private readonly seed: DevSeedService) {}
+
+  @Post('seed-services')
+  @HttpCode(HttpStatus.OK)
+  seedServices(@CurrentConsoleUser() user: ConsoleUser): Promise<Workspace[]> {
+    return this.seed.seedServices(user);
   }
 }

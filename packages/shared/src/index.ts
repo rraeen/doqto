@@ -31,11 +31,15 @@ export * from './pharmacy-cases';
 export * from './pharmacy-invoices';
 export * from './pharmacy-revenue';
 export * from './pharmacy-settlements';
+export * from './pharmacy-cash';
 export * from './pharmacy-alerts';
+export * from './pharmacy-delivery-fee';
+export * from './zones';
 export * from './chat';
 export * from './profile-change';
 export * from './notifications';
 export * from './endpoints';
+export * from './platform-roles';
 
 /** Contract version. Bumped by BE with every contract story (v0 = BE-02). */
-export const CONTRACT_VERSION = '6.37.0';
+export const CONTRACT_VERSION = '6.40.0';

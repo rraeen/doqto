@@ -135,7 +135,7 @@ describe('pharmacy checkout', () => {
     const first = CreatePharmacyOrderResponseSchema.parse((await send().expect(201)).body);
     expect(first.order).toMatchObject({ status: 'payment_pending', deliveryOtp: null });
     expect(first.order.bill.totalPaise).toBe(11000);
-    expect(first.payment.amount).toBe(11000);
+    expect(first.payment!.amount).toBe(11000);
     expect(await stockOf(common)).toBe(8);
     const cart = (await http().get(CART).set('Authorization', s.auth).expect(200)).body as {
       lines: unknown[];

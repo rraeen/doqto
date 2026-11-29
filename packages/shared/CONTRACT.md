@@ -236,7 +236,7 @@ Rules: hiding sets the product inactive and records the reason, the time and the
 
 Schemas and the status table: `pharmacy-orders.ts`; paths: `ENDPOINTS.myAddresses`, `myAddress`, `myPharmacyOrders`, `consolePharmacy.order*`, `platform.pharmacyOrder*`. Behind `PHARMACY_ENABLED` (off: `NOT_FOUND`). Money is integer paise and prices include GST; the bill is `PharmacyBill` from the cart. Patient routes return only the signed-in patient's data (another patient's id is `NOT_FOUND`). Every route may also return `UNAUTHENTICATED`.
 
-**Owner decisions applied.** D3: Doqto's own team delivers. The shop accepts, rejects, packs and marks an order `dispatched` (= ready for Doqto delivery); Doqto staff (actor `doqto_delivery`, in the admin console) mark it `out_for_delivery` and `delivered` with the delivery OTP. There is no rider assignment and no shop delivery role. D4: Doqto collects all money, so the payment method is `online`; `cod` is reserved in `PharmacyPaymentMethod` but checkout answers `VALIDATION_FAILED` for it (`isPharmacyPaymentMethodEnabled`) until the owner decides. **PENDING OWNER DECISION: shop pickup.** `fulfilment: 'pickup'`, the statuses `ready_for_pickup` and `picked_up`, `pickupCode`, and the routes `orderReady` and `orderPickedUp` exist only for it and can be deleted together if pickup is dropped.
+**Owner decisions applied.** D3: Doqto's own team delivers. The shop accepts, rejects, packs and marks an order `dispatched` (= ready for Doqto delivery); Doqto staff (actor `doqto_delivery`, in the admin console) mark it `out_for_delivery` and `delivered` with the delivery OTP. There is no rider assignment and no shop delivery role. D4: Doqto collects all money, so the payment method is `online`; `cod` is reserved in `PharmacyPaymentMethod` but checkout answers `VALIDATION_FAILED` for it (`isPharmacyPaymentMethodEnabled`) until the owner decides. **Shop pickup (PH-102, built).** `fulfilment: 'pickup'`, the statuses `ready_for_pickup` and `picked_up`, `pickupCode` and the routes `orderReady` and `orderPickedUp`. Pickup is paid online only (`cod` is `VALIDATION_FAILED` for pickup), has no address and no delivery fee, and needs the shop's `pickupEnabled` (else `NOT_SERVICEABLE` `pickup_off`). The shop marks a packed order ready; the patient shows `pickupCode` (visible only while `ready_for_pickup`); the shop enters it to mark the order picked up (5 wrong entries lock it: `OTP_LOCKED`). Not collected within `PHARMACY_PICKUP_WINDOW_HOURS` (48): the system cancels it with a full refund and restock.
 
 ### Status table
 
@@ -259,11 +259,11 @@ Actors: `patient`, `shop`, `doqto_delivery` (Doqto staff: delivery and support),
 | `dispatched` | `cancelled` | `doqto_delivery` |
 | `out_for_delivery` | `delivered` | `doqto_delivery`, only with the correct OTP |
 | `out_for_delivery` | `cancelled` | `doqto_delivery` (failed delivery) |
-| `packed` | `ready_for_pickup` | `shop` (**pending owner decision**) |
-| `ready_for_pickup` | `picked_up` | `shop` (**pending owner decision**) |
-| `ready_for_pickup` | `cancelled` | `shop`, `doqto_delivery` (**pending owner decision**) |
+| `packed` | `ready_for_pickup` | `shop` (pickup orders only) |
+| `ready_for_pickup` | `picked_up` | `shop` (with the pickup code) |
+| `ready_for_pickup` | `cancelled` | `shop`, `doqto_delivery`, `system` (pickup window over) |
 
-Finished (no move leaves them): `rejected`, `delivered`, `cancelled`, `expired`, `picked_up`. After packing, the patient and the shop can no longer cancel; only Doqto can. Moving to `rejected`, `cancelled` or `expired` gives the stock back and, if the order was paid, starts a refund (`payment.status` `refund_pending`, then `refunded` or `refund_failed`). **Settlement:** an order counts for the shop's settlement only when `delivered` (`isPharmacySettlementEligible`; if pickup stays the owner decides whether `picked_up` counts). Every move appends to `statusHistory` with actor and time.
+Finished (no move leaves them): `rejected`, `delivered`, `cancelled`, `expired`, `picked_up`. After packing, the patient and the shop can no longer cancel; only Doqto can. Moving to `rejected`, `cancelled` or `expired` gives the stock back and, if the order was paid, starts a refund (`payment.status` `refund_pending`, then `refunded` or `refund_failed`). **Settlement:** an order counts for the shop's settlement only when `delivered` or `picked_up` (`isPharmacySettlementEligible`). Every move appends to `statusHistory` with actor and time.
 
 ### Patient routes
 
@@ -282,7 +282,7 @@ Finished (no move leaves them): `rejected`, `delivered`, `cancelled`, `expired`,
 | POST | `/me/pharmacy-orders/:id/cancel` | `CancelPharmacyOrderRequest` (`reason` optional) | `PharmacyOrder` | `NOT_FOUND`, `CONFLICT` (already packed or finished) |
 | POST | `/me/pharmacy-orders/:id/report-problem` | `ReportPharmacyProblemRequest` (`kind`, `note`) | `PharmacyOrder` | `NOT_FOUND`, `CONFLICT` (not delivered) |
 
-**Checkout.** The server recomputes everything from the patient's cart; the only client number it reads is `expectedTotalPaise`, which it compares with its own total. Stock is taken atomically when the order is created and given back on reject, cancel and expiry. Send `Idempotency-Key` (8 to 64 of `A-Z a-z 0-9 _ -`): the same key and body returns the same answer without a second order or charge; the same key with a different body is `CONFLICT`; a missing or malformed key is `VALIDATION_FAILED`. `paymentMethod` defaults to `online`; `cod` is `VALIDATION_FAILED` for now. `fulfilment: 'delivery'` needs `addressId` (one of the patient's own, else `NOT_FOUND`); `pickup` must not send one (pending owner decision). Checkout errors (all `409` unless said): `OUT_OF_STOCK` (`details` = `PharmacyOutOfStockDetails`), `PRICE_CHANGED` (`PharmacyPriceChangedDetails`: `expectedTotalPaise`, `newTotalPaise`, `bill`; nothing is charged, the client shows the new bill and asks again), `NOT_SERVICEABLE` (`PharmacyNotServiceableDetails.reason`: `pincode_not_served`, `outside_radius`, `delivery_off`, `pickup_off`), `BELOW_MINIMUM` (`minOrderPaise`, `amountToMinimumPaise`), `SHOP_CLOSED`; an empty cart or a cart line that cannot be sold is `VALIDATION_FAILED`.
+**Checkout.** The server recomputes everything from the patient's cart; the only client number it reads is `expectedTotalPaise`, which it compares with its own total. Stock is taken atomically when the order is created and given back on reject, cancel and expiry. Send `Idempotency-Key` (8 to 64 of `A-Z a-z 0-9 _ -`): the same key and body returns the same answer without a second order or charge; the same key with a different body is `CONFLICT`; a missing or malformed key is `VALIDATION_FAILED`. `paymentMethod` defaults to `online`; `cod` is `VALIDATION_FAILED` for now. `fulfilment: 'delivery'` needs `addressId` (one of the patient's own, else `NOT_FOUND`); `pickup` must not send one and must be paid `online`. Checkout errors (all `409` unless said): `OUT_OF_STOCK` (`details` = `PharmacyOutOfStockDetails`), `PRICE_CHANGED` (`PharmacyPriceChangedDetails`: `expectedTotalPaise`, `newTotalPaise`, `bill`; nothing is charged, the client shows the new bill and asks again), `NOT_SERVICEABLE` (`PharmacyNotServiceableDetails.reason`: `pincode_not_served`, `outside_radius`, `delivery_off`, `pickup_off`), `BELOW_MINIMUM` (`minOrderPaise`, `amountToMinimumPaise`), `SHOP_CLOSED`; an empty cart or a cart line that cannot be sold is `VALIDATION_FAILED`.
 
 **Delivery OTP.** `PharmacyOrder.deliveryOtp` (6 digits) is set only while the status is `out_for_delivery`, for the patient to read to Doqto delivery; it is `null` in every other status and never appears in the shop or admin shapes. The server stores only a hash and allows `PHARMACY_DELIVERY_OTP_ATTEMPTS` (5) wrong entries (`OTP_INVALID` with `details.attemptsLeft`), then the order is locked (`OTP_LOCKED`) for Doqto support. The code works once.
 
@@ -299,8 +299,8 @@ Under `/console/workspaces/:id/pharmacy`. Need the `orders` permission (owner, m
 | POST | `/orders/:orderId/pack` | `{}` | `PharmacyShopOrder` | `NOT_FOUND`, `CONFLICT` (not `accepted`) |
 | POST | `/orders/:orderId/dispatch` | `{}` | `PharmacyShopOrder` (`dispatched`: ready for Doqto delivery) | `NOT_FOUND`, `CONFLICT` (not `packed`) |
 | POST | `/orders/:orderId/cancel` | `PharmacyReasonRequest` | `PharmacyShopOrder` (only from `accepted`; refund started) | `VALIDATION_FAILED`, `NOT_FOUND`, `CONFLICT` |
-| POST | `/orders/:orderId/ready` | `{}` | `PharmacyShopOrder` (**pending owner decision**: pickup only) | `NOT_FOUND`, `CONFLICT` |
-| POST | `/orders/:orderId/picked-up` | `{}` | `PharmacyShopOrder` (**pending owner decision**: pickup only) | `NOT_FOUND`, `CONFLICT` |
+| POST | `/orders/:orderId/ready` | `{}` | `PharmacyShopOrder` (`ready_for_pickup`; pickup orders only, needs `orders`) | `NOT_FOUND`, `CONFLICT` (not `packed`, or a delivery order) |
+| POST | `/orders/:orderId/picked-up` | `PickedUpPharmacyOrderRequest` (`code`, 6 digits) | `PharmacyShopOrder` (`picked_up`, settlement eligible) | `VALIDATION_FAILED`, `NOT_FOUND`, `CONFLICT`, `OTP_INVALID` (`attemptsLeft`), `OTP_LOCKED` |
 
 ### Doqto delivery and support routes (platform)
 
@@ -423,6 +423,16 @@ Additive optional fields: `PharmacyShop.suspension` (`{ at, reason }` or `null`)
 | --- | --- | --- | --- |
 | `Appointment` | 3.5 | my appointments, position | v2/v3 (BE-12, BE-24) |
 
+## Pharmacy: cash on delivery (contract 6.40.0, PH-101)
+
+Owner decision: the patient pays cash to the Doqto delivery person; the shop never handles cash. Delivery orders only (pickup is online only), shop `codEnabled` (new shops default on), total at most `PHARMACY_COD_MAX_PAISE`; otherwise checkout answers `VALIDATION_FAILED` with a clear message. A COD order skips the gateway: it is `placed` at once, stock is taken, the shop is emailed, the patient gets `pharmacy_order_placed_cod`. Cancel before delivery restocks and needs no refund. At `deliver` the staff member sends `cashCollectedPaise` equal to `cod.amountDuePaise`; the order's `payment.status` becomes `paid`. Ledger: sale, delivery fee and commission are written at delivery, but entries become settlement-eligible only when the cash is deposited.
+
+| Method | Path | Request | Response | Errors |
+| --- | --- | --- | --- | --- |
+| GET | `/platform/pharmacy-cash?date=` | `PharmacyCashQuery` | `PharmacyCashDay` (per staff member: orders, collected, deposited, outstanding) | `VALIDATION_FAILED`, `FORBIDDEN` |
+| POST | `/platform/pharmacy-cash/deposits` | `RecordPharmacyCashDepositRequest` (`amountPaise` equals the outstanding amount) | `PharmacyCashDay` | `VALIDATION_FAILED`, `NOT_FOUND`, `FORBIDDEN` |
+| POST | `/platform/pharmacy-orders/:id/cod-refund` | `CodRefundPharmacyOrderRequest` | `PharmacyAdminOrder` (manual refund of collected cash, ledger refund entry) | `VALIDATION_FAILED`, `NOT_FOUND`, `CONFLICT`, `FORBIDDEN` |
+
 ## Pharmacy: stock alerts (contract 6.36.0, PH-65)
 
 Schemas: `pharmacy-alerts.ts`; path: `ENDPOINTS.consolePharmacy.alerts`. Behind `PHARMACY_ENABLED`. Needs the `products` permission (owner, manager, pharmacist); a non-member or staff without it get `FORBIDDEN`. Only active products. Nothing beyond what the product list shows.
@@ -433,8 +443,22 @@ Schemas: `pharmacy-alerts.ts`; path: `ENDPOINTS.consolePharmacy.alerts`. Behind 
 
 A daily job (about 08:00 IST) emails the owner and staff with `products` the two counts (template `pharmacy_stock_alerts`), once per shop per day, never for a suspended shop or when both counts are 0.
 
+## Pharmacy: delivery fee by distance (contract 6.39.0, PH-100)
+
+The delivery fee is set by Doqto admin, by distance. One platform-wide list of slabs replaces each shop's own fee. Assumptions (to confirm): Doqto keeps the fee; free-delivery-above and minimum order stay per shop; pickup has no fee.
+
+- `PharmacyDeliveryFeeSlab {upToKm, feePaise}`: integer paise, a slab includes its `upToKm`. `PharmacyDeliveryFeeSlabsSchema`: 1 to 20 slabs, `upToKm` strictly ascending, max 100 km. The last slab is the maximum delivery distance: beyond it `NOT_SERVICEABLE` with `reason: outside_radius`.
+- `GET/PUT /platform/pharmacy-delivery-fees` (admin only, PUT audit-logged as `pharmacy.delivery_fees_set`). Body `SetPharmacyDeliveryFeesRequest {slabs}`; answer `PharmacyDeliveryFees {slabs, updatedAt, updatedBy}`. Before an admin saves, one default slab applies (`DEFAULT_PHARMACY_DELIVERY_SLABS`). There is no public read; the bill carries the resolved fee.
+- `resolvePharmacyDeliveryFee(slabs, distanceKm)` returns `{feePaise, slabIndex, distanceKnown}` or `null` (too far). A `null` distance uses the first slab with `distanceKnown: false`.
+- Distance is the straight line (haversine) from the shop `location` to the address `location`. An address saved without `location` is geocoded server-side (short timeout); if still unknown, the first slab is used.
+- `GET /me/pharmacy-cart?addressId=` (additive): the server resolves the fee for that saved address. `PharmacyCart.delivery` (`PharmacyCartDelivery {distanceKm, distanceKnown, deliverable}`) is `null` without an address; with a too-far address `deliverable` is false and `blockers` has `outside_radius`. Without `addressId` the delivery fee in the bill is the first-slab ("from") fee. Checkout resolves the fee from the order's `addressId`; the client total is only compared (`PRICE_CHANGED`).
+- `computePharmacyBill(lines, shop, fulfilment, deliveryFeePaise?)`: the optional override replaces the shop fee. Shop cards and pages keep `deliveryFeePaise` and now mean "from" (first slab). The shop settings PUT still accepts `delivery.feePaise` but ignores it.
+
 ## Changelog
 
+- **6.40.0** (2026-11-29, cash on delivery, PH-101): `cod` is now accepted at checkout (delivery only, at most `PHARMACY_COD_MAX_PAISE` = Rs 2,000 placeholder, shop `codEnabled`). `PharmacyOrder`, `PharmacyShopOrder` and `PharmacyAdminOrder` gain optional `cod` (`amountDuePaise`, `cashStatus` pending/collected/deposited, `cashCollectedPaise`, `collectedAt`, `depositedAt`; no staff ids). `CreatePharmacyOrderResponse.payment` is `null` for COD (the order is already `placed`). `DeliverPharmacyOrderRequest` gains `cashCollectedPaise` (required for COD and equal to the amount due). New `pharmacy-cash.ts`: `GET /platform/pharmacy-cash?date=`, `POST /platform/pharmacy-cash/deposits`, `POST /platform/pharmacy-orders/:id/cod-refund`. Additive; no new error codes. A COD order is `placed` at checkout with `payment.method` `cod` and `payment.status` `pending`; it becomes `paid` when staff record the cash at delivery.
+- **6.39.0** (2026-11-29, delivery fee by distance, PH-100): `pharmacy-delivery-fee.ts` (slab schemas, `resolvePharmacyDeliveryFee`, `PharmacyDeliveryFees`), `ENDPOINTS.platform.pharmacyDeliveryFees`, `PharmacyCartQuery.addressId`, `PharmacyCart.delivery`, blocker `outside_radius`, `computePharmacyBill` optional fee override.
+- **6.38.0** (2026-11-29, shop pickup, PH-102): the pickup markers are gone; pickup is built. `PHARMACY_PICKUP_WINDOW_HOURS` (48), `PHARMACY_PICKUP_CODE_LENGTH` and `PHARMACY_PICKUP_CODE_ATTEMPTS` (6 digits, 5 tries), `PickedUpPharmacyOrderRequest` (`{ code }`). `system` may now move `ready_for_pickup` to `cancelled` (the expiry). `isPharmacySettlementEligible` is true for `picked_up` too. `PharmacyOrder.pickupCode` shows only while `ready_for_pickup` and gains `pickupBy`; `PharmacyShopOrderRow` gains optional `fulfilment`; `PharmacyShopOrder` gains optional `pickupAttemptsLeft`, `pickupLocked` and `pickupBy` (never the code). Additive except the settlement and table changes.
 - **6.37.0** (2026-11-29, pharmacy support orders, PH-55): `PharmacyAdminOrder.support` (optional, no ids or keys): `paymentAttempts`, `paidPaise`, `refunds[]` (amount, status, reason, at), `ledger[]` (type, signed amount, at), `invoiceNumber`. Additive.
 - **6.36.0** (2026-11-29, pharmacy stock alerts, PH-65): `pharmacy-alerts.ts` and `ENDPOINTS.consolePharmacy.alerts`: low-stock and expiring-soon products for the console dashboard. Additive.
 - **6.35.0** (2026-11-28, pharmacy commission and suspension, PH-64): `pharmacy-admin-controls.ts` (`SetPharmacyCommissionRequest`, `PharmacyCommissionChange`, `PharmacyCommissionHistory`, `SuspendPharmacyRequest`) and routes `platform.pharmacyCommission`, `pharmacyCommissionHistory`, `pharmacySuspend`, `pharmacyReinstate`. Additive optional fields: `PharmacyShop.suspension` (new `PharmacySuspension` in `pharmacy.ts`), `AdminPharmacySummary.suspended`, `AdminPharmacyDetail.suspension` and `commissionPercent`.

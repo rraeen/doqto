@@ -269,8 +269,10 @@ export class PharmacyRevenueService {
         {
           $match: {
             unitId: unit,
-            status: 'delivered',
-            statusHistory: { $elemMatch: { status: 'delivered', at: { $gte: start, $lt: end } } },
+            status: { $in: ['delivered', 'picked_up'] },
+            statusHistory: {
+              $elemMatch: { status: { $in: ['delivered', 'picked_up'] }, at: { $gte: start, $lt: end } },
+            },
           },
         },
         { $unwind: '$items' },

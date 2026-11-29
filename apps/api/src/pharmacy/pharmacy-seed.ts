@@ -245,8 +245,10 @@ export async function seedPharmacy(
             cutoffTime: '20:00',
           },
           pickupEnabled: true,
+          // Owner decisions: cash on delivery is on (Doqto staff collect the cash) and the
+          // default commission is 0 percent (admin sets a per-shop percentage later).
           codEnabled: true,
-          commissionPercent: 5,
+          commissionPercent: 0,
           isOpen: true,
           isListed: true,
           isDemo: true,

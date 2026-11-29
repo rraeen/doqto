@@ -2,8 +2,11 @@ import { ApiError } from '@doqto/api-client';
 import {
   ENDPOINTS,
   PHARMACY_SHOP_RESPONSE_MINUTES,
+  PHARMACY_PICKUP_CODE_ATTEMPTS,
+  PHARMACY_PICKUP_WINDOW_HOURS,
   PharmacyReasonRequestSchema,
   PharmacyShopOrderPageSchema,
+  PickedUpPharmacyOrderRequestSchema,
   PharmacyShopOrderSchema,
   canTransition,
   computePharmacyBill,
@@ -26,12 +29,13 @@ export interface OrderListQuery {
 export interface PharmacyOrdersClient {
   list(unitId: string, query: OrderListQuery): Promise<PharmacyShopOrderPage>;
   get(unitId: string, orderId: string): Promise<PharmacyShopOrder>;
-  /** `reason` is required for `reject` and `cancel`. */
+  /** `reason` is required for `reject` and `cancel`; `code` (the pickup code) for `pickedUp`. */
   act(
     unitId: string,
     orderId: string,
     action: ShopAction,
     reason?: string,
+    code?: string,
   ): Promise<PharmacyShopOrder>;
 }
 
@@ -47,6 +51,8 @@ const actionPath = {
   pack: routes.orderPack,
   dispatch: routes.orderDispatch,
   cancel: routes.orderCancel,
+  ready: routes.orderReady,
+  pickedUp: routes.orderPickedUp,
 } as const;
 
 /** Talks to the real API (PH-46, PH-50). */
@@ -63,13 +69,15 @@ export const realPharmacyOrdersClient: PharmacyOrdersClient = {
   },
   get: (unitId, orderId) =>
     apiRequest(routes.order(unitId, orderId), { schema: PharmacyShopOrderSchema }),
-  act: (unitId, orderId, action, reason) =>
+  act: (unitId, orderId, action, reason, code) =>
     apiRequest(actionPath[action](unitId, orderId), {
       method: 'POST',
       body:
         action === 'reject' || action === 'cancel'
           ? PharmacyReasonRequestSchema.parse({ reason })
-          : {},
+          : action === 'pickedUp'
+            ? PickedUpPharmacyOrderRequestSchema.parse({ code })
+            : {},
       schema: PharmacyShopOrderSchema,
     }),
 };
@@ -152,8 +160,14 @@ function build(
   status: PharmacyOrderStatus,
   minutesAgo: number,
   now: Date,
-  opts: { lines?: [number, number][]; note?: string | null; reason?: string | null } = {},
+  opts: {
+    lines?: [number, number][];
+    note?: string | null;
+    reason?: string | null;
+    fulfilment?: 'delivery' | 'pickup';
+  } = {},
 ): PharmacyShopOrder {
+  const pickup = opts.fulfilment === 'pickup';
   const [patientName, patientPhone] = PATIENTS[n % PATIENTS.length]!;
   const lines = (
     opts.lines ?? [
@@ -189,7 +203,8 @@ function build(
       qty: i.qty,
       issue: null,
     })),
-    SHOP,
+    pickup ? { ...SHOP, minOrderPaise: 0 } : SHOP,
+    pickup ? 'pickup' : 'delivery',
   );
   const placedAt = new Date(now.getTime() - minutesAgo * MIN);
   // The history is the shortest path to the status that the table allows.
@@ -203,6 +218,8 @@ function build(
     rejected: ['placed', 'rejected'],
     cancelled: ['placed', 'accepted', 'cancelled'],
     expired: ['placed', 'expired'],
+    ready_for_pickup: ['placed', 'accepted', 'packed', 'ready_for_pickup'],
+    picked_up: ['placed', 'accepted', 'packed', 'ready_for_pickup', 'picked_up'],
   };
   const steps = path[status] ?? ['placed'];
   const statusHistory = steps.map((s, i) => ({
@@ -220,7 +237,7 @@ function build(
     id: oid(n),
     number: `PH-20261127-${String(4800 + n)}`,
     status,
-    fulfilment: 'delivery',
+    fulfilment: pickup ? 'pickup' : 'delivery',
     items,
     bill,
     payment: {
@@ -236,26 +253,46 @@ function build(
     updatedAt: statusHistory[statusHistory.length - 1]!.at,
     patientName,
     patientPhone,
-    address: {
-      name: patientName,
-      phone: patientPhone,
-      line1: `${10 + n}, Gandhi Nagar`,
-      line2: 'Near the water tank',
-      city: 'Lucknow',
-      state: 'Uttar Pradesh',
-      pincode: '226001',
-      location: null,
-    },
+    address: pickup
+      ? null
+      : {
+          name: patientName,
+          phone: patientPhone,
+          line1: `${10 + n}, Gandhi Nagar`,
+          line2: 'Near the water tank',
+          city: 'Lucknow',
+          state: 'Uttar Pradesh',
+          pincode: '226001',
+          location: null,
+        },
     respondBy:
       status === 'placed'
         ? new Date(placedAt.getTime() + PHARMACY_SHOP_RESPONSE_MINUTES * MIN).toISOString()
         : null,
     actions: [],
-    settlementEligible: status === 'delivered',
+    settlementEligible: status === 'delivered' || status === 'picked_up',
+    ...(status === 'ready_for_pickup'
+      ? {
+          pickupAttemptsLeft: PHARMACY_PICKUP_CODE_ATTEMPTS,
+          pickupLocked: false,
+        }
+      : {}),
   };
-  order.actions = nextPharmacyStatuses(status, 'shop');
+  order.actions = shopMoves(order);
   return order;
 }
+
+/** The moves the shop is offered: the table, minus dispatch for pickup and ready for delivery. */
+function shopMoves(o: Pick<PharmacyShopOrder, 'status' | 'fulfilment'>): PharmacyOrderStatus[] {
+  return nextPharmacyStatuses(o.status, 'shop').filter(
+    (to) =>
+      !(to === 'dispatched' && o.fulfilment === 'pickup') &&
+      !(to === 'ready_for_pickup' && o.fulfilment !== 'pickup'),
+  );
+}
+
+/** The pickup code of every mock pickup order (the shop never receives it in the real API). */
+export const MOCK_PICKUP_CODE = '482913';
 
 export interface MockOrdersOptions {
   delayMs?: number;
@@ -292,7 +329,12 @@ export function createMockPharmacyOrdersClient(
         build(11, 'rejected', 5 * 60, t0, { reason: 'Out of stock for the cough syrup' }),
         build(12, 'cancelled', 26 * 60, t0, { reason: 'The patient asked to cancel' }),
         build(13, 'expired', 28 * 60, t0),
+        build(14, 'accepted', 35, t0, { fulfilment: 'pickup' }),
+        build(15, 'packed', 70, t0, { fulfilment: 'pickup' }),
+        build(16, 'ready_for_pickup', 100, t0, { fulfilment: 'pickup' }),
+        build(17, 'picked_up', 26 * 60, t0, { fulfilment: 'pickup' }),
       ];
+  const tries = new Map<string, number>();
 
   const wait = () => (delay > 0 ? new Promise((r) => setTimeout(r, delay)) : Promise.resolve());
   const find = (id: string) => {
@@ -320,17 +362,38 @@ export function createMockPharmacyOrdersClient(
     o.updatedAt = at;
     o.statusHistory = [...o.statusHistory, { status: to, at, actor, note: reason }];
     o.respondBy = null;
-    o.actions = nextPharmacyStatuses(to, 'shop');
+    o.actions = shopMoves(o);
     if (reason) o.reason = reason;
+    if (to === 'ready_for_pickup') {
+      o.pickupAttemptsLeft = PHARMACY_PICKUP_CODE_ATTEMPTS;
+      o.pickupLocked = false;
+      o.pickupBy = new Date(
+        clock().getTime() + PHARMACY_PICKUP_WINDOW_HOURS * 3_600_000,
+      ).toISOString();
+    } else {
+      delete o.pickupAttemptsLeft;
+      delete o.pickupLocked;
+      delete o.pickupBy;
+    }
     if (to === 'rejected' || to === 'cancelled' || to === 'expired') {
       o.payment = { ...o.payment, status: 'refund_pending', refundedPaise: 0 };
     }
-    o.settlementEligible = to === 'delivered';
+    o.settlementEligible = to === 'delivered' || to === 'picked_up';
+  }
+  /** A ready pickup order nobody collected in time is cancelled by the system and refunded. */
+  function expirePickups() {
+    const now = clock().getTime();
+    for (const o of orders) {
+      if (o.status === 'ready_for_pickup' && o.pickupBy && Date.parse(o.pickupBy) <= now) {
+        move(o, 'cancelled', 'system', 'Not collected in time');
+      }
+    }
   }
   const row = (o: PharmacyShopOrder): PharmacyShopOrderRow => ({
     id: o.id,
     number: o.number,
     status: o.status,
+    fulfilment: o.fulfilment,
     patientName: o.patientName,
     itemCount: o.items.reduce((n, i) => n + i.qty, 0),
     totalPaise: o.bill.totalPaise,
@@ -342,6 +405,7 @@ export function createMockPharmacyOrdersClient(
     async list(_unitId, query) {
       await wait();
       expireOverdue();
+      expirePickups();
       const q = query.q?.trim().toLowerCase();
       const rows = orders
         .filter((o) => !query.status || o.status === query.status)
@@ -358,11 +422,13 @@ export function createMockPharmacyOrdersClient(
     async get(_unitId, orderId) {
       await wait();
       expireOverdue();
+      expirePickups();
       return structuredClone(find(orderId));
     },
-    async act(_unitId, orderId, action, reason) {
+    async act(_unitId, orderId, action, reason, code) {
       await wait();
       expireOverdue();
+      expirePickups();
       const o = find(orderId);
       const to = targetStatus(action);
       if (action === 'reject' || action === 'cancel') {
@@ -376,11 +442,39 @@ export function createMockPharmacyOrdersClient(
       }
       if (
         !canTransition(o.status, to, 'shop') ||
-        (action === 'cancel' && o.status !== 'accepted')
+        (action === 'cancel' && o.status !== 'accepted' && o.status !== 'ready_for_pickup') ||
+        (action === 'dispatch' && o.fulfilment === 'pickup') ||
+        ((action === 'ready' || action === 'pickedUp') && o.fulfilment !== 'pickup')
       ) {
         throw new ApiError(409, 'CONFLICT', 'This order cannot move to that status now', {
           status: o.status,
         });
+      }
+      if (action === 'pickedUp') {
+        const parsed = PickedUpPharmacyOrderRequestSchema.safeParse({ code });
+        if (!parsed.success) {
+          throw new ApiError(400, 'VALIDATION_FAILED', 'Some fields are invalid', {
+            issues: [{ path: 'code', message: 'Expected the 6-digit pickup code' }],
+          });
+        }
+        const used = tries.get(o.id) ?? 0;
+        if (used >= PHARMACY_PICKUP_CODE_ATTEMPTS) {
+          throw new ApiError(400, 'OTP_LOCKED', 'Too many wrong pickup codes', {
+            attemptsLeft: 0,
+          });
+        }
+        if (parsed.data.code !== MOCK_PICKUP_CODE) {
+          tries.set(o.id, used + 1);
+          const left = PHARMACY_PICKUP_CODE_ATTEMPTS - used - 1;
+          o.pickupAttemptsLeft = left;
+          o.pickupLocked = left === 0;
+          throw new ApiError(
+            400,
+            left === 0 ? 'OTP_LOCKED' : 'OTP_INVALID',
+            'That pickup code is not right',
+            { attemptsLeft: left },
+          );
+        }
       }
       move(o, to, 'shop', action === 'reject' || action === 'cancel' ? (reason ?? null) : null);
       return structuredClone(o);

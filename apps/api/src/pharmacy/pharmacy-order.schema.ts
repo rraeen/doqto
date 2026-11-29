@@ -121,6 +121,25 @@ export class OrderPayment {
 }
 const OrderPaymentSchema = SchemaFactory.createForClass(OrderPayment);
 
+/**
+ * The cash side of a cash on delivery order (PH-101). `collectedBy` is the Doqto staff member who
+ * took the cash (never shown to patients or shops); `depositId` is the deposit that confirmed it.
+ */
+@Schema({ _id: false })
+export class OrderCod {
+  @Prop({ required: true }) amountDuePaise: number;
+  @Prop({ type: String, enum: ['pending', 'collected', 'deposited'], default: 'pending' })
+  cashStatus: 'pending' | 'collected' | 'deposited';
+  @Prop({ default: 0 }) cashCollectedPaise: number;
+  @Prop({ type: Date, default: null }) collectedAt: Date | null;
+  @Prop({ type: Types.ObjectId, default: null }) collectedBy: Types.ObjectId | null;
+  /** The IST day (`YYYY-MM-DD`) of the collection: the day the cash is reconciled under. */
+  @Prop({ type: String, default: null }) collectedDay: string | null;
+  @Prop({ type: Date, default: null }) depositedAt: Date | null;
+  @Prop({ type: Types.ObjectId, default: null }) depositId: Types.ObjectId | null;
+}
+const OrderCodSchema = SchemaFactory.createForClass(OrderCod);
+
 /** The shop as it was when the order was placed. */
 @Schema({ _id: false })
 export class OrderShop {
@@ -156,6 +175,8 @@ export class PharmacyOrder {
   @Prop({ required: true }) phone: string;
   @Prop({ type: String, default: null }) note: string | null;
   @Prop({ type: OrderPaymentSchema, required: true }) payment: OrderPayment;
+  /** Cash on delivery only (PH-101); `null` for an online order. */
+  @Prop({ type: OrderCodSchema, default: null }) cod: OrderCod | null;
   @Prop({ type: String, enum: PHARMACY_ORDER_STATUSES, required: true })
   status: PharmacyOrderStatus;
   @Prop({ type: [StatusEntrySchema], default: [] }) statusHistory: StatusEntry[];
@@ -172,6 +193,11 @@ export class PharmacyOrder {
   @Prop({ type: Types.ObjectId, ref: 'Account', default: null })
   deliveryStaffId: Types.ObjectId | null;
   @Prop({ type: Date, default: null }) deliveredAt: Date | null;
+  /** Who received the order, recorded at delivery (DL-01). */
+  @Prop({ type: Object, default: null })
+  deliveredTo: { receivedBy?: string; relation?: string; note?: string } | null;
+  /** First name of the staff member who marked it delivered (DL-02). */
+  @Prop({ type: String, default: null }) deliveredByName: string | null;
   @Prop({ type: PartialFillSchema, default: null }) partialFill: PartialFill | null;
   @Prop({ type: OrderDisputeSchema, default: null }) dispute: OrderDispute | null;
   /** Set once when the shop was told about this paid order (PH-54), so a replay never sends it twice. */

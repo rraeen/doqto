@@ -1,4 +1,5 @@
 import { Module } from '@nestjs/common';
+import { PharmacyDeliveryFeeModule } from './pharmacy-delivery-fee.module';
 import {
   PharmacyProductDetailController,
   PharmacyShopProductsController,
@@ -9,6 +10,7 @@ import { PharmacyPublicService } from './pharmacy-public.service';
 
 /** What patients see of pharmacies: the shop list and page (PH-31) and their products (PH-32). Models come from the global database module. */
 @Module({
+  imports: [PharmacyDeliveryFeeModule],
   controllers: [
     PharmacyPublicController,
     PharmacyShopProductsController,

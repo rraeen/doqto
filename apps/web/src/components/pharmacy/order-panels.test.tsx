@@ -18,6 +18,7 @@ import {
 } from '@/mocks/handlers-pharmacy-orders';
 import { renderWithProviders } from '@/test/render';
 import { OrderPage } from './order-page';
+import { OrderTimeline } from './order-sections';
 
 vi.setConfig({ testTimeout: 25_000 });
 vi.mock('next/navigation', () => ({
@@ -102,6 +103,29 @@ describe('tracking and the delivery code', () => {
     });
   }
 
+  it('shows the pickup code large with Copy, the shop and the deadline, only while ready for pickup (PH-102)', async () => {
+    const o = await placeOrder();
+    mockSetOrderStatus(o.id, 'ready_for_pickup');
+    renderWithProviders(<OrderPage id={o.id} />);
+    expect((await screen.findByTestId('pickup-code')).textContent).toBe('482913');
+    expect(screen.getByText('Your order is ready for pickup')).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Copy code' })).toBeTruthy();
+    expect(screen.getByText(/Collect it by/)).toBeTruthy();
+    expect(screen.queryByTestId('delivery-otp')).toBeNull();
+    // The patient cannot cancel once the order is packed (the transition table).
+    expect(screen.queryByRole('button', { name: /Cancel order/ })).toBeNull();
+  });
+
+  for (const status of ['packed', 'picked_up', 'cancelled'] as const) {
+    it(`never shows the pickup code while ${status}`, async () => {
+      const o = await placeOrder();
+      mockSetOrderStatus(o.id, status);
+      renderWithProviders(<OrderPage id={o.id} />);
+      await screen.findByText('Order progress', {}, { timeout: 8000 });
+      expect(screen.queryByTestId('pickup-code')).toBeNull();
+    });
+  }
+
   it('says Doqto delivery once dispatched, without a code', async () => {
     const o = await placeOrder();
     mockSetOrderStatus(o.id, 'dispatched');
@@ -122,7 +146,7 @@ describe('cancel', () => {
       target: { value: 'Ordered by mistake' },
     });
     fireEvent.click(screen.getAllByRole('button', { name: 'Cancel order' }).at(-1)!);
-    expect(await screen.findByText('₹192 refunded')).toBeTruthy();
+    expect(await screen.findByText('₹182 refunded')).toBeTruthy();
     expect((await ordersApi.getPharmacyOrder(o.id))?.status).toBe('cancelled');
     expect(screen.queryByRole('button', { name: 'Cancel order' })).toBeNull();
   });
@@ -298,5 +322,42 @@ describe('invoice', () => {
     expect(
       await screen.findByText('The invoice is ready once the order is delivered.'),
     ).toBeTruthy();
+  });
+});
+
+describe('who received the order (DL-03)', () => {
+  const history = [
+    {
+      status: 'delivered' as const,
+      at: '2026-11-28T10:00:00.000Z',
+      actor: 'doqto_delivery' as const,
+      note: null,
+    },
+  ];
+
+  it('says who received it, and the relation only for a neighbour or security', () => {
+    renderWithProviders(
+      <OrderTimeline
+        order={{ statusHistory: history, receivedBy: 'Ramesh', receivedByRelation: 'neighbour' } as PharmacyOrder}
+      />,
+    );
+    expect(screen.getByText('Delivered, received by Ramesh (neighbour)')).toBeTruthy();
+  });
+
+  it('shows the name alone when the relation is not neighbour or security', () => {
+    renderWithProviders(
+      <OrderTimeline
+        order={{ statusHistory: history, receivedBy: 'Ramesh', receivedByRelation: null } as PharmacyOrder}
+      />,
+    );
+    expect(screen.getByText('Delivered, received by Ramesh')).toBeTruthy();
+    expect(screen.queryByText(/neighbour/)).toBeNull();
+  });
+
+  it('shows nothing when nobody recorded a name', () => {
+    renderWithProviders(
+      <OrderTimeline order={{ statusHistory: history, receivedBy: null } as PharmacyOrder} />,
+    );
+    expect(screen.queryByText(/received by/)).toBeNull();
   });
 });

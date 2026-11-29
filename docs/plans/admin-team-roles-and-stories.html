@@ -1,0 +1,814 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Doqto admin team: roles, scope and stories</title>
+<style>
+:root{--ink:#14201a;--muted:#5b6b62;--line:#dfe7e1;--bg:#f4f7f5;--card:#fff;--brand:#0b5d1e;--brand-bg:#e7f3ea;--warn:#b45309;--warn-bg:#fff4e0}
+*{box-sizing:border-box}html{scroll-behavior:smooth}
+body{margin:0;font:15px/1.55 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;color:var(--ink);background:var(--bg)}
+header.top{background:var(--brand);color:#fff;padding:28px 32px}
+header.top h1{margin:0 0 6px;font-size:26px}header.top p{margin:0;opacity:.9;max-width:840px}
+.layout{display:grid;grid-template-columns:250px 1fr;gap:0;max-width:1320px;margin:0 auto}
+nav.side{position:sticky;top:0;align-self:start;height:100vh;overflow:auto;padding:20px 16px;border-right:1px solid var(--line);background:#fff}
+nav.side h4{margin:16px 0 6px;font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:var(--muted)}
+nav.side a{display:block;padding:5px 8px;border-radius:6px;color:var(--ink);text-decoration:none;font-size:14px}
+nav.side a:hover{background:var(--brand-bg)}
+main{padding:24px 32px 80px;min-width:0}
+section{margin-bottom:44px;scroll-margin-top:12px}
+h2{font-size:22px;margin:0 0 12px;padding-bottom:8px;border-bottom:2px solid var(--line)}
+h3{font-size:17px;margin:22px 0 8px}
+p{margin:8px 0}.muted{color:var(--muted)}
+.card{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:16px 18px;margin:12px 0}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:12px}
+.note{background:var(--warn-bg);border:1px solid #f3d9a4;border-radius:10px;padding:12px 16px;margin:12px 0}
+.chip{display:inline-block;padding:1px 9px;border-radius:999px;font-size:12px;font-weight:600;color:#fff;background:var(--c,#475569);white-space:nowrap}
+.tag{display:inline-block;padding:1px 8px;border-radius:6px;font-size:12px;background:#eef2ef;color:var(--muted);margin-right:4px}
+.tag.built{background:#e7f3ea;color:#0b5d1e}.tag.must{background:#fde8e8;color:#9b1c1c}.tag.should{background:#fff4e0;color:#92400e}.tag.could{background:#e8f0fe;color:#1e40af}
+table{border-collapse:collapse;width:100%;font-size:13.5px;background:#fff}
+th,td{border:1px solid var(--line);padding:6px 8px;text-align:left;vertical-align:top}
+th{background:#f0f5f2;position:sticky;top:0}
+td.c{text-align:center}.yes{color:var(--brand);font-weight:700}.no{color:#c9d2cc}
+.scrollx{overflow:auto;border:1px solid var(--line);border-radius:10px;background:#fff;max-height:70vh}
+.steps{counter-reset:s;list-style:none;padding:0}
+.steps li{counter-increment:s;position:relative;padding:10px 14px 10px 52px;background:#fff;border:1px solid var(--line);border-radius:10px;margin:8px 0}
+.steps li::before{content:counter(s);position:absolute;left:14px;top:9px;width:26px;height:26px;border-radius:50%;background:var(--brand);color:#fff;display:flex;align-items:center;justify-content:center;font-weight:700;font-size:13px}
+.story{background:#fff;border:1px solid var(--line);border-left:4px solid var(--c,#999);border-radius:10px;padding:12px 16px;margin:10px 0}
+.story h4{margin:0 0 4px;font-size:15px}.story .id{font-family:ui-monospace,Consolas,monospace;font-size:12px;color:var(--muted);margin-right:6px}
+.story ul{margin:6px 0 0;padding-left:20px}
+.filters{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:10px 0;position:sticky;top:0;background:var(--bg);padding:8px 0;z-index:3}
+.filters select,.filters input{padding:7px 10px;border:1px solid var(--line);border-radius:8px;font:inherit;background:#fff}
+.role-head{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+code{background:#eef2ef;padding:1px 5px;border-radius:4px;font-size:12.5px}
+.kv{display:grid;grid-template-columns:140px 1fr;gap:4px 12px;margin:8px 0}.kv b{color:var(--muted);font-weight:600}
+.diagram{font-family:ui-monospace,Consolas,monospace;font-size:12.5px;white-space:pre;overflow:auto;background:#10231a;color:#d8f3e0;border-radius:10px;padding:14px 16px}
+@media(max-width:900px){.layout{grid-template-columns:1fr}nav.side{position:static;height:auto;border-right:0;border-bottom:1px solid var(--line)}main{padding:16px}}
+@media print{nav.side,.filters{display:none}.layout{display:block}}
+</style></head><body>
+<header class="top"><h1>Doqto admin team: roles, scope and stories</h1>
+<p>One page for the whole plan: who the admin team members are, what each role can do, how people and areas are assigned,
+and every user story with its acceptance criteria. Status: proposal, 2026-11-29. Stories marked Built are implemented and tested (2026-11-29); all others are not built yet.</p></header>
+<div class="layout"><nav class="side">
+<h4>Overview</h4><a href="#problem">The problem</a><a href="#principles">Principles</a><a href="#assign">How everything is assigned</a><a href="#matrix">Permission matrix</a>
+<h4>Roles</h4>
+<a href="#role-super_admin">Super admin</a>
+<a href="#role-verifier">Verifier</a>
+<a href="#role-moderator">Moderator</a>
+<a href="#role-dispatcher">Dispatcher</a>
+<a href="#role-delivery">Delivery person</a>
+<a href="#role-support">Support</a>
+<a href="#role-finance">Finance</a>
+<a href="#role-analyst">Analyst</a>
+<h4>Stories</h4><a href="#stories">All stories (filter)</a><a href="#phases">Phases</a>
+<h4>Rules and decisions</h4><a href="#data">Data changes</a><a href="#security">Security rules</a><a href="#tests">Tests</a><a href="#decisions">Open decisions</a></nav><main>
+<section id="problem"><h2>The problem</h2>
+<p>Today there is one admin role. Anyone with it sees every order, every payment and every application. That is fine for a
+founder, not for a team that grows. The business needs people who see only their own area and their own kind of work: a
+delivery person sees only their deliveries, a verifier only the applications of their city, finance only money screens.</p>
+<div class="grid">
+<div class="card"><b>What exists</b><p class="muted">One <code>admin</code> role, checked in the database on every request. Orders already store who delivered
+(<code>deliveryStaffId</code>) and who collected cash (<code>collectedBy</code>). Audit log exists.</p></div>
+<div class="card"><b>What is missing</b><p class="muted">Several roles, limits by area or shop, a way to create employees, a delivery person's own page,
+and a place to record who received a parcel.</p></div>
+<div class="card"><b>What we will build</b><p class="muted">8 roles, zones (lists of PIN codes), scope per person, a Team page, a delivery workflow and
+handover details, in 5 phases.</p></div></div></section>
+
+<section id="principles"><h2>Principles</h2>
+<ul>
+<li><b>The server decides, never the screen.</b> Every admin route names one permission and filters data by the person's scope. Hiding a button is only a courtesy.</li>
+<li><b>Least data.</b> Each role sees the smallest set of fields it needs. Patient phone and address are visible to few roles, for a short time, and every view is logged.</li>
+<li><b>Own the work.</b> An order has exactly one delivery owner at a time; every hand-off is recorded.</li>
+<li><b>Change is instant and reversible.</b> Changing a role or disabling a person works on their next request, and every change is audited.</li>
+<li><b>Additive.</b> Existing admins become super admin automatically. No existing data is rewritten.</li>
+</ul></section>
+
+<section id="assign"><h2>How everything is assigned</h2>
+<p>Three separate things are assigned. Keeping them separate is what makes the system simple to run.</p>
+<div class="grid">
+<div class="card"><b>1. Role: what you may do</b><p class="muted">Chosen by a super admin on the Team page. One or more roles per person. Roles are bundles of permissions.</p></div>
+<div class="card"><b>2. Scope: where you may do it</b><p class="muted">All, a list of zones, or a list of shops. A zone is a named list of PIN codes (for example "Bareilly Civil Lines"). A shop joins the zone of its PIN code.</p></div>
+<div class="card"><b>3. Assignment: which work is yours</b><p class="muted">Only for deliveries. A dispatcher assigns an order to a delivery person (or the person claims it, if that mode is on). Until assigned, no delivery person can see it.</p></div></div>
+<h3>Setting up a new employee (super admin)</h3>
+<ol class="steps">
+<li>Open <b>Admin → Team → Invite</b>. Enter email or phone.</li>
+<li>Choose the role(s), for example <i>Delivery person</i>.</li>
+<li>Choose the scope: for example zone <i>Civil Lines</i> and <i>Cantt</i>.</li>
+<li>The person gets an invite, sets a password (and an authenticator code if the role needs it) and signs in.</li>
+<li>They land on a page made for their role: delivery people on <b>My deliveries</b>, verifiers on <b>Requests</b>, and so on.</li>
+</ol>
+<h3>Life of a delivery order</h3>
+<div class="diagram">Patient pays ─► Shop accepts and packs ─► Shop marks DISPATCHED
+                                              │
+                         Order appears in the ZONE QUEUE (only people scoped to that zone see it)
+                                              │
+              Dispatcher assigns ──► Delivery person   (or: delivery person claims it)
+                                              │
+              Delivery person: PICKED UP ─► OUT FOR DELIVERY
+                                              │
+              At the door: patient OTP  +  cash (cash orders)  +  optional: received by, relation, note
+                                              │
+              DELIVERED ─► ledger updated ─► cash waits for deposit ─► Finance reconciles per person
+                                              │
+              Problem?  Support (in scope) can unlock OTP, cancel with refund, or resolve a dispute</div>
+<h3>Who sees what on one order</h3>
+<div class="scrollx"><table><tr><th>Field</th><th>Delivery (assigned)</th><th>Dispatcher</th><th>Support</th><th>Finance</th><th>Analyst</th></tr>
+<tr><td>Order number, status</td><td class="c yes">yes</td><td class="c yes">yes</td><td class="c yes">yes</td><td class="c yes">yes</td><td class="c no">no</td></tr>
+<tr><td>Items (medicine names)</td><td class="c no">no</td><td class="c no">no</td><td class="c yes">yes</td><td class="c no">no</td><td class="c no">no</td></tr>
+<tr><td>Patient name</td><td class="c yes">first name</td><td class="c no">no</td><td class="c yes">yes</td><td class="c no">no</td><td class="c no">no</td></tr>
+<tr><td>Patient phone</td><td class="c yes">while assigned + 2 h</td><td class="c no">masked</td><td class="c yes">masked, Show is logged</td><td class="c no">no</td><td class="c no">no</td></tr>
+<tr><td>Full address</td><td class="c yes">while assigned + 2 h</td><td class="c yes">area and PIN only</td><td class="c yes">yes, logged</td><td class="c no">no</td><td class="c no">no</td></tr>
+<tr><td>Amounts, cash due</td><td class="c yes">cash due only</td><td class="c no">no</td><td class="c yes">yes</td><td class="c yes">yes</td><td class="c yes">totals only</td></tr>
+<tr><td>Shop settlement, bank</td><td class="c no">no</td><td class="c no">no</td><td class="c no">no</td><td class="c yes">yes</td><td class="c no">no</td></tr>
+<tr><td>Handover details</td><td class="c yes">writes</td><td class="c yes">yes</td><td class="c yes">yes</td><td class="c yes">yes</td><td class="c no">no</td></tr></table></div>
+</section>
+<section id="matrix"><h2>Permission matrix</h2><p class="muted">Each admin route checks exactly one of these permissions. A person gets the union of their roles.</p>
+<div class="scrollx"><table><tr><th>Permission</th><th>What it allows</th>
+<th class="c" style="color:#0b5d1e">Super admin</th>
+<th class="c" style="color:#1d4ed8">Verifier</th>
+<th class="c" style="color:#7c3aed">Moderator</th>
+<th class="c" style="color:#b45309">Dispatcher</th>
+<th class="c" style="color:#0f766e">Delivery person</th>
+<th class="c" style="color:#be185d">Support</th>
+<th class="c" style="color:#a16207">Finance</th>
+<th class="c" style="color:#475569">Analyst</th>
+</tr>
+<tr><td colspan="10" style="background:#f7faf8"><b>Team</b></td></tr>
+<tr><td><code>team.manage</code></td><td>Invite, edit role and scope, disable and re-assign people</td>
+<td class="c yes">✓</td>
+<td class="c no">–</td>
+<td class="c no">–</td>
+<td class="c no">–</td>
+<td class="c no">–</td>
+<td class="c no">–</td>
+<td class="c no">–</td>
+<td class="c no">–</td>
+</tr>
+<tr><td><code>zones.manage</code></td><td>Create and edit zones; link shops to zones</td>
+<td class="c yes">✓</td>
+<td class="c no">–</td>
+<td class="c no">–</td>
+<td class="c no">–</td>
+<td class="c no">–</td>
+<td class="c no">–</td>
+<td class="c no">–</td>
+<td class="c no">–</td>
+</tr>
+<tr><td><code>settings.manage</code></td><td>Platform settings</td>
+<td class="c yes">✓</td>
+<td class="c no">–</td>
+<td class="c no">–</td>
+<td class="c no">–</td>
+<td class="c no">–</td>
+<td class="c no">–</td>
+<td class="c no">–</td>
+<td class="c no">–</td>
+</tr>
+<tr><td colspan="10" style="background:#f7faf8"><b>Onboarding</b></td></tr>
+<tr><td><code>applications.read</code></td><td>See registration requests in scope</td>
+<td class="c yes">✓</td>
+<td class="c yes">✓</td>
+<td class="c no">–</td>
+<td class="c no">–</td>
+<td class="c no">–</td>
+<td class="c no">–</td>
+<td class="c no">–</td>
+<td class="c no">–</td>
+</tr>
+<tr><td><code>applications.decide</code></td><td>Approve, ask for changes, reject, delete rejected</td>
+<td class="c yes">✓</td>
+<td class="c yes">✓</td>
+<td class="c no">–</td>
+<td class="c no">–</td>
+<td class="c no">–</td>
+<td class="c no">–</td>
+<td class="c no">–</td>
+<td class="c no">–</td>
+</tr>
+<tr><td><code>profilechanges.decide</code></td><td>Approve or reject profile changes of live doctors / clinics</td>
+<td class="c yes">✓</td>
+<td class="c yes">✓</td>
+<td class="c no">–</td>
+<td class="c no">–</td>
+<td class="c no">–</td>
+<td class="c no">–</td>
+<td class="c no">–</td>
+<td class="c no">–</td>
+</tr>
+<tr><td colspan="10" style="background:#f7faf8"><b>Providers</b></td></tr>
+<tr><td><code>providers.read</code></td><td>Doctors, clinics, labs, pharmacies lists in scope</td>
+<td class="c yes">✓</td>
+<td class="c yes">✓</td>
+<td class="c yes">✓</td>
+<td class="c yes">✓</td>
+<td class="c no">–</td>
+<td class="c yes">✓</td>
+<td class="c no">–</td>
+<td class="c no">–</td>
+</tr>
+<tr><td><code>providers.suspend</code></td><td>Take a provider off the site and bring it back</td>
+<td class="c yes">✓</td>
+<td class="c yes">✓</td>
+<td class="c no">–</td>
+<td class="c no">–</td>
+<td class="c no">–</td>
+<td class="c no">–</td>
+<td class="c no">–</td>
+<td class="c no">–</td>
+</tr>
+<tr><td colspan="10" style="background:#f7faf8"><b>Reviews</b></td></tr>
+<tr><td><code>reviews.moderate</code></td><td>Approve, reject and take down patient reviews in scope</td>
+<td class="c yes">✓</td>
+<td class="c no">–</td>
+<td class="c yes">✓</td>
+<td class="c no">–</td>
+<td class="c no">–</td>
+<td class="c no">–</td>
+<td class="c no">–</td>
+<td class="c no">–</td>
+</tr>
+<tr><td colspan="10" style="background:#f7faf8"><b>Orders</b></td></tr>
+<tr><td><code>orders.read</code></td><td>See pharmacy orders in scope (items, timeline)</td>
+<td class="c yes">✓</td>
+<td class="c no">–</td>
+<td class="c no">–</td>
+<td class="c yes">✓</td>
+<td class="c no">–</td>
+<td class="c yes">✓</td>
+<td class="c no">–</td>
+<td class="c no">–</td>
+</tr>
+<tr><td><code>orders.assign</code></td><td>Assign an order to a delivery person</td>
+<td class="c yes">✓</td>
+<td class="c no">–</td>
+<td class="c no">–</td>
+<td class="c yes">✓</td>
+<td class="c no">–</td>
+<td class="c no">–</td>
+<td class="c no">–</td>
+<td class="c no">–</td>
+</tr>
+<tr><td><code>orders.deliver</code></td><td>Pick up and deliver ONLY orders assigned to me</td>
+<td class="c yes">✓</td>
+<td class="c no">–</td>
+<td class="c no">–</td>
+<td class="c no">–</td>
+<td class="c yes">✓</td>
+<td class="c no">–</td>
+<td class="c no">–</td>
+<td class="c no">–</td>
+</tr>
+<tr><td><code>orders.cancel</code></td><td>Force-cancel with refund and reason; unlock a locked OTP</td>
+<td class="c yes">✓</td>
+<td class="c no">–</td>
+<td class="c no">–</td>
+<td class="c no">–</td>
+<td class="c no">–</td>
+<td class="c yes">✓</td>
+<td class="c no">–</td>
+<td class="c no">–</td>
+</tr>
+<tr><td><code>disputes.resolve</code></td><td>Resolve, refund or reject a patient problem report</td>
+<td class="c yes">✓</td>
+<td class="c no">–</td>
+<td class="c no">–</td>
+<td class="c no">–</td>
+<td class="c no">–</td>
+<td class="c yes">✓</td>
+<td class="c no">–</td>
+<td class="c no">–</td>
+</tr>
+<tr><td colspan="10" style="background:#f7faf8"><b>Personal data</b></td></tr>
+<tr><td><code>pii.phone</code></td><td>See a patient&#x27;s full phone number</td>
+<td class="c yes">✓</td>
+<td class="c no">–</td>
+<td class="c no">–</td>
+<td class="c no">–</td>
+<td class="c yes">✓</td>
+<td class="c yes">✓</td>
+<td class="c no">–</td>
+<td class="c no">–</td>
+</tr>
+<tr><td><code>pii.address</code></td><td>See a patient&#x27;s full delivery address</td>
+<td class="c yes">✓</td>
+<td class="c no">–</td>
+<td class="c no">–</td>
+<td class="c yes">✓</td>
+<td class="c yes">✓</td>
+<td class="c yes">✓</td>
+<td class="c no">–</td>
+<td class="c no">–</td>
+</tr>
+<tr><td colspan="10" style="background:#f7faf8"><b>Money</b></td></tr>
+<tr><td><code>payments.read</code></td><td>Payments and refunds</td>
+<td class="c yes">✓</td>
+<td class="c no">–</td>
+<td class="c no">–</td>
+<td class="c no">–</td>
+<td class="c no">–</td>
+<td class="c no">–</td>
+<td class="c yes">✓</td>
+<td class="c no">–</td>
+</tr>
+<tr><td><code>settlements.manage</code></td><td>Shop settlements and payouts</td>
+<td class="c yes">✓</td>
+<td class="c no">–</td>
+<td class="c no">–</td>
+<td class="c no">–</td>
+<td class="c no">–</td>
+<td class="c no">–</td>
+<td class="c yes">✓</td>
+<td class="c no">–</td>
+</tr>
+<tr><td><code>cash.manage</code></td><td>Cash deposits and per-person cash reconciliation</td>
+<td class="c yes">✓</td>
+<td class="c no">–</td>
+<td class="c no">–</td>
+<td class="c no">–</td>
+<td class="c no">–</td>
+<td class="c no">–</td>
+<td class="c yes">✓</td>
+<td class="c no">–</td>
+</tr>
+<tr><td><code>fees.manage</code></td><td>Delivery fee rules and commission</td>
+<td class="c yes">✓</td>
+<td class="c no">–</td>
+<td class="c no">–</td>
+<td class="c no">–</td>
+<td class="c no">–</td>
+<td class="c no">–</td>
+<td class="c yes">✓</td>
+<td class="c no">–</td>
+</tr>
+<tr><td colspan="10" style="background:#f7faf8"><b>Reports</b></td></tr>
+<tr><td><code>reports.totals</code></td><td>Dashboards with totals only (no personal data)</td>
+<td class="c yes">✓</td>
+<td class="c yes">✓</td>
+<td class="c yes">✓</td>
+<td class="c yes">✓</td>
+<td class="c no">–</td>
+<td class="c yes">✓</td>
+<td class="c yes">✓</td>
+<td class="c yes">✓</td>
+</tr>
+<tr><td><code>audit.read</code></td><td>Audit log</td>
+<td class="c yes">✓</td>
+<td class="c no">–</td>
+<td class="c no">–</td>
+<td class="c no">–</td>
+<td class="c no">–</td>
+<td class="c no">–</td>
+<td class="c yes">✓</td>
+<td class="c no">–</td>
+</tr>
+</table></div></section>
+<section id="roles"><h2>Dedicated features for each role</h2>
+<div class="card" id="role-super_admin" style="border-top:4px solid #0b5d1e">
+<div class="role-head"><h3 style="margin:0">Super admin</h3><span class="chip" style="--c:#0b5d1e">Super admin</span><span class="tag">13 stories</span></div>
+<p>Founder or head of operations. The only role that can create people and change what they can do.</p><div class="kv"><b>Scope</b><span>Always everything. Cannot be limited.</span><b>Pages</b><span>Team, Zones, Settings, Audit, Every other admin page</span><b>Home dashboard</b><span>Pending requests, open disputes, today&#x27;s orders and cash, team members online, items waiting longest.</span><b>Rules</b><span>Authenticator code required. Cannot disable the last super admin. Existing `admin` accounts become this role.</span></div>
+<b>Permissions</b><div style="margin-top:6px">
+<code style="margin:2px;display:inline-block">team.manage</code> 
+<code style="margin:2px;display:inline-block">zones.manage</code> 
+<code style="margin:2px;display:inline-block">settings.manage</code> 
+<code style="margin:2px;display:inline-block">applications.read</code> 
+<code style="margin:2px;display:inline-block">applications.decide</code> 
+<code style="margin:2px;display:inline-block">profilechanges.decide</code> 
+<code style="margin:2px;display:inline-block">providers.read</code> 
+<code style="margin:2px;display:inline-block">providers.suspend</code> 
+<code style="margin:2px;display:inline-block">reviews.moderate</code> 
+<code style="margin:2px;display:inline-block">orders.read</code> 
+<code style="margin:2px;display:inline-block">orders.assign</code> 
+<code style="margin:2px;display:inline-block">orders.deliver</code> 
+<code style="margin:2px;display:inline-block">orders.cancel</code> 
+<code style="margin:2px;display:inline-block">disputes.resolve</code> 
+<code style="margin:2px;display:inline-block">pii.phone</code> 
+<code style="margin:2px;display:inline-block">pii.address</code> 
+<code style="margin:2px;display:inline-block">payments.read</code> 
+<code style="margin:2px;display:inline-block">settlements.manage</code> 
+<code style="margin:2px;display:inline-block">cash.manage</code> 
+<code style="margin:2px;display:inline-block">fees.manage</code> 
+<code style="margin:2px;display:inline-block">reports.totals</code> 
+<code style="margin:2px;display:inline-block">audit.read</code> 
+</div>
+<b style="display:block;margin-top:12px">Stories for this role</b><ul>
+<li><a href="#st-TM-01"><span class="id">TM-01</span></a> Roles replace the single admin role <span class="tag">P2</span></li>
+<li><a href="#st-TM-02"><span class="id">TM-02</span></a> Invite a team member <span class="tag">P2</span></li>
+<li><a href="#st-TM-03"><span class="id">TM-03</span></a> Change a person&#x27;s role or scope <span class="tag">P2</span></li>
+<li><a href="#st-TM-04"><span class="id">TM-04</span></a> Disable and offboard a person <span class="tag">P2</span></li>
+<li><a href="#st-TM-05"><span class="id">TM-05</span></a> See who can do what <span class="tag">P2</span></li>
+<li><a href="#st-TM-06"><span class="id">TM-06</span></a> Permission checks on every admin route <span class="tag">P2</span></li>
+<li><a href="#st-ZN-01"><span class="id">ZN-01</span></a> Create zones <span class="tag">P3</span></li>
+<li><a href="#st-ZN-02"><span class="id">ZN-02</span></a> Link shops to zones <span class="tag">P3</span></li>
+<li><a href="#st-ZN-03"><span class="id">ZN-03</span></a> Assign scope to a person <span class="tag">P3</span></li>
+<li><a href="#st-SC-01"><span class="id">SC-01</span></a> Authenticator code <span class="tag">P5</span></li>
+<li><a href="#st-SC-02"><span class="id">SC-02</span></a> Log who viewed personal data <span class="tag">P5</span></li>
+<li><a href="#st-SC-03"><span class="id">SC-03</span></a> Short sessions and forced sign-out <span class="tag">P5</span></li>
+<li><a href="#st-SC-05"><span class="id">SC-05</span></a> Isolation tests <span class="tag">P5</span></li>
+</ul>
+</div>
+<div class="card" id="role-verifier" style="border-top:4px solid #1d4ed8">
+<div class="role-head"><h3 style="margin:0">Verifier</h3><span class="chip" style="--c:#1d4ed8">Verifier</span><span class="tag">3 stories</span></div>
+<p>Employee who checks registration documents and profile changes of doctors, clinics, labs and pharmacies.</p><div class="kv"><b>Scope</b><span>Zones (by the city of the applicant) or all. Never sees orders or money.</span><b>Pages</b><span>Requests, Profile changes, Doctors, Clinics, Labs, Pharmacies</span><b>Home dashboard</b><span>Requests waiting in my zones (oldest first), changes sent back and not yet fixed, approvals done today.</span><b>Rules</b><span>Rejection and delete always need a reason (5+ characters). A verifier cannot approve their own organisation.</span></div>
+<b>Permissions</b><div style="margin-top:6px">
+<code style="margin:2px;display:inline-block">applications.read</code> 
+<code style="margin:2px;display:inline-block">applications.decide</code> 
+<code style="margin:2px;display:inline-block">profilechanges.decide</code> 
+<code style="margin:2px;display:inline-block">providers.read</code> 
+<code style="margin:2px;display:inline-block">providers.suspend</code> 
+<code style="margin:2px;display:inline-block">reports.totals</code> 
+</div>
+<b style="display:block;margin-top:12px">Stories for this role</b><ul>
+<li><a href="#st-ZN-04"><span class="id">ZN-04</span></a> Only my area&#x27;s requests <span class="tag">P3</span></li>
+<li><a href="#st-VF-01"><span class="id">VF-01</span></a> Decide requests <span class="tag">P2</span></li>
+<li><a href="#st-VF-02"><span class="id">VF-02</span></a> Profile changes of live providers <span class="tag">P2</span></li>
+</ul>
+</div>
+<div class="card" id="role-moderator" style="border-top:4px solid #7c3aed">
+<div class="role-head"><h3 style="margin:0">Moderator</h3><span class="chip" style="--c:#7c3aed">Moderator</span><span class="tag">2 stories</span></div>
+<p>Employee who reads patient reviews and reports before they appear on a doctor, clinic, lab or pharmacy.</p><div class="kv"><b>Scope</b><span>Zones (by the city of the provider) or all.</span><b>Pages</b><span>Reviews, Doctors, Clinics (read only)</span><b>Home dashboard</b><span>Reviews waiting, reported reviews, average time to decide.</span><b>Rules</b><span>Sees review text and the star rating, not the patient&#x27;s phone or address.</span></div>
+<b>Permissions</b><div style="margin-top:6px">
+<code style="margin:2px;display:inline-block">reviews.moderate</code> 
+<code style="margin:2px;display:inline-block">providers.read</code> 
+<code style="margin:2px;display:inline-block">reports.totals</code> 
+</div>
+<b style="display:block;margin-top:12px">Stories for this role</b><ul>
+<li><a href="#st-ZN-05"><span class="id">ZN-05</span></a> Only my area&#x27;s reviews <span class="tag">P3</span></li>
+<li><a href="#st-MD-01"><span class="id">MD-01</span></a> Review queue <span class="tag">P2</span></li>
+</ul>
+</div>
+<div class="card" id="role-dispatcher" style="border-top:4px solid #b45309">
+<div class="role-head"><h3 style="margin:0">Dispatcher</h3><span class="chip" style="--c:#b45309">Dispatcher</span><span class="tag">4 stories</span></div>
+<p>Employee who turns dispatched shop orders into delivery runs and hands them to delivery people.</p><div class="kv"><b>Scope</b><span>Zones or shops. Sees only dispatched or later orders of those places.</span><b>Pages</b><span>Dispatch board, Zone queue, Orders (in scope)</span><b>Home dashboard</b><span>Orders waiting to be assigned, orders out for delivery too long, delivery people free or busy.</span><b>Rules</b><span>Sees the area and PIN code of an order but not the full phone number. Cannot see money or deliver orders.</span></div>
+<b>Permissions</b><div style="margin-top:6px">
+<code style="margin:2px;display:inline-block">orders.read</code> 
+<code style="margin:2px;display:inline-block">orders.assign</code> 
+<code style="margin:2px;display:inline-block">providers.read</code> 
+<code style="margin:2px;display:inline-block">pii.address</code> 
+<code style="margin:2px;display:inline-block">reports.totals</code> 
+</div>
+<b style="display:block;margin-top:12px">Stories for this role</b><ul>
+<li><a href="#st-ZN-07"><span class="id">ZN-07</span></a> Zone queue <span class="tag">P3</span></li>
+<li><a href="#st-DP-01"><span class="id">DP-01</span></a> Assign an order to a delivery person <span class="tag">P4</span></li>
+<li><a href="#st-DP-02"><span class="id">DP-02</span></a> Assign several orders at once <span class="tag">P4</span></li>
+<li><a href="#st-DP-03"><span class="id">DP-03</span></a> Re-assign or release an order <span class="tag">P4</span></li>
+</ul>
+</div>
+<div class="card" id="role-delivery" style="border-top:4px solid #0f766e">
+<div class="role-head"><h3 style="margin:0">Delivery person</h3><span class="chip" style="--c:#0f766e">Delivery person</span><span class="tag">8 stories</span></div>
+<p>Doqto employee who collects orders from the shop and hands them to the patient. Uses a phone.</p><div class="kv"><b>Scope</b><span>Only orders assigned to them (or claimed by them). No browsing of other orders.</span><b>Pages</b><span>My deliveries</span><b>Home dashboard</b><span>Today: orders to pick up, out for delivery, delivered, cash collected, cash still with me.</span><b>Rules</b><span>Patient phone and address are visible only while the order is assigned to them and for 2 hours after delivery. Mobile page, big buttons.</span></div>
+<b>Permissions</b><div style="margin-top:6px">
+<code style="margin:2px;display:inline-block">orders.deliver</code> 
+<code style="margin:2px;display:inline-block">pii.phone</code> 
+<code style="margin:2px;display:inline-block">pii.address</code> 
+</div>
+<b style="display:block;margin-top:12px">Stories for this role</b><ul>
+<li><a href="#st-DL-01"><span class="id">DL-01</span></a> Record who received the order <span class="tag">P1</span></li>
+<li><a href="#st-DP-04"><span class="id">DP-04</span></a> Claim an order (optional mode) <span class="tag">P4</span></li>
+<li><a href="#st-DL-04"><span class="id">DL-04</span></a> My deliveries <span class="tag">P4</span></li>
+<li><a href="#st-DL-05"><span class="id">DL-05</span></a> Mark picked up and out for delivery <span class="tag">P4</span></li>
+<li><a href="#st-DL-06"><span class="id">DL-06</span></a> Deliver with OTP and cash <span class="tag">P4</span></li>
+<li><a href="#st-DL-07"><span class="id">DL-07</span></a> Failed delivery <span class="tag">P4</span></li>
+<li><a href="#st-DL-08"><span class="id">DL-08</span></a> My day summary <span class="tag">P4</span></li>
+<li><a href="#st-SC-04"><span class="id">SC-04</span></a> Patient details expire <span class="tag">P5</span></li>
+</ul>
+</div>
+<div class="card" id="role-support" style="border-top:4px solid #be185d">
+<div class="role-head"><h3 style="margin:0">Support</h3><span class="chip" style="--c:#be185d">Support</span><span class="tag">7 stories</span></div>
+<p>Employee who answers patient and shop calls about orders and resolves problems.</p><div class="kv"><b>Scope</b><span>Zones or shops in scope. Can search by order number or phone inside the scope.</span><b>Pages</b><span>Orders, Disputes, Pharmacies (read only)</span><b>Home dashboard</b><span>Open disputes by age, locked deliveries, orders stuck in one status.</span><b>Rules</b><span>Every phone or address view is written to the audit log. Cannot see settlements or bank details.</span></div>
+<b>Permissions</b><div style="margin-top:6px">
+<code style="margin:2px;display:inline-block">orders.read</code> 
+<code style="margin:2px;display:inline-block">orders.cancel</code> 
+<code style="margin:2px;display:inline-block">disputes.resolve</code> 
+<code style="margin:2px;display:inline-block">pii.phone</code> 
+<code style="margin:2px;display:inline-block">pii.address</code> 
+<code style="margin:2px;display:inline-block">providers.read</code> 
+<code style="margin:2px;display:inline-block">reports.totals</code> 
+</div>
+<b style="display:block;margin-top:12px">Stories for this role</b><ul>
+<li><a href="#st-DL-02"><span class="id">DL-02</span></a> See the handover on the order <span class="tag">P1</span></li>
+<li><a href="#st-DL-03"><span class="id">DL-03</span></a> Patient sees who received it <span class="tag">P1</span></li>
+<li><a href="#st-ZN-06"><span class="id">ZN-06</span></a> Orders scoped to my zones or shops <span class="tag">P3</span></li>
+<li><a href="#st-SP-01"><span class="id">SP-01</span></a> Unlock a locked delivery <span class="tag">P4</span></li>
+<li><a href="#st-SP-02"><span class="id">SP-02</span></a> Order search and timeline <span class="tag">P2</span></li>
+<li><a href="#st-SP-03"><span class="id">SP-03</span></a> Force-cancel with refund <span class="tag">P2</span></li>
+<li><a href="#st-SP-04"><span class="id">SP-04</span></a> Resolve a dispute <span class="tag">P2</span></li>
+</ul>
+</div>
+<div class="card" id="role-finance" style="border-top:4px solid #a16207">
+<div class="role-head"><h3 style="margin:0">Finance</h3><span class="chip" style="--c:#a16207">Finance</span><span class="tag">4 stories</span></div>
+<p>Employee who reconciles cash from delivery people, settles shops, and sets delivery fees.</p><div class="kv"><b>Scope</b><span>All shops, or a list of shops. Money only.</span><b>Pages</b><span>Payments, Settlements, Cash, Delivery fees</span><b>Home dashboard</b><span>Cash collected not yet deposited, per person; settlements due; refunds today.</span><b>Rules</b><span>Authenticator code required. Sees amounts and order numbers, never patient addresses or items. Fee and settlement changes need a reason.</span></div>
+<b>Permissions</b><div style="margin-top:6px">
+<code style="margin:2px;display:inline-block">payments.read</code> 
+<code style="margin:2px;display:inline-block">settlements.manage</code> 
+<code style="margin:2px;display:inline-block">cash.manage</code> 
+<code style="margin:2px;display:inline-block">fees.manage</code> 
+<code style="margin:2px;display:inline-block">reports.totals</code> 
+<code style="margin:2px;display:inline-block">audit.read</code> 
+</div>
+<b style="display:block;margin-top:12px">Stories for this role</b><ul>
+<li><a href="#st-ZN-08"><span class="id">ZN-08</span></a> Money scoped to shops <span class="tag">P3</span></li>
+<li><a href="#st-FN-01"><span class="id">FN-01</span></a> Cash per delivery person <span class="tag">P4</span></li>
+<li><a href="#st-FN-02"><span class="id">FN-02</span></a> Settlements and payouts <span class="tag">P2</span></li>
+<li><a href="#st-FN-03"><span class="id">FN-03</span></a> Delivery fee and commission rules <span class="tag">P2</span></li>
+</ul>
+</div>
+<div class="card" id="role-analyst" style="border-top:4px solid #475569">
+<div class="role-head"><h3 style="margin:0">Analyst</h3><span class="chip" style="--c:#475569">Analyst</span><span class="tag">2 stories</span></div>
+<p>Read-only person who looks at how the business is doing.</p><div class="kv"><b>Scope</b><span>Zones or all. Totals and charts only.</span><b>Pages</b><span>Dashboard</span><b>Home dashboard</b><span>Orders, revenue, delivery time, approval time, by zone and by day.</span><b>Rules</b><span>No names, phones or addresses anywhere. Cannot open an individual order.</span></div>
+<b>Permissions</b><div style="margin-top:6px">
+<code style="margin:2px;display:inline-block">reports.totals</code> 
+</div>
+<b style="display:block;margin-top:12px">Stories for this role</b><ul>
+<li><a href="#st-AN-01"><span class="id">AN-01</span></a> Totals dashboard <span class="tag">P2</span></li>
+<li><a href="#st-AN-02"><span class="id">AN-02</span></a> Zone comparison <span class="tag">P3</span></li>
+</ul>
+</div>
+</section>
+<section id="stories"><h2>User stories</h2><p class="muted">Every story has acceptance criteria that can be tested. Priority: Must, Should, Could.</p>
+<div class="filters"><select id="fr"><option value="">All roles</option>
+<option value="super_admin">Super admin</option>
+<option value="verifier">Verifier</option>
+<option value="moderator">Moderator</option>
+<option value="dispatcher">Dispatcher</option>
+<option value="delivery">Delivery person</option>
+<option value="support">Support</option>
+<option value="finance">Finance</option>
+<option value="analyst">Analyst</option>
+</select><select id="fp"><option value="">All phases</option>
+<option value="P1">Phase 1: Delivery handover</option>
+<option value="P2">Phase 2: Roles and team</option>
+<option value="P3">Phase 3: Zones and scope</option>
+<option value="P4">Phase 4: Delivery workflow</option>
+<option value="P5">Phase 5: Hardening</option>
+</select><select id="fm"><option value="">All priorities</option><option>Must</option><option>Should</option><option>Could</option></select>
+<input id="fq" type="search" placeholder="Search stories" style="min-width:200px"><span id="fc" class="muted"></span></div><div id="list">
+<div class="story" id="st-DL-01" style="--c:#0f766e" data-r="delivery" data-p="P1" data-m="Must">
+<h4><span class="id">DL-01</span>Record who received the order</h4>
+<div><span class="chip" style="--c:#0f766e">Delivery person</span> <span class="tag">P1</span><span class="tag built">Built</span><span class="tag must">Must</span></div>
+<p><b>As a</b> delivery person, <b>I want</b> to type who I handed the order to when I mark it delivered, <b>so that</b> support and the patient can see who took it.</p>
+<b>Acceptance criteria</b><ul><li>Optional field &#x27;Received by&#x27; (max 80 characters), not required to deliver.</li><li>Optional &#x27;Relation&#x27;: patient, family, neighbour, security or reception, other.</li><li>Optional one-line note (max 140 characters).</li><li>The OTP is still required; these fields never replace it.</li><li>Phone numbers and medicine names in the text are rejected.</li></ul></div>
+<div class="story" id="st-DL-02" style="--c:#be185d" data-r="support" data-p="P1" data-m="Must">
+<h4><span class="id">DL-02</span>See the handover on the order</h4>
+<div><span class="chip" style="--c:#be185d">Support</span> <span class="tag">P1</span><span class="tag built">Built</span><span class="tag must">Must</span></div>
+<p><b>As a</b> support, <b>I want</b> to see received by, relation and note on the order timeline, <b>so that</b> I can answer &#x27;who took my parcel&#x27; calls.</p>
+<b>Acceptance criteria</b><ul><li>Shown on the delivered step with time and the delivery person&#x27;s name.</li><li>Appears in the audit entry for the delivery.</li></ul></div>
+<div class="story" id="st-DL-03" style="--c:#be185d" data-r="support" data-p="P1" data-m="Should">
+<h4><span class="id">DL-03</span>Patient sees who received it</h4>
+<div><span class="chip" style="--c:#be185d">Support</span> <span class="tag">P1</span><span class="tag built">Built</span><span class="tag should">Should</span></div>
+<p><b>As a</b> support, <b>I want</b> the patient&#x27;s order page to say &#x27;Delivered, received by Ramesh&#x27;, <b>so that</b> the patient knows where the parcel went.</p>
+<b>Acceptance criteria</b><ul><li>Shows name only (no note, no relation unless &#x27;neighbour&#x27; or &#x27;security&#x27;).</li><li>Nothing is shown when the field was left empty.</li></ul></div>
+<div class="story" id="st-TM-01" style="--c:#0b5d1e" data-r="super_admin" data-p="P2" data-m="Must">
+<h4><span class="id">TM-01</span>Roles replace the single admin role</h4>
+<div><span class="chip" style="--c:#0b5d1e">Super admin</span> <span class="tag">P2</span><span class="tag built">Built</span><span class="tag must">Must</span></div>
+<p><b>As a</b> super admin, <b>I want</b> every account to have one or more of the 8 roles, <b>so that</b> people only get what they need.</p>
+<b>Acceptance criteria</b><ul><li>Existing `admin` accounts become super admin without any action.</li><li>A person can hold several roles; their access is the union.</li><li>An account with no role cannot open any admin page (403).</li></ul><p><b>Built so far:</b> only the foundation (8 roles, 22 permissions, guard, GET /platform/me). The Team page, invites and migrating existing routes to permissions remain.</p></div>
+<div class="story" id="st-TM-02" style="--c:#0b5d1e" data-r="super_admin" data-p="P2" data-m="Must">
+<h4><span class="id">TM-02</span>Invite a team member</h4>
+<div><span class="chip" style="--c:#0b5d1e">Super admin</span> <span class="tag">P2</span><span class="tag must">Must</span></div>
+<p><b>As a</b> super admin, <b>I want</b> to enter an email or phone, choose roles and scope, and send an invite, <b>so that</b> employees can sign in without me sharing a password.</p>
+<b>Acceptance criteria</b><ul><li>Invite link works once and expires in 7 days.</li><li>The invitee sets their own password; the invite shows the roles they were given.</li><li>A pending invite can be resent or cancelled.</li></ul></div>
+<div class="story" id="st-TM-03" style="--c:#0b5d1e" data-r="super_admin" data-p="P2" data-m="Must">
+<h4><span class="id">TM-03</span>Change a person&#x27;s role or scope</h4>
+<div><span class="chip" style="--c:#0b5d1e">Super admin</span> <span class="tag">P2</span><span class="tag must">Must</span></div>
+<p><b>As a</b> super admin, <b>I want</b> to edit roles and scope at any time, <b>so that</b> people can move between jobs.</p>
+<b>Acceptance criteria</b><ul><li>Change takes effect on their next request, no re-login needed.</li><li>Every change is in the audit log with before and after.</li><li>I cannot remove the last super admin.</li></ul></div>
+<div class="story" id="st-TM-04" style="--c:#0b5d1e" data-r="super_admin" data-p="P2" data-m="Must">
+<h4><span class="id">TM-04</span>Disable and offboard a person</h4>
+<div><span class="chip" style="--c:#0b5d1e">Super admin</span> <span class="tag">P2</span><span class="tag must">Must</span></div>
+<p><b>As a</b> super admin, <b>I want</b> to disable an account and re-assign their open work in one step, <b>so that</b> nothing is lost when someone leaves.</p>
+<b>Acceptance criteria</b><ul><li>Disabled people are signed out on their next request.</li><li>Open assigned deliveries are listed and must be re-assigned (or returned to the queue) before disabling is final.</li><li>Disabled accounts stay in history; their past actions keep their name.</li></ul></div>
+<div class="story" id="st-TM-05" style="--c:#0b5d1e" data-r="super_admin" data-p="P2" data-m="Should">
+<h4><span class="id">TM-05</span>See who can do what</h4>
+<div><span class="chip" style="--c:#0b5d1e">Super admin</span> <span class="tag">P2</span><span class="tag should">Should</span></div>
+<p><b>As a</b> super admin, <b>I want</b> a read-only matrix of people by role and scope, <b>so that</b> I can answer &#x27;who can see payments?&#x27; quickly.</p>
+<b>Acceptance criteria</b><ul><li>Filter by role, zone or permission.</li><li>Shows last sign-in per person.</li></ul></div>
+<div class="story" id="st-TM-06" style="--c:#0b5d1e" data-r="super_admin" data-p="P2" data-m="Must">
+<h4><span class="id">TM-06</span>Permission checks on every admin route</h4>
+<div><span class="chip" style="--c:#0b5d1e">Super admin</span> <span class="tag">P2</span><span class="tag must">Must</span></div>
+<p><b>As a</b> super admin, <b>I want</b> each /platform route to require one named permission, <b>so that</b> a hidden button is never the only protection.</p>
+<b>Acceptance criteria</b><ul><li>Every route has a permission test: allowed role passes, others get 403.</li><li>The sidebar only shows pages the person may open.</li><li>A direct URL to a forbidden page shows &#x27;Not allowed&#x27;, not a blank page.</li></ul></div>
+<div class="story" id="st-ZN-01" style="--c:#0b5d1e" data-r="super_admin" data-p="P3" data-m="Must">
+<h4><span class="id">ZN-01</span>Create zones</h4>
+<div><span class="chip" style="--c:#0b5d1e">Super admin</span> <span class="tag">P3</span><span class="tag built">Built</span><span class="tag must">Must</span></div>
+<p><b>As a</b> super admin, <b>I want</b> to create a zone with a name, city and list of PIN codes, <b>so that</b> I can split work by area.</p>
+<b>Acceptance criteria</b><ul><li>A PIN code belongs to one zone at most.</li><li>A zone cannot be deleted while people or shops use it (shows who).</li><li>Zone list shows shops, people and open orders per zone.</li></ul></div>
+<div class="story" id="st-ZN-02" style="--c:#0b5d1e" data-r="super_admin" data-p="P3" data-m="Must">
+<h4><span class="id">ZN-02</span>Link shops to zones</h4>
+<div><span class="chip" style="--c:#0b5d1e">Super admin</span> <span class="tag">P3</span><span class="tag must">Must</span></div>
+<p><b>As a</b> super admin, <b>I want</b> a shop to join the zone of its PIN code automatically, and be changeable by me, <b>so that</b> orders and applications from that shop reach the right staff.</p>
+<b>Acceptance criteria</b><ul><li>New shops get the zone matching their pincode, or &#x27;No zone&#x27; if none matches.</li><li>&#x27;No zone&#x27; shops are visible only to super admin and flagged on the dashboard.</li></ul></div>
+<div class="story" id="st-ZN-03" style="--c:#0b5d1e" data-r="super_admin" data-p="P3" data-m="Must">
+<h4><span class="id">ZN-03</span>Assign scope to a person</h4>
+<div><span class="chip" style="--c:#0b5d1e">Super admin</span> <span class="tag">P3</span><span class="tag must">Must</span></div>
+<p><b>As a</b> super admin, <b>I want</b> to give a person all, a list of zones, or a list of shops, <b>so that</b> they only see their own area&#x27;s work.</p>
+<b>Acceptance criteria</b><ul><li>Scope can be combined (zones plus extra shops).</li><li>A person with a role but no scope sees nothing and is flagged on the Team page.</li></ul></div>
+<div class="story" id="st-ZN-04" style="--c:#1d4ed8" data-r="verifier" data-p="P3" data-m="Must">
+<h4><span class="id">ZN-04</span>Only my area&#x27;s requests</h4>
+<div><span class="chip" style="--c:#1d4ed8">Verifier</span> <span class="tag">P3</span><span class="tag must">Must</span></div>
+<p><b>As a</b> verifier, <b>I want</b> to see only registration requests of my zones, <b>so that</b> I do not wade through other cities.</p>
+<b>Acceptance criteria</b><ul><li>Request counts on the tabs only count my zones.</li><li>Opening a request outside my zones returns &#x27;not found&#x27;.</li><li>Applicant zone comes from the city or PIN code in the application.</li></ul></div>
+<div class="story" id="st-ZN-05" style="--c:#7c3aed" data-r="moderator" data-p="P3" data-m="Must">
+<h4><span class="id">ZN-05</span>Only my area&#x27;s reviews</h4>
+<div><span class="chip" style="--c:#7c3aed">Moderator</span> <span class="tag">P3</span><span class="tag must">Must</span></div>
+<p><b>As a</b> moderator, <b>I want</b> reviews for providers in my zones, <b>so that</b> I review only what I know.</p>
+<b>Acceptance criteria</b><ul><li>Queue and counts are scoped.</li><li>Reported reviews of out-of-scope providers are hidden.</li></ul></div>
+<div class="story" id="st-ZN-06" style="--c:#be185d" data-r="support" data-p="P3" data-m="Must">
+<h4><span class="id">ZN-06</span>Orders scoped to my zones or shops</h4>
+<div><span class="chip" style="--c:#be185d">Support</span> <span class="tag">P3</span><span class="tag must">Must</span></div>
+<p><b>As a</b> support, <b>I want</b> search and lists to cover only my zones or shops, <b>so that</b> I never see unrelated customers.</p>
+<b>Acceptance criteria</b><ul><li>Search by order number or phone finds nothing outside my scope.</li><li>A leaked order link outside scope shows &#x27;not found&#x27;.</li></ul></div>
+<div class="story" id="st-ZN-07" style="--c:#b45309" data-r="dispatcher" data-p="P3" data-m="Must">
+<h4><span class="id">ZN-07</span>Zone queue</h4>
+<div><span class="chip" style="--c:#b45309">Dispatcher</span> <span class="tag">P3</span><span class="tag must">Must</span></div>
+<p><b>As a</b> dispatcher, <b>I want</b> a queue of dispatched orders in my zones, oldest first, <b>so that</b> the oldest order is handled first.</p>
+<b>Acceptance criteria</b><ul><li>Shows order number, shop, area, PIN code, age and cash or online.</li><li>Orders waiting more than 30 minutes are highlighted.</li></ul></div>
+<div class="story" id="st-ZN-08" style="--c:#a16207" data-r="finance" data-p="P3" data-m="Should">
+<h4><span class="id">ZN-08</span>Money scoped to shops</h4>
+<div><span class="chip" style="--c:#a16207">Finance</span> <span class="tag">P3</span><span class="tag should">Should</span></div>
+<p><b>As a</b> finance, <b>I want</b> settlements and cash for my shops only when I am limited, <b>so that</b> regional finance staff see their own region.</p>
+<b>Acceptance criteria</b><ul><li>Totals and exports respect the scope.</li><li>Scope &#x27;all&#x27; is the default for finance.</li></ul></div>
+<div class="story" id="st-DP-01" style="--c:#b45309" data-r="dispatcher" data-p="P4" data-m="Must">
+<h4><span class="id">DP-01</span>Assign an order to a delivery person</h4>
+<div><span class="chip" style="--c:#b45309">Dispatcher</span> <span class="tag">P4</span><span class="tag must">Must</span></div>
+<p><b>As a</b> dispatcher, <b>I want</b> to pick a free delivery person and assign an order, <b>so that</b> each order has one clear owner.</p>
+<b>Acceptance criteria</b><ul><li>Only people with the delivery role in the order&#x27;s zone are offered.</li><li>Shows how many open orders each person already has.</li><li>Assigning is recorded with time and who assigned it.</li><li>The delivery person is notified.</li></ul></div>
+<div class="story" id="st-DP-02" style="--c:#b45309" data-r="dispatcher" data-p="P4" data-m="Should">
+<h4><span class="id">DP-02</span>Assign several orders at once</h4>
+<div><span class="chip" style="--c:#b45309">Dispatcher</span> <span class="tag">P4</span><span class="tag should">Should</span></div>
+<p><b>As a</b> dispatcher, <b>I want</b> to tick several orders in one area and assign them to one person, <b>so that</b> one person can do a run.</p>
+<b>Acceptance criteria</b><ul><li>Orders must share a zone; otherwise a warning is shown.</li><li>Maximum run size is a setting (default 8).</li></ul></div>
+<div class="story" id="st-DP-03" style="--c:#b45309" data-r="dispatcher" data-p="P4" data-m="Must">
+<h4><span class="id">DP-03</span>Re-assign or release an order</h4>
+<div><span class="chip" style="--c:#b45309">Dispatcher</span> <span class="tag">P4</span><span class="tag must">Must</span></div>
+<p><b>As a</b> dispatcher, <b>I want</b> to move an assigned order to another person or back to the queue, <b>so that</b> a sick or stuck rider does not block orders.</p>
+<b>Acceptance criteria</b><ul><li>Reason is required.</li><li>The first person loses access to the patient&#x27;s details at once.</li><li>History shows every assignment.</li></ul></div>
+<div class="story" id="st-DP-04" style="--c:#0f766e" data-r="delivery" data-p="P4" data-m="Could">
+<h4><span class="id">DP-04</span>Claim an order (optional mode)</h4>
+<div><span class="chip" style="--c:#0f766e">Delivery person</span> <span class="tag">P4</span><span class="tag could">Could</span></div>
+<p><b>As a</b> delivery person, <b>I want</b> to claim a waiting order from my zone queue, <b>so that</b> I can pick up work myself when nobody assigns it.</p>
+<b>Acceptance criteria</b><ul><li>Setting decides if claiming is allowed (default off).</li><li>Two people claiming the same order: one wins, the other sees &#x27;already taken&#x27;.</li></ul></div>
+<div class="story" id="st-DL-04" style="--c:#0f766e" data-r="delivery" data-p="P4" data-m="Must">
+<h4><span class="id">DL-04</span>My deliveries</h4>
+<div><span class="chip" style="--c:#0f766e">Delivery person</span> <span class="tag">P4</span><span class="tag must">Must</span></div>
+<p><b>As a</b> delivery person, <b>I want</b> one mobile page with only my orders sorted by area, <b>so that</b> I can plan my run.</p>
+<b>Acceptance criteria</b><ul><li>Each card: order number, shop name and phone, area, PIN code, status, cash to collect.</li><li>Big buttons: Picked up, Navigate, Call patient, Delivered.</li><li>Works on a small phone; no horizontal scrolling.</li></ul></div>
+<div class="story" id="st-DL-05" style="--c:#0f766e" data-r="delivery" data-p="P4" data-m="Must">
+<h4><span class="id">DL-05</span>Mark picked up and out for delivery</h4>
+<div><span class="chip" style="--c:#0f766e">Delivery person</span> <span class="tag">P4</span><span class="tag must">Must</span></div>
+<p><b>As a</b> delivery person, <b>I want</b> to confirm I collected the order from the shop, <b>so that</b> the patient and support see it is on the way.</p>
+<b>Acceptance criteria</b><ul><li>One tap, time recorded.</li><li>The patient sees &#x27;Out for delivery&#x27; and the delivery person&#x27;s first name.</li></ul></div>
+<div class="story" id="st-DL-06" style="--c:#0f766e" data-r="delivery" data-p="P4" data-m="Must">
+<h4><span class="id">DL-06</span>Deliver with OTP and cash</h4>
+<div><span class="chip" style="--c:#0f766e">Delivery person</span> <span class="tag">P4</span><span class="tag must">Must</span></div>
+<p><b>As a</b> delivery person, <b>I want</b> to enter the patient&#x27;s OTP and the cash I collected, <b>so that</b> the order closes correctly.</p>
+<b>Acceptance criteria</b><ul><li>Cash orders need the exact amount; online orders do not ask for cash.</li><li>Five wrong OTP attempts lock the order (existing rule).</li><li>Handover fields from DL-01 are on the same screen.</li></ul></div>
+<div class="story" id="st-DL-07" style="--c:#0f766e" data-r="delivery" data-p="P4" data-m="Must">
+<h4><span class="id">DL-07</span>Failed delivery</h4>
+<div><span class="chip" style="--c:#0f766e">Delivery person</span> <span class="tag">P4</span><span class="tag must">Must</span></div>
+<p><b>As a</b> delivery person, <b>I want</b> to report that I could not deliver, with a reason, <b>so that</b> the order is not lost.</p>
+<b>Acceptance criteria</b><ul><li>Reasons: nobody home, wrong address, patient refused, other.</li><li>Order returns to the dispatcher with the reason; the cash stays unchanged.</li></ul></div>
+<div class="story" id="st-DL-08" style="--c:#0f766e" data-r="delivery" data-p="P4" data-m="Must">
+<h4><span class="id">DL-08</span>My day summary</h4>
+<div><span class="chip" style="--c:#0f766e">Delivery person</span> <span class="tag">P4</span><span class="tag must">Must</span></div>
+<p><b>As a</b> delivery person, <b>I want</b> a summary of orders delivered, cash collected and cash still with me, <b>so that</b> I know what to deposit.</p>
+<b>Acceptance criteria</b><ul><li>Counts update live.</li><li>Cash still with me clears when finance records my deposit.</li></ul></div>
+<div class="story" id="st-FN-01" style="--c:#a16207" data-r="finance" data-p="P4" data-m="Must">
+<h4><span class="id">FN-01</span>Cash per delivery person</h4>
+<div><span class="chip" style="--c:#a16207">Finance</span> <span class="tag">P4</span><span class="tag must">Must</span></div>
+<p><b>As a</b> finance, <b>I want</b> to record a deposit from a specific delivery person against the day&#x27;s collections, <b>so that</b> differences are caught the same day.</p>
+<b>Acceptance criteria</b><ul><li>Shows collected, deposited and difference per person and day.</li><li>A difference needs a note before the day can be closed.</li></ul></div>
+<div class="story" id="st-SP-01" style="--c:#be185d" data-r="support" data-p="P4" data-m="Must">
+<h4><span class="id">SP-01</span>Unlock a locked delivery</h4>
+<div><span class="chip" style="--c:#be185d">Support</span> <span class="tag">P4</span><span class="tag must">Must</span></div>
+<p><b>As a</b> support, <b>I want</b> to unlock an OTP-locked order with a reason, <b>so that</b> the patient can still receive their medicine.</p>
+<b>Acceptance criteria</b><ul><li>Unlock is logged with who and why.</li><li>Delivery person is notified.</li></ul></div>
+<div class="story" id="st-VF-01" style="--c:#1d4ed8" data-r="verifier" data-p="P2" data-m="Must">
+<h4><span class="id">VF-01</span>Decide requests</h4>
+<div><span class="chip" style="--c:#1d4ed8">Verifier</span> <span class="tag">P2</span><span class="tag must">Must</span></div>
+<p><b>As a</b> verifier, <b>I want</b> to approve, ask for changes, reject, or delete a rejected request, <b>so that</b> providers only go live after a check.</p>
+<b>Acceptance criteria</b><ul><li>Existing decision rules stay (reject needs 5+ character reason).</li><li>Delete is possible only after rejection and only if nothing depends on it.</li></ul></div>
+<div class="story" id="st-VF-02" style="--c:#1d4ed8" data-r="verifier" data-p="P2" data-m="Must">
+<h4><span class="id">VF-02</span>Profile changes of live providers</h4>
+<div><span class="chip" style="--c:#1d4ed8">Verifier</span> <span class="tag">P2</span><span class="tag must">Must</span></div>
+<p><b>As a</b> verifier, <b>I want</b> a queue of profile changes with before and after, <b>so that</b> listings stay accurate.</p>
+<b>Acceptance criteria</b><ul><li>Request page links to this queue with a count (already built).</li><li>Approve puts the change on the site; reject tells the owner why.</li></ul></div>
+<div class="story" id="st-MD-01" style="--c:#7c3aed" data-r="moderator" data-p="P2" data-m="Must">
+<h4><span class="id">MD-01</span>Review queue</h4>
+<div><span class="chip" style="--c:#7c3aed">Moderator</span> <span class="tag">P2</span><span class="tag must">Must</span></div>
+<p><b>As a</b> moderator, <b>I want</b> to approve, reject with a reason, or take down a reported review, <b>so that</b> only honest reviews appear.</p>
+<b>Acceptance criteria</b><ul><li>Rejection reasons come from a fixed list plus an optional note.</li><li>Each decision is audited.</li></ul></div>
+<div class="story" id="st-SP-02" style="--c:#be185d" data-r="support" data-p="P2" data-m="Must">
+<h4><span class="id">SP-02</span>Order search and timeline</h4>
+<div><span class="chip" style="--c:#be185d">Support</span> <span class="tag">P2</span><span class="tag must">Must</span></div>
+<p><b>As a</b> support, <b>I want</b> to search by order number or patient phone and open the full timeline, <b>so that</b> I can help on a call.</p>
+<b>Acceptance criteria</b><ul><li>Phone numbers are masked until I press &#x27;Show&#x27;, which is logged.</li><li>Timeline shows status, time, who acted and the handover details.</li></ul></div>
+<div class="story" id="st-SP-03" style="--c:#be185d" data-r="support" data-p="P2" data-m="Must">
+<h4><span class="id">SP-03</span>Force-cancel with refund</h4>
+<div><span class="chip" style="--c:#be185d">Support</span> <span class="tag">P2</span><span class="tag must">Must</span></div>
+<p><b>As a</b> support, <b>I want</b> to cancel an order and refund with a reason, <b>so that</b> stuck orders can be closed.</p>
+<b>Acceptance criteria</b><ul><li>Reason required.</li><li>Refund and stock restore happen once only.</li></ul></div>
+<div class="story" id="st-SP-04" style="--c:#be185d" data-r="support" data-p="P2" data-m="Must">
+<h4><span class="id">SP-04</span>Resolve a dispute</h4>
+<div><span class="chip" style="--c:#be185d">Support</span> <span class="tag">P2</span><span class="tag must">Must</span></div>
+<p><b>As a</b> support, <b>I want</b> to resolve, refund or reject a patient report, <b>so that</b> problems have an owner.</p>
+<b>Acceptance criteria</b><ul><li>Decision reason is saved and the patient is notified.</li><li>Disputes older than 24 hours are highlighted.</li></ul></div>
+<div class="story" id="st-FN-02" style="--c:#a16207" data-r="finance" data-p="P2" data-m="Must">
+<h4><span class="id">FN-02</span>Settlements and payouts</h4>
+<div><span class="chip" style="--c:#a16207">Finance</span> <span class="tag">P2</span><span class="tag must">Must</span></div>
+<p><b>As a</b> finance, <b>I want</b> to see what each shop is owed and mark a payout, <b>so that</b> shops are paid correctly.</p>
+<b>Acceptance criteria</b><ul><li>Existing settlement rules stay.</li><li>Finance cannot open patient addresses or order items.</li></ul></div>
+<div class="story" id="st-FN-03" style="--c:#a16207" data-r="finance" data-p="P2" data-m="Should">
+<h4><span class="id">FN-03</span>Delivery fee and commission rules</h4>
+<div><span class="chip" style="--c:#a16207">Finance</span> <span class="tag">P2</span><span class="tag should">Should</span></div>
+<p><b>As a</b> finance, <b>I want</b> to edit fee and commission rules, <b>so that</b> pricing can change without a deploy.</p>
+<b>Acceptance criteria</b><ul><li>Change needs a reason and is audited.</li><li>Past orders keep the fee they were charged.</li></ul></div>
+<div class="story" id="st-AN-01" style="--c:#475569" data-r="analyst" data-p="P2" data-m="Should">
+<h4><span class="id">AN-01</span>Totals dashboard</h4>
+<div><span class="chip" style="--c:#475569">Analyst</span> <span class="tag">P2</span><span class="tag should">Should</span></div>
+<p><b>As a</b> analyst, <b>I want</b> a dashboard of totals by zone and day, <b>so that</b> I can see trends.</p>
+<b>Acceptance criteria</b><ul><li>No person-level data anywhere.</li><li>No link opens an individual order.</li></ul></div>
+<div class="story" id="st-AN-02" style="--c:#475569" data-r="analyst" data-p="P3" data-m="Could">
+<h4><span class="id">AN-02</span>Zone comparison</h4>
+<div><span class="chip" style="--c:#475569">Analyst</span> <span class="tag">P3</span><span class="tag could">Could</span></div>
+<p><b>As a</b> analyst, <b>I want</b> to compare zones side by side, <b>so that</b> management can decide where to grow.</p>
+<b>Acceptance criteria</b><ul><li>Orders, revenue, average delivery time and approval time per zone.</li></ul></div>
+<div class="story" id="st-SC-01" style="--c:#0b5d1e" data-r="super_admin" data-p="P5" data-m="Must">
+<h4><span class="id">SC-01</span>Authenticator code</h4>
+<div><span class="chip" style="--c:#0b5d1e">Super admin</span> <span class="tag">P5</span><span class="tag must">Must</span></div>
+<p><b>As a</b> super admin, <b>I want</b> authenticator codes required for super admin and finance, <b>so that</b> money and team controls are protected.</p>
+<b>Acceptance criteria</b><ul><li>Setup with a QR code; recovery codes shown once.</li><li>Lost device: another super admin can reset, and it is audited.</li></ul></div>
+<div class="story" id="st-SC-02" style="--c:#0b5d1e" data-r="super_admin" data-p="P5" data-m="Must">
+<h4><span class="id">SC-02</span>Log who viewed personal data</h4>
+<div><span class="chip" style="--c:#0b5d1e">Super admin</span> <span class="tag">P5</span><span class="tag must">Must</span></div>
+<p><b>As a</b> super admin, <b>I want</b> every phone or address view to be logged, <b>so that</b> misuse can be traced.</p>
+<b>Acceptance criteria</b><ul><li>Log has who, which order, which field, when.</li><li>Super admin can filter by person and by day.</li></ul></div>
+<div class="story" id="st-SC-03" style="--c:#0b5d1e" data-r="super_admin" data-p="P5" data-m="Must">
+<h4><span class="id">SC-03</span>Short sessions and forced sign-out</h4>
+<div><span class="chip" style="--c:#0b5d1e">Super admin</span> <span class="tag">P5</span><span class="tag must">Must</span></div>
+<p><b>As a</b> super admin, <b>I want</b> admin sessions to be short and to end when a person is disabled, <b>so that</b> a lost phone is not a lasting risk.</p>
+<b>Acceptance criteria</b><ul><li>Idle timeout is a setting (default 30 minutes).</li><li>Disabling signs the person out on their next request (already true).</li></ul></div>
+<div class="story" id="st-SC-04" style="--c:#0f766e" data-r="delivery" data-p="P5" data-m="Must">
+<h4><span class="id">SC-04</span>Patient details expire</h4>
+<div><span class="chip" style="--c:#0f766e">Delivery person</span> <span class="tag">P5</span><span class="tag must">Must</span></div>
+<p><b>As a</b> delivery person, <b>I want</b> the patient&#x27;s phone and address to disappear from my page after delivery plus 2 hours, <b>so that</b> I cannot keep customer data.</p>
+<b>Acceptance criteria</b><ul><li>After the window the card shows area and PIN code only.</li><li>The window is a setting.</li></ul></div>
+<div class="story" id="st-SC-05" style="--c:#0b5d1e" data-r="super_admin" data-p="P5" data-m="Must">
+<h4><span class="id">SC-05</span>Isolation tests</h4>
+<div><span class="chip" style="--c:#0b5d1e">Super admin</span> <span class="tag">P5</span><span class="tag must">Must</span></div>
+<p><b>As a</b> super admin, <b>I want</b> automated tests that prove each role is limited as designed, <b>so that</b> a future change cannot quietly widen access.</p>
+<b>Acceptance criteria</b><ul><li>For every role and every route: allowed or 403.</li><li>For every scope rule: a person in zone A cannot read zone B data.</li></ul></div>
+</div></section>
+<section id="phases"><h2>Phases</h2><div class="scrollx"><table><tr><th>Phase</th><th>What is delivered</th><th>Stories</th><th>Why this order</th></tr>
+<tr><td><b>Phase 1: Delivery handover</b></td><td>3 stories</td><td><a href="#st-DL-01">DL-01</a>, <a href="#st-DL-02">DL-02</a>, <a href="#st-DL-03">DL-03</a></td><td>Small, no new roles, useful immediately.</td></tr>
+<tr><td><b>Phase 2: Roles and team</b></td><td>15 stories</td><td><a href="#st-TM-01">TM-01</a>, <a href="#st-TM-02">TM-02</a>, <a href="#st-TM-03">TM-03</a>, <a href="#st-TM-04">TM-04</a>, <a href="#st-TM-05">TM-05</a>, <a href="#st-TM-06">TM-06</a>, <a href="#st-VF-01">VF-01</a>, <a href="#st-VF-02">VF-02</a>, <a href="#st-MD-01">MD-01</a>, <a href="#st-SP-02">SP-02</a>, <a href="#st-SP-03">SP-03</a>, <a href="#st-SP-04">SP-04</a>, <a href="#st-FN-02">FN-02</a>, <a href="#st-FN-03">FN-03</a>, <a href="#st-AN-01">AN-01</a></td><td>Foundation: nothing else can be enforced without roles and permission checks.</td></tr>
+<tr><td><b>Phase 3: Zones and scope</b></td><td>9 stories</td><td><a href="#st-ZN-01">ZN-01</a>, <a href="#st-ZN-02">ZN-02</a>, <a href="#st-ZN-03">ZN-03</a>, <a href="#st-ZN-04">ZN-04</a>, <a href="#st-ZN-05">ZN-05</a>, <a href="#st-ZN-06">ZN-06</a>, <a href="#st-ZN-07">ZN-07</a>, <a href="#st-ZN-08">ZN-08</a>, <a href="#st-AN-02">AN-02</a></td><td>The &#x27;area wise&#x27; requirement: needs roles first.</td></tr>
+<tr><td><b>Phase 4: Delivery workflow</b></td><td>11 stories</td><td><a href="#st-DP-01">DP-01</a>, <a href="#st-DP-02">DP-02</a>, <a href="#st-DP-03">DP-03</a>, <a href="#st-DP-04">DP-04</a>, <a href="#st-DL-04">DL-04</a>, <a href="#st-DL-05">DL-05</a>, <a href="#st-DL-06">DL-06</a>, <a href="#st-DL-07">DL-07</a>, <a href="#st-DL-08">DL-08</a>, <a href="#st-FN-01">FN-01</a>, <a href="#st-SP-01">SP-01</a></td><td>Handles many orders in many places: needs zones first.</td></tr>
+<tr><td><b>Phase 5: Hardening</b></td><td>5 stories</td><td><a href="#st-SC-01">SC-01</a>, <a href="#st-SC-02">SC-02</a>, <a href="#st-SC-03">SC-03</a>, <a href="#st-SC-04">SC-04</a>, <a href="#st-SC-05">SC-05</a></td><td>Required before real employees use it with real customer data.</td></tr>
+</table></div></section>
+<section id="data"><h2>Data changes (all additive)</h2><div class="diagram">accounts.platformRole     'admin' stays and means super_admin; new: verifier, moderator, dispatcher, delivery, support, finance, analyst
+accounts.platformRoles    string[]   (a person may hold several roles)
+accounts.platformScope    { mode: 'all' | 'zones' | 'shops', zoneIds?: ObjectId[], shopUnitIds?: ObjectId[] }
+zones                     { _id, name, city, pincodes: string[], active }
+pharmacyShops.zoneId      derived from pincode, editable
+orders.deliveredTo        { name?, relation?, note? }
+orders.assignedTo         account id        orders.assignedAt, orders.assignmentHistory[]
+orders.deliveryFailure    { reason, at, by }
+teamInvites               { identifier, roles, scope, tokenHash, expiresAt, createdBy }
+adminViewLog              { accountId, orderId, field, at }</div></section>
+
+<section id="security"><h2>Security rules</h2><ul>
+<li>One permission per route, checked on the server; scope applied inside the database query (not after loading).</li>
+<li>Out-of-scope records answer "not found", never "forbidden", so existence is not revealed.</li>
+<li>Authenticator code for super admin and finance. Sessions are short. Disabling a person works on the next request.</li>
+<li>Patient phone and address: masked by default, shown only to roles with <code>pii.phone</code> / <code>pii.address</code>, and each view is logged.</li>
+<li>Money changes (fees, settlements, deposits) need a reason and are audited with before and after.</li>
+<li>Delivery people lose access to an order's patient details when it is re-assigned, and 2 hours after delivery.</li>
+</ul></section>
+
+<section id="tests"><h2>How we will prove it works</h2><ul>
+<li>A test for <b>every role on every admin route</b>: allowed or 403.</li>
+<li>A test for <b>every scope rule</b>: a person in zone A cannot read zone B orders, requests, reviews or cash.</li>
+<li>Audit assertions on every write and on every personal-data view.</li>
+<li>One real-browser run per role against the real API, with a mobile-size run for the delivery person.</li>
+</ul></section>
+
+<section id="decisions"><h2>Open decisions</h2><div class="note"><ol>
+<li><b>Assign or claim?</b> Dispatcher assigns each order (more control) or the delivery person claims from the zone queue (faster to start). The plan builds assignment first and claiming as an optional setting (story DL-04).</li>
+<li><b>Zone size.</b> A list of PIN codes (recommended) or a whole city.</li>
+<li><b>Several roles per person.</b> Recommended: yes.</li>
+<li><b>First super admin and authenticator.</b> Who, and is the authenticator code required from day one?</li>
+<li><b>Patient sees who received the order.</b> Recommended: name only.</li>
+<li><b>Clinic and doctor reviews.</b> Scope by city of the provider, or by a list of assigned providers?</li>
+<li><b>Patient detail window.</b> How long after delivery does a delivery person keep seeing patient details (proposed: 2 hours)?</li>
+</ol></div></section>
+</main></div>
+<script>
+(function(){
+  var f={r:document.getElementById('fr'),p:document.getElementById('fp'),m:document.getElementById('fm'),q:document.getElementById('fq')};
+  var items=[].slice.call(document.querySelectorAll('#list .story')),c=document.getElementById('fc');
+  function run(){var n=0,q=f.q.value.toLowerCase();items.forEach(function(el){
+    var ok=(!f.r.value||el.dataset.r===f.r.value)&&(!f.p.value||el.dataset.p===f.p.value)&&(!f.m.value||el.dataset.m===f.m.value)&&(!q||el.textContent.toLowerCase().indexOf(q)>-1);
+    el.style.display=ok?'':'none';if(ok)n++;});c.textContent=n+' of '+items.length+' stories';}
+  Object.keys(f).forEach(function(k){f[k].addEventListener('input',run);});run();
+  // jump to a story from elsewhere even when filtered out
+  window.addEventListener('hashchange',function(){var el=document.querySelector(location.hash);if(el&&el.style.display==='none'){f.r.value=f.p.value=f.m.value=f.q.value='';run();el.scrollIntoView();}});
+})();
+</script></body></html>

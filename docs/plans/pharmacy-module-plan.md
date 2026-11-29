@@ -45,10 +45,11 @@ These come from existing ADRs and the PRD. They are why some features below are 
 | D5 | Commission | **Per-shop percentage, default 0%.** Admin can set a percentage for each shop. It is shown to the shop. Flat monthly fee is not used for now. | Ledger and settlements must work with 0% and with any percentage. Commission history is kept (PH-64). |
 | D6 | Launch city and shop count | **Same pilot city, 2 to 3 shops.** More cities later. | Do not hard-code one city; keep city on the shop and in search. |
 
-Open points from these answers (need an answer before the stories named):
-1. **Cash on delivery** (PH-44, PH-13 `codEnabled`): the shop cannot collect money under D4. Should Doqto delivery staff collect cash at the door, or is COD removed for now? Until answered, COD stays off.
-2. **Pickup from the shop** (PH-50, PH-48): is pickup still offered? If the patient collects at the shop, the shop would handle the money handover, which conflicts with D4.
-3. **Delivery fee**: is the fee set by the shop (as built in PH-13) or by Doqto? Who receives it in settlement?
+**Round 2 decisions (owner, 2026-11-29)**
+
+1. **Cash on delivery: ON, collected by Doqto staff.** The patient pays cash to the Doqto delivery person at the door (delivery orders only; the shop never handles cash, so D4 still holds). The staff member must record the cash collected before the order can be marked delivered. Staff hand the cash in to Doqto and an admin reconciles it per staff member per day. A COD order is placed without online payment. Its ledger entries become settlement-eligible when the cash is confirmed deposited. A maximum COD order value applies (placeholder, admin-set).
+2. **Shop pickup: BUILD it.** Pickup orders are online payment only (cash at the shop would make the shop handle money). The shop marks the order ready for pickup, the patient shows the pickup code, the shop marks it picked up. No delivery fee. A pickup order that is not collected within a window (placeholder 48 hours) is cancelled and refunded. A picked-up order is settlement-eligible like a delivered one.
+3. **Delivery fee: set by Doqto admin, by distance.** One platform-wide set of distance slabs (km from the shop to the delivery address) replaces the per-shop fee. Doqto keeps the fee because Doqto delivers (assumption: confirm). Free-delivery-above and minimum order stay per shop (assumption: confirm).
 
 ## 5. Features
 

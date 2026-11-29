@@ -42,7 +42,8 @@ export function toDisputeDto(d: PharmacyDisputeDocument): PharmacyDisputeDto {
 /** When the order was delivered: the stored time, else the history entry. */
 function deliveredAt(o: PharmacyOrderDocument): Date | null {
   if (o.deliveredAt) return o.deliveredAt;
-  return [...o.statusHistory].reverse().find((h) => h.status === 'delivered')?.at ?? null;
+  return [...o.statusHistory].reverse().find((h) => h.status === 'delivered' || h.status === 'picked_up')
+    ?.at ?? null;
 }
 
 /**
@@ -77,7 +78,7 @@ export class PharmacyDisputesService {
           .exec()
       : null;
     if (!order) throw AppException.notFound('Order not found');
-    if (order.status !== 'delivered')
+    if (order.status !== 'delivered' && order.status !== 'picked_up')
       throw conflict('A problem can be reported once the order is delivered');
     const at = deliveredAt(order);
     if (!at || now.getTime() > at.getTime() + PHARMACY_PROBLEM_WINDOW_HOURS * 3_600_000) {

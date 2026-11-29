@@ -1,11 +1,12 @@
 'use client';
 
 import {
+  PHARMACY_COD_MAX_PAISE,
   PHARMACY_ORDER_NOTE_MAX,
   type CreatePharmacyOrderRequest,
   type CreatePharmacyOrderResponse,
 } from '@doqto/shared';
-import { ArrowLeft, ShoppingCart } from 'lucide-react';
+import { ArrowLeft, ShoppingCart, Store } from 'lucide-react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useRef, useState } from 'react';
@@ -18,7 +19,7 @@ import { Skeleton } from '@/components/ui/skeleton';
 import { useI18n } from '@/i18n/provider';
 import { env } from '@/lib/env';
 import { normaliseIndianDigits, toE164 } from '@/lib/phone';
-import { usePharmacyCart } from '@/lib/pharmacy';
+import { usePharmacyCart, usePharmacyShop } from '@/lib/pharmacy';
 import {
   checkoutProblemOf,
   useCreatePharmacyOrder,
@@ -44,13 +45,23 @@ export function CheckoutPage() {
   const money = useMoney();
   const router = useRouter();
   const me = useMe();
-  const cart = usePharmacyCart(Boolean(me.data));
+  // Delivery or pickup (PH-102). Pickup has no address and no fee; payment is online either way.
+  const [mode, setMode] = useState<'delivery' | 'pickup'>('delivery');
+  // PH-100: the delivery fee is the server's, by distance to the chosen address.
+  const [addressId, setAddressId] = useState<string | null>(null);
+  const cart = usePharmacyCart(
+    Boolean(me.data),
+    mode,
+    mode === 'delivery' && addressId ? addressId : undefined,
+  );
+  const pickupShop = usePharmacyShop(mode === 'pickup' ? (cart.data?.shop?.slug ?? '') : '');
   const create = useCreatePharmacyOrder();
   const pay = usePayPharmacyOrder();
 
-  const [addressId, setAddressId] = useState<string | null>(null);
   const [digits, setDigits] = useState<string | null>(null);
   const [note, setNote] = useState('');
+  // Cash on delivery (PH-101): paid to the Doqto delivery person; nothing is paid online.
+  const [method, setMethod] = useState<'online' | 'cod'>('online');
   const [errors, setErrors] = useState<{ address?: string; phone?: string }>({});
   const [problem, setProblem] = useState<CheckoutProblem>();
   // An order that was placed but not paid yet: paying is retried on it, never a second order.
@@ -135,28 +146,36 @@ export function CheckoutPage() {
   // While the server says the price moved, the bill shown is the one it sent back.
   const bill = problem?.kind === 'price_changed' ? problem.details.bill : c.bill;
   const submitting = create.isPending || pay.isPending;
+  // The shop takes cash and the order is inside the limit; over it, the limit is explained.
+  const codShop = mode === 'delivery' && Boolean(c.shop?.codEnabled);
+  const codOver = bill.totalPaise > PHARMACY_COD_MAX_PAISE;
+  const useCod = method === 'cod' && codShop && !codOver;
 
-  async function submit(expectedTotalPaise: number) {
+  async function submit(expectedTotalPaise: number, paymentMethod: 'online' | 'cod') {
     if (lock.current) return;
     const next: typeof errors = {};
-    if (!addressId) next.address = t('pharmacy.checkout.errAddress');
+    if (mode === 'delivery' && !addressId) next.address = t('pharmacy.checkout.errAddress');
     const phone = toE164(phoneDigits);
     if (!phone) next.phone = t('pharmacy.checkout.errPhone');
     setErrors(next);
-    if (!addressId || !phone) return;
+    if ((mode === 'delivery' && !addressId) || !phone) return;
 
     lock.current = true;
     setProblem(undefined);
     try {
       const body: CreatePharmacyOrderRequest = {
-        fulfilment: 'delivery',
-        addressId,
+        fulfilment: mode,
+        ...(mode === 'delivery' && addressId ? { addressId } : {}),
         phone,
-        paymentMethod: 'online',
+        paymentMethod,
         expectedTotalPaise,
         ...(note.trim() ? { note: note.trim() } : {}),
       };
       const response = await create.mutateAsync(body);
+      if (!response.payment) {
+        router.push(`/pharmacy/orders/${response.order.id}?placed=1`);
+        return;
+      }
       const result = await pay.mutateAsync({
         response,
         patientName: me.data?.name ?? '',
@@ -178,23 +197,65 @@ export function CheckoutPage() {
       {header}
 
       <section aria-labelledby="co-delivery" className="neu-card space-y-4 rounded-3xl p-5">
-        <h2 id="co-delivery" className="text-lg font-semibold text-ink">
-          {t('pharmacy.checkout.deliveryTitle')}
-        </h2>
-        <p className="text-sm text-ink-muted">{t('pharmacy.checkout.deliveryNote')}</p>
-        <AddressPicker
-          value={addressId}
-          onChange={(id) => {
-            setAddressId(id);
-            setErrors((e) => ({ ...e, address: undefined }));
-            // A different address can change what the pharmacy can deliver.
-            if (problem?.kind === 'not_serviceable') setProblem(undefined);
-          }}
-        />
-        {errors.address && (
-          <p role="alert" className="text-sm text-danger">
-            {errors.address}
-          </p>
+        <div
+          role="radiogroup"
+          aria-label={t('pharmacy.checkout.fulfilmentLabel')}
+          className="flex gap-2"
+        >
+          {(['delivery', 'pickup'] as const).map((m) => {
+            const available =
+              m === 'delivery'
+                ? (c.shop?.deliveryEnabled ?? true)
+                : (c.shop?.pickupEnabled ?? true);
+            return (
+              <button
+                key={m}
+                type="button"
+                role="radio"
+                aria-checked={mode === m}
+                disabled={!available}
+                onClick={() => {
+                  setMode(m);
+                  setProblem(undefined);
+                }}
+                className={`min-h-tap flex-1 rounded-2xl border px-3 text-sm font-medium disabled:opacity-50 ${
+                  mode === m
+                    ? 'border-brand-500 bg-brand-50 text-brand-700'
+                    : 'border-line text-ink'
+                }`}
+              >
+                {t(
+                  m === 'delivery'
+                    ? 'pharmacy.checkout.fulfilmentDelivery'
+                    : 'pharmacy.checkout.fulfilmentPickup',
+                )}
+              </button>
+            );
+          })}
+        </div>
+        {mode === 'delivery' ? (
+          <>
+            <h2 id="co-delivery" className="text-lg font-semibold text-ink">
+              {t('pharmacy.checkout.deliveryTitle')}
+            </h2>
+            <p className="text-sm text-ink-muted">{t('pharmacy.checkout.deliveryNote')}</p>
+            <AddressPicker
+              value={addressId}
+              onChange={(id) => {
+                setAddressId(id);
+                setErrors((e) => ({ ...e, address: undefined }));
+                // A different address can change what the pharmacy can deliver.
+                if (problem?.kind === 'not_serviceable') setProblem(undefined);
+              }}
+            />
+            {errors.address && (
+              <p role="alert" className="text-sm text-danger">
+                {errors.address}
+              </p>
+            )}
+          </>
+        ) : (
+          <PickupInfo shop={pickupShop.data ?? null} />
         )}
         <Field
           label={t('pharmacy.checkout.phone')}
@@ -243,7 +304,20 @@ export function CheckoutPage() {
             </li>
           ))}
         </ul>
-        <BillSummary bill={bill} />
+        <BillSummary bill={bill} deliveryPending={mode === 'delivery' && !addressId} />
+        {mode === 'delivery' && addressId && c.delivery?.deliverable === false && (
+          <p role="alert" className="text-sm font-medium text-danger">
+            {t('pharmacy.checkout.tooFar')}
+          </p>
+        )}
+        {mode === 'delivery' &&
+          addressId &&
+          c.delivery?.deliverable &&
+          c.delivery.distanceKm !== null && (
+            <p className="text-xs text-ink-muted">
+              {t('pharmacy.checkout.distanceNote', { km: c.delivery.distanceKm })}
+            </p>
+          )}
       </section>
 
       <ProblemNotice problem={problem} />
@@ -252,8 +326,35 @@ export function CheckoutPage() {
         <h2 id="co-pay" className="text-lg font-semibold text-ink">
           {t('pharmacy.checkout.payment')}
         </h2>
-        <p className="text-sm text-ink-muted">{t('pharmacy.checkout.onlineOnly')}</p>
-        {env.demoMode && (
+        {codShop ? (
+          <fieldset className="space-y-2">
+            <legend className="text-sm font-medium text-ink">
+              {t('pharmacy.checkout.methodTitle')}
+            </legend>
+            {(['online', 'cod'] as const).map((m) => (
+              <label key={m} className="flex min-h-tap items-center gap-3 text-sm text-ink">
+                <input
+                  type="radio"
+                  name="co-method"
+                  value={m}
+                  checked={method === m}
+                  disabled={m === 'cod' && codOver}
+                  onChange={() => setMethod(m)}
+                />
+                {t(m === 'cod' ? 'pharmacy.checkout.methodCod' : 'pharmacy.checkout.methodOnline')}
+              </label>
+            ))}
+            {codOver && (
+              <p className="text-sm text-ink-muted">
+                {t('pharmacy.checkout.codOverLimit', { limit: money(PHARMACY_COD_MAX_PAISE) })}
+              </p>
+            )}
+          </fieldset>
+        ) : null}
+        <p className="text-sm text-ink-muted">
+          {t(useCod ? 'pharmacy.checkout.codNote' : 'pharmacy.checkout.onlineOnly')}
+        </p>
+        {env.demoMode && !useCod && (
           <p className="text-xs text-ink-muted">{t('pharmacy.checkout.demoNote')}</p>
         )}
         <div>
@@ -285,7 +386,7 @@ export function CheckoutPage() {
             size="lg"
             loading={submitting}
             disabled={submitting}
-            onClick={() => void submit(priceChanged.newTotalPaise)}
+            onClick={() => void submit(priceChanged.newTotalPaise, useCod ? 'cod' : 'online')}
           >
             {t('pharmacy.checkout.confirmNew', { amount: money(priceChanged.newTotalPaise) })}
           </Button>
@@ -295,9 +396,11 @@ export function CheckoutPage() {
             size="lg"
             loading={submitting}
             disabled={submitting || !c.canCheckout}
-            onClick={() => void submit(c.bill.totalPaise)}
+            onClick={() => void submit(c.bill.totalPaise, useCod ? 'cod' : 'online')}
           >
-            {t('pharmacy.checkout.pay', { amount: money(c.bill.totalPaise) })}
+            {t(useCod ? 'pharmacy.checkout.placeCod' : 'pharmacy.checkout.pay', {
+              amount: money(c.bill.totalPaise),
+            })}
           </Button>
         )}
         {!c.canCheckout && (
@@ -309,6 +412,49 @@ export function CheckoutPage() {
           </Link>
         )}
       </section>
+    </div>
+  );
+}
+
+type Hours = readonly { day: number; start: string; end: string }[];
+
+/** Today's opening sessions of the shop in IST ("09:00 - 21:00"), or `null` when it is closed today. */
+function todayHours(hours: Hours): string | null {
+  const day = new Date(Date.now() + 5.5 * 3_600_000).getUTCDay();
+  const blocks = hours
+    .filter((h) => h.day === day)
+    .sort((a, b) => a.start.localeCompare(b.start))
+    .map((h) => `${h.start} - ${h.end}`);
+  return blocks.length > 0 ? blocks.join(', ') : null;
+}
+
+/** Pickup: where to go, today's hours, and the rule. No address is asked for. */
+function PickupInfo({
+  shop,
+}: {
+  shop: { name: string; addressLine: string; hours: Hours } | null;
+}) {
+  const { t } = useI18n();
+  return (
+    <div className="space-y-2" data-testid="pickup-info">
+      <h2 id="co-delivery" className="flex items-center gap-2 text-lg font-semibold text-ink">
+        <Store className="size-5 text-brand-700" aria-hidden />
+        {t('pharmacy.checkout.pickupTitle')}
+      </h2>
+      {shop && (
+        <>
+          <p className="text-sm text-ink">
+            {t('pharmacy.checkout.pickupShop', { shop: shop.name, address: shop.addressLine })}
+          </p>
+          <p className="text-sm text-ink-muted">
+            {t('pharmacy.checkout.pickupHoursToday', {
+              hours: todayHours(shop.hours) ?? t('pharmacy.closed'),
+            })}
+          </p>
+        </>
+      )}
+      <p className="text-sm font-medium text-ink">{t('pharmacy.checkout.pickupNote')}</p>
+      <p className="text-sm text-ink-muted">{t('pharmacy.checkout.pickupNoFee')}</p>
     </div>
   );
 }

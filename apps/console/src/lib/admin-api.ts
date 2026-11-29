@@ -1,3 +1,4 @@
+import { z } from 'zod';
 import { isApiError, isNetworkError } from '@doqto/api-client';
 import {
   AdminReviewItemSchema,
@@ -6,7 +7,13 @@ import {
   ApplicationListSchema,
   ProfileChangeDetailSchema,
   ProfileChangeListSchema,
+  ZoneListSchema,
+  ZoneSchema,
   ENDPOINTS,
+  type CreateZoneRequest,
+  type UpdateZoneRequest,
+  type Zone,
+  type ZoneList,
   type AdminReviewFilter,
   type AdminReviewItem,
   type AdminReviewList,
@@ -40,6 +47,13 @@ export const decideApplication = (
 ): Promise<ApplicationDetail> =>
   apiRequest(paths.decision(id), { method: 'POST', body: input, schema: ApplicationDetailSchema });
 
+/** Permanently deletes a Hospital / Clinic application (refused while it is still in use). */
+export const deleteApplication = (id: string): Promise<unknown> =>
+  apiRequest(paths.application(id), {
+    method: 'DELETE',
+    schema: z.object({ deleted: z.literal(true) }),
+  });
+
 export const profileChangesKey = ['admin', 'profile-changes'] as const;
 
 /** Changes doctors made to their profile, waiting for approval. */
@@ -57,6 +71,24 @@ export const decideProfileChange = (
     method: 'POST',
     body: input,
     schema: ProfileChangeListSchema,
+  });
+
+export const zonesKey = ['admin', 'zones'] as const;
+
+export const listZones = (): Promise<ZoneList> =>
+  apiRequest(paths.zones, { schema: ZoneListSchema });
+
+export const createZone = (input: CreateZoneRequest): Promise<Zone> =>
+  apiRequest(paths.zones, { method: 'POST', body: input, schema: ZoneSchema });
+
+export const updateZone = (id: string, input: UpdateZoneRequest): Promise<Zone> =>
+  apiRequest(paths.zone(id), { method: 'PUT', body: input, schema: ZoneSchema });
+
+/** Refused with CONFLICT while pharmacy shops still use the zone's PIN codes. */
+export const deleteZone = (id: string): Promise<unknown> =>
+  apiRequest(paths.zone(id), {
+    method: 'DELETE',
+    schema: z.object({ deleted: z.literal(true) }),
   });
 
 /** The translation key (admin texts) for an error from the admin routes. */

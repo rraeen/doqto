@@ -108,6 +108,35 @@ export class PharmacyShopOrdersController {
     return this.orders.dispatch(u.id, unitId, orderId);
   }
 
+  @Post(':orderId/ready')
+  @HttpCode(HttpStatus.OK)
+  @ApiOkResponse({
+    description:
+      'PharmacyShopOrder (ready_for_pickup). Pickup orders only; needs the orders permission. 409 when it is not packed.',
+  })
+  ready(
+    @CurrentConsoleUser() u: ConsoleUser,
+    @Param('unitId') unitId: string,
+    @Param('orderId') orderId: string,
+  ): Promise<PharmacyShopOrder> {
+    return this.orders.ready(u.id, unitId, orderId);
+  }
+
+  @Post(':orderId/picked-up')
+  @HttpCode(HttpStatus.OK)
+  @ApiOkResponse({
+    description:
+      'PharmacyShopOrder (picked_up). Body PickedUpPharmacyOrderRequest { code }. 400 OTP_INVALID with attemptsLeft, OTP_LOCKED after 5 wrong codes.',
+  })
+  pickedUp(
+    @CurrentConsoleUser() u: ConsoleUser,
+    @Param('unitId') unitId: string,
+    @Param('orderId') orderId: string,
+    @Body() body: unknown,
+  ): Promise<PharmacyShopOrder> {
+    return this.orders.pickedUp(u.id, unitId, orderId, body);
+  }
+
   @Post(':orderId/cancel')
   @HttpCode(HttpStatus.OK)
   @ApiOkResponse({

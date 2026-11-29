@@ -5,12 +5,13 @@ import {
   type PharmacyAddress as PharmacyAddressDto,
   type PharmacyAddressList,
 } from '@doqto/shared';
-import { HttpStatus, Injectable } from '@nestjs/common';
+import { HttpStatus, Injectable, Optional } from '@nestjs/common';
 import { InjectModel } from '@nestjs/mongoose';
 import { isValidObjectId, Model, Types } from 'mongoose';
 import { AppException } from '../common/http/app-exception';
 import { zodCheck } from '../common/http/zod-check';
 import { PharmacyAddress, type PharmacyAddressDocument } from './pharmacy-address.schema';
+import { PharmacyDeliveryFeeService } from './pharmacy-delivery-fee.service';
 
 type Stamped = { createdAt: Date; updatedAt: Date };
 
@@ -45,6 +46,8 @@ const conflict = (message: string) => new AppException(HttpStatus.CONFLICT, 'CON
 export class PharmacyAddressesService {
   constructor(
     @InjectModel(PharmacyAddress.name) private readonly addresses: Model<PharmacyAddress>,
+    // PH-100: pins an address saved without a location (best effort, short timeout).
+    @Optional() private readonly fees?: PharmacyDeliveryFeeService,
   ) {}
 
   private async mine(userId: string, id: string): Promise<PharmacyAddressDocument> {
@@ -99,7 +102,7 @@ export class PharmacyAddressesService {
         city: input.city,
         state: input.state,
         pincode: input.pincode,
-        location: input.location ?? undefined,
+        location: input.location ?? (await this.fees?.geocode(input)) ?? undefined,
         isDefault: makeDefault,
       });
       return toAddressDto(created);
@@ -132,6 +135,16 @@ export class PharmacyAddressesService {
     const unset: Record<string, ''> = {};
     if (location === null) unset['location'] = '';
     else if (location !== undefined) set['location'] = location;
+    else if (!address.location?.coordinates) {
+      // Still no pin: try once more with the (possibly edited) address.
+      const pin = await this.fees?.geocode({
+        line1: fields.line1 ?? address.line1,
+        city: fields.city ?? address.city,
+        state: fields.state ?? address.state,
+        pincode: fields.pincode ?? address.pincode,
+      });
+      if (pin) set['location'] = pin;
+    }
     if (isDefault === true && !address.isDefault) {
       await this.clearOtherDefaults(userId, address._id);
       set['isDefault'] = true;

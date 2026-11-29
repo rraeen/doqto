@@ -1,3 +1,4 @@
+import { z } from 'zod';
 import {
   ENDPOINTS,
   PharmacyShopSchema,
@@ -29,6 +30,13 @@ export const putPharmacyShop = (
   useRealApi
     ? apiRequest(shopRoutes.shop(unitId), { method: 'PUT', body, schema: PharmacyShopSchema })
     : mockPutShop(unitId, body);
+
+/** Demo mode only: demo categories, products and stock, and a shop ready to order from. */
+export const seedPharmacyStock = (unitId: string) =>
+  apiRequest(shopRoutes.seedStock(unitId), {
+    method: 'POST',
+    schema: z.object({ categories: z.number(), products: z.number() }),
+  });
 
 export const setPharmacyOpen = (unitId: string, isOpen: boolean): Promise<PharmacyShop> =>
   useRealApi

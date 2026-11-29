@@ -8,6 +8,7 @@ import { PharmacyProductsController } from './pharmacy-products.controller';
 import { PharmacyProductsService } from './pharmacy-products.service';
 import { PharmacyStockController } from './pharmacy-stock.controller';
 import { PharmacyStockService } from './pharmacy-stock.service';
+import { PharmacyDevSeedService } from './pharmacy-dev-seed.service';
 import { PharmacyShopController } from './pharmacy-shop.controller';
 import { PharmacyShopService } from './pharmacy-shop.service';
 
@@ -24,6 +25,7 @@ import { PharmacyShopService } from './pharmacy-shop.service';
   ],
   providers: [
     PharmacyShopService,
+    PharmacyDevSeedService,
     PharmacyCategoriesService,
     PharmacyProductsService,
     PharmacyStockService,

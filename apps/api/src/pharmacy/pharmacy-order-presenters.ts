@@ -1,4 +1,5 @@
 import {
+  PHARMACY_PICKUP_CODE_ATTEMPTS,
   PHARMACY_SHOP_RESPONSE_MINUTES,
   hasPermission,
   isPharmacySettlementEligible,
@@ -9,7 +10,7 @@ import {
   type Workspace,
 } from '@doqto/shared';
 import type { PharmacyOrderDocument } from './pharmacy-order.schema';
-import { toPatientOrder } from './pharmacy-orders.service';
+import { pickupBy, toPatientOrder } from './pharmacy-orders.service';
 
 type Stamped = { createdAt: Date; updatedAt: Date };
 const stamps = (o: PharmacyOrderDocument) => o as unknown as Stamped;
@@ -21,8 +22,8 @@ const PERMISSION_OF_MOVE: Partial<Record<PharmacyOrderStatus, string>> = {
   packed: 'orders',
   cancelled: 'orders',
   dispatched: 'dispatch',
-  ready_for_pickup: 'dispatch',
-  picked_up: 'dispatch',
+  ready_for_pickup: 'orders',
+  picked_up: 'orders',
 };
 
 /** When the shop must answer a paid, waiting order by; `null` once it has answered. */
@@ -41,10 +42,18 @@ export function shopActions(
     // Nothing is packed while the patient is deciding about unavailable items (PH-51).
     if (to === 'packed' && o.partialFill?.status === 'awaiting_patient') return false;
     if (to === 'dispatched' && o.fulfilment !== 'delivery') return false;
+    if (to === 'picked_up' && o.fulfilment !== 'pickup') return false;
     if (to === 'ready_for_pickup' && o.fulfilment !== 'pickup') return false;
     const need = PERMISSION_OF_MOVE[to];
     return need === undefined || hasPermission(member, need);
   });
+}
+
+/** Wrong pickup codes left before the order locks (`ready_for_pickup` only), else `null`. */
+export function pickupAttemptsLeft(o: PharmacyOrderDocument): number | null {
+  if (o.status !== 'ready_for_pickup') return null;
+  if (o.otpLockedAt) return 0;
+  return Math.max(0, PHARMACY_PICKUP_CODE_ATTEMPTS - (o.otpAttempts ?? 0));
 }
 
 /**
@@ -66,6 +75,7 @@ export function toShopOrder(
     items: patient.items,
     bill: patient.bill,
     payment: patient.payment,
+    cod: patient.cod,
     note: patient.note,
     reason: patient.reason,
     statusHistory: patient.statusHistory,
@@ -79,6 +89,9 @@ export function toShopOrder(
     respondBy: respondBy(o),
     actions: shopActions(o, member),
     settlementEligible: isPharmacySettlementEligible(o.status),
+    pickupAttemptsLeft: pickupAttemptsLeft(o),
+    pickupLocked: o.status === 'ready_for_pickup' ? Boolean(o.otpLockedAt) : false,
+    pickupBy: pickupBy(o),
   };
 }
 
@@ -90,6 +103,7 @@ export function toShopOrderRow(
     id: o._id.toHexString(),
     number: o.number,
     status: o.status,
+    fulfilment: o.fulfilment,
     patientName,
     itemCount: o.items.reduce((n, i) => n + i.qty, 0),
     totalPaise: o.bill.totalPaise,

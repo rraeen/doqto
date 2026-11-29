@@ -1,4 +1,4 @@
-import { ACCOUNT_STATUSES } from '@doqto/shared';
+import { ACCOUNT_STATUSES, PLATFORM_ROLES } from '@doqto/shared';
 import { Prop, Schema, SchemaFactory } from '@nestjs/mongoose';
 import { HydratedDocument, Types } from 'mongoose';
 
@@ -25,6 +25,8 @@ export class Account {
   @Prop() lastLoginAt?: Date;
   /** Set by hand for members of the Doqto team (`admin:create`). Never settable through sign-up. */
   @Prop({ type: String, enum: ['admin'] }) platformRole?: 'admin';
+  /** Team roles (see PLATFORM_ROLES). The legacy platformRole 'admin' counts as super_admin. */
+  @Prop({ type: [String], enum: PLATFORM_ROLES, default: undefined }) platformRoles?: string[];
   /** Staff only: lower-cased login name the owner chose. Owners sign in with a phone or email. */
   @Prop() username?: string;
   /** Staff only: the owner set a temporary password, so the person must pick their own first. */

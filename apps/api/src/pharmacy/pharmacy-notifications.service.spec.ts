@@ -142,6 +142,12 @@ describe('PharmacyNotificationsService (PH-54)', () => {
     await t.service.onOrderChange('accepted', order({ status: 'packed' }));
     await t.service.onOrderChange('dispatched', order({ status: 'out_for_delivery' }));
     await t.service.onOrderChange('out_for_delivery', order({ status: 'delivered' }));
+    // Pickup (PH-102): no "waiting for Doqto delivery" on packing; ready sends order and shop only.
+    await t.service.onOrderChange('accepted', order({ status: 'packed', fulfilment: 'pickup' }));
+    await t.service.onOrderChange(
+      'packed',
+      order({ status: 'ready_for_pickup', fulfilment: 'pickup' }),
+    );
     const got = t.sent.map((n) => [n.template, params(n)]);
     expect(got).toEqual([
       ['pharmacy_order_accepted', ['PH-20261128-4821', 'Sharma Medical Store']],
@@ -149,6 +155,7 @@ describe('PharmacyNotificationsService (PH-54)', () => {
       ['pharmacy_order_packed', ['PH-20261128-4821', 'Sharma Medical Store']],
       ['pharmacy_order_out_for_delivery', ['PH-20261128-4821']],
       ['pharmacy_order_delivered', ['PH-20261128-4821', 'Sharma Medical Store']],
+      ['pharmacy_order_ready_for_pickup', ['PH-20261128-4821', 'Sharma Medical Store']],
     ]);
   });
 

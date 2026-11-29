@@ -325,6 +325,11 @@ export function PharmacyOrdersPanel({
                         <StatusChip tone={STATUS_TONE[r.status]}>
                           {m(statusKey(r.status))}
                         </StatusChip>
+                        {r.fulfilment === 'pickup' && (
+                          <StatusChip tone="info" className="ml-1">
+                            {m('pickupBadge')}
+                          </StatusChip>
+                        )}
                       </td>
                       <td className="py-3 text-sm">
                         {r.status === 'placed' ? (

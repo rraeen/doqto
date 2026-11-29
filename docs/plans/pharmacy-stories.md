@@ -20,7 +20,7 @@ D1 one shop per cart, D2 shop-owned products, D5 commission per shop with a 0% d
 | PH-64 | Commission is per shop, **default 0%**, history kept. |
 | PH-13, PH-18 (built) | `codEnabled` and pickup settings exist; keep them but treat COD as unavailable to patients until decided. |
 
-Open for the owner: cash on delivery, shop pickup, who sets and receives the delivery fee (see the plan, section 4).
+**Round 2 decisions (2026-11-29), new stories PH-100 to PH-102:** PH-100 distance-based delivery fee set by admin; PH-101 cash on delivery collected by Doqto staff (cash reconciliation screen, settlement after deposit); PH-102 shop pickup (ready and picked-up with a pickup code, auto-cancel after the pickup window). They replace the earlier "COD off" and "pickup pending" notes in the table above.
 
 ## 1. Lanes and what each lane owns
 

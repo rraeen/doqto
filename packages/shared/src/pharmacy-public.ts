@@ -17,6 +17,7 @@ import {
   pageSchema,
 } from './common';
 import { NEAR_MESSAGE, parseNear } from './doctors';
+import { PharmacyCartDeliverySchema } from './pharmacy-delivery-fee';
 import {
   PharmacyGstPercentSchema,
   PharmacyHoursSchema,
@@ -262,6 +263,8 @@ export const PHARMACY_CART_BLOCKERS = [
   'below_minimum',
   'shop_closed',
   'delivery_off',
+  /** PH-100: the chosen address is beyond the maximum delivery distance. */
+  'outside_radius',
 ] as const;
 export const PharmacyCartBlockerSchema = z.enum(PHARMACY_CART_BLOCKERS);
 export type PharmacyCartBlocker = z.infer<typeof PharmacyCartBlockerSchema>;
@@ -272,6 +275,8 @@ export const PharmacyCartShopSchema = z.object({
   open: z.boolean(),
   deliveryEnabled: z.boolean(),
   pickupEnabled: z.boolean(),
+  /** The shop takes cash on delivery (PH-101); absent counts as no. */
+  codEnabled: z.boolean().optional(),
 });
 export type PharmacyCartShop = z.infer<typeof PharmacyCartShopSchema>;
 
@@ -290,8 +295,10 @@ export const PharmacyCartSchema = z.object({
   /** The sum of `qty` over all lines (for the badge). */
   itemCount: z.number().int().nonnegative(),
   updatedAt: IsoDateTimeSchema.nullable(),
+  /** PH-100: the delivery distance, only when `?addressId=` was sent (absent or `null` otherwise). */
+  delivery: PharmacyCartDeliverySchema.nullable().optional(),
 });
-export type PharmacyCart = z.infer<typeof PharmacyCartSchema>;
+export type PharmacyCart =z.infer<typeof PharmacyCartSchema>;
 
 const qty = z.number().int().min(1).max(PHARMACY_CART_LINE_QTY_MAX);
 
@@ -336,7 +343,11 @@ export type PutPharmacyCartRequest = z.input<typeof PutPharmacyCartRequestSchema
 /** `GET /me/pharmacy-cart?fulfilment=` : the bill for a delivery (default) or a pickup. */
 export const PHARMACY_CART_FULFILMENTS = ['delivery', 'pickup'] as const;
 export const PharmacyCartQuerySchema = z
-  .object({ fulfilment: z.enum(PHARMACY_CART_FULFILMENTS).default('delivery') })
+  .object({
+    fulfilment: z.enum(PHARMACY_CART_FULFILMENTS).default('delivery'),
+    /** PH-100: a saved address; the server resolves the delivery fee by distance for it. */
+    addressId: ObjectIdSchema.optional(),
+  })
   .strict();
 export type PharmacyCartQuery = z.input<typeof PharmacyCartQuerySchema>;
 
@@ -407,7 +418,10 @@ export function computePharmacyBill(
   lines: readonly PharmacyBillLineInput[],
   shop: PharmacyBillShopInput,
   fulfilment: 'delivery' | 'pickup' = 'delivery',
+  /** PH-100: the fee resolved by distance; replaces `shop.deliveryFeePaise` when given. */
+  deliveryFeeOverridePaise?: number,
 ): PharmacyBill {
+  const baseFeePaise = deliveryFeeOverridePaise ?? shop.deliveryFeePaise;
   const ok = lines.filter((l) => l.issue === null);
   const itemsPaise = ok.reduce((sum, l) => sum + l.pricePaise * l.qty, 0);
   const mrpTotalPaise = ok.reduce((sum, l) => sum + l.mrpPaise * l.qty, 0);
@@ -418,14 +432,14 @@ export function computePharmacyBill(
   const offer = shop.freeDeliveryAbovePaise;
   const free = offer !== null && itemsPaise > 0 && itemsPaise >= offer;
   const delivers = fulfilment === 'delivery' && itemsPaise > 0;
-  const deliveryFeePaise = delivers && !free ? shop.deliveryFeePaise : 0;
+  const deliveryFeePaise = delivers && !free ? baseFeePaise : 0;
   return {
     itemsPaise,
     deliveryFeePaise,
     gstIncludedPaise,
     totalPaise: itemsPaise + deliveryFeePaise,
     mrpTotalPaise,
-    freeDeliveryApplied: delivers && free && shop.deliveryFeePaise > 0,
+    freeDeliveryApplied: delivers && free && baseFeePaise > 0,
     amountToFreeDeliveryPaise:
       delivers && offer !== null && !free ? Math.max(0, offer - itemsPaise) : null,
     minOrderPaise: shop.minOrderPaise,

@@ -12,6 +12,7 @@ import {
 } from '@doqto/shared';
 import { Model, Types } from 'mongoose';
 import { AppException } from '../common/http/app-exception';
+import { OWNER_DELETABLE, UnitRemovalService } from './unit-removal.service';
 import {
   Membership,
   Organization,
@@ -60,6 +61,7 @@ export class WorkspacesService {
     @InjectModel(Organization.name) private readonly organizations: Model<Organization>,
     @InjectModel(Unit.name) private readonly units: Model<Unit>,
     @InjectModel(Membership.name) private readonly memberships: Model<Membership>,
+    private readonly removal: UnitRemovalService,
   ) {}
 
   /** A new organization owned by `account`. It has no services until the owner sets them up. */
@@ -116,7 +118,7 @@ export class WorkspacesService {
   /**
    * Applies for one or more services at once, each with its form. Every form is checked first and
    * nothing is saved unless all pass. A service that was saved but never submitted, or that Doqto
-   * sent back for changes, is updated and submitted again; one already under review or approved
+   * sent back for changes or rejected, is updated and submitted again; one already under review or approved
    * is refused. The services stay `pending` until Doqto approves them.
    */
   async apply(
@@ -147,7 +149,7 @@ export class WorkspacesService {
 
     const existing = await this.units.find({ organizationId: org._id }).exec();
     const byKind = new Map(existing.map((u) => [u.kind, u]));
-    const open: UnitStatus[] = ['draft', 'changes_requested'];
+    const open: UnitStatus[] = ['draft', 'changes_requested', 'rejected'];
     for (const { kind } of checked) {
       const unit = byKind.get(kind);
       if (unit && !open.includes(unit.status)) {
@@ -173,6 +175,20 @@ export class WorkspacesService {
       }
     }
     return this.list(owner);
+  }
+
+  /**
+   * The owner withdraws a service that is not live: saved but never sent, sent back, or rejected.
+   * Staff and the owner of other services are untouched. A live (approved) service cannot be
+   * deleted here, and neither can one that is under review.
+   */
+  async remove(accountId: string, unitId: string): Promise<{ deleted: true }> {
+    const workspace = await this.open(accountId, unitId);
+    requireOwner(workspace);
+    const unit = await this.units.findById(unitId).exec();
+    if (!unit) throw AppException.notFound('Service not found');
+    await this.removal.remove({ id: accountId }, unit, OWNER_DELETABLE, 'owner');
+    return { deleted: true };
   }
 
   private async addUnit(

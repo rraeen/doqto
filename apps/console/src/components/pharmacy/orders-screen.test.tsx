@@ -124,6 +124,26 @@ describe('orders inbox', () => {
   });
 });
 
+describe('pickup orders (PH-102)', () => {
+  it('shows the Pickup badge, takes the code, counts wrong ones and marks it picked up', async () => {
+    setup(panel());
+    fireEvent.click(await screen.findByRole('button', { name: 'Open order PH-20261127-4816' }));
+    expect(await screen.findByText('Pickup order: no delivery address.')).toBeTruthy();
+    expect(screen.getAllByText('Pickup').length).toBeGreaterThan(0);
+    expect(screen.queryByRole('button', { name: 'Ready for Doqto delivery' })).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Mark picked up' }));
+    const dialog = await screen.findByRole('dialog');
+    expect(within(dialog).getByText('Tries left: 5')).toBeTruthy();
+    const input = within(dialog).getByLabelText('Pickup code');
+    fireEvent.change(input, { target: { value: '111111' } });
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Mark picked up' }));
+    expect(await within(dialog).findByText('That code is not right. Tries left: 4.')).toBeTruthy();
+    fireEvent.change(within(dialog).getByLabelText('Pickup code'), { target: { value: '482913' } });
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Mark picked up' }));
+    expect(await screen.findByText('Order picked up. Thank you.')).toBeTruthy();
+  });
+});
+
 describe('order detail and actions', () => {
   async function open(number: string) {
     await screen.findByText(number);
@@ -228,28 +248,46 @@ describe('order detail and actions', () => {
 });
 
 describe('dispatch board', () => {
-  it('has three columns and only pack and hand over', async () => {
+  it('has pack, hand over, Doqto delivery and pickup columns', async () => {
     setup((c) => <PharmacyDispatchBoard unitId={unit} rights={all} client={c} pollMs={60_000} />);
-    expect(await screen.findByRole('region', { name: 'To pack (2)' })).toBeTruthy();
-    expect(screen.getByRole('region', { name: 'Ready to hand over (1)' })).toBeTruthy();
+    expect(await screen.findByRole('region', { name: 'To pack (3)' })).toBeTruthy();
+    const handOver = await screen.findByRole('region', { name: 'Ready to hand over (2)' });
     expect(screen.getByRole('region', { name: 'With Doqto delivery (1)' })).toBeTruthy();
+    expect(screen.getByRole('region', { name: 'Ready for pickup (1)' })).toBeTruthy();
     expect(document.body.textContent).not.toMatch(/rider|assign|code/i);
+    // A pickup order is marked ready for pickup, a delivery order is handed to Doqto: one button each.
+    expect(within(handOver).getAllByText('Pickup')).toHaveLength(1);
+    expect(
+      within(handOver).getAllByRole('button', { name: 'Ready for Doqto delivery' }),
+    ).toHaveLength(1);
+    expect(within(handOver).getAllByRole('button', { name: 'Mark ready for pickup' })).toHaveLength(
+      1,
+    );
     fireEvent.click(
-      within(screen.getByRole('region', { name: 'Ready to hand over (1)' })).getByRole('button', {
+      within(handOver).getByRole('button', {
         name: 'Ready for Doqto delivery',
       }),
     );
     expect(await screen.findByText('Order handed over to Doqto delivery.')).toBeTruthy();
     expect(await screen.findByRole('region', { name: 'With Doqto delivery (2)' })).toBeTruthy();
+    fireEvent.click(
+      within(await screen.findByRole('region', { name: 'Ready to hand over (1)' })).getByRole(
+        'button',
+        { name: 'Mark ready for pickup' },
+      ),
+    );
+    expect(await screen.findByRole('region', { name: 'Ready for pickup (2)' })).toBeTruthy();
   });
 
   it('hides the hand over button from a role without dispatch', async () => {
     setup((c) => (
       <PharmacyDispatchBoard unitId={unit} rights={ordersOnly} client={c} pollMs={60_000} />
     ));
-    await screen.findByRole('region', { name: 'To pack (2)' });
+    await screen.findByRole('region', { name: 'To pack (3)' });
     expect(screen.queryByRole('button', { name: 'Ready for Doqto delivery' })).toBeNull();
-    expect(screen.getAllByRole('button', { name: 'Mark packed' }).length).toBe(2);
+    expect(screen.getAllByRole('button', { name: 'Mark packed' }).length).toBe(3);
+    // Marking a pickup order ready needs only orders, not dispatch.
+    expect(screen.getAllByRole('button', { name: 'Mark ready for pickup' }).length).toBe(1);
   });
 });
 

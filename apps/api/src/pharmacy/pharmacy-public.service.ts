@@ -7,7 +7,8 @@ import {
   type PharmacyShopCard,
   type PharmacyShopPage,
 } from '@doqto/shared';
-import { Injectable } from '@nestjs/common';
+import { Injectable, Optional } from '@nestjs/common';
+import { PharmacyDeliveryFeeService } from './pharmacy-delivery-fee.service';
 import { InjectModel } from '@nestjs/mongoose';
 import { Model, Types } from 'mongoose';
 import { AppException } from '../common/http/app-exception';
@@ -70,7 +71,14 @@ export function deliversTo(
 /** The public view of a shop. Never `isListed`, `isDemo` or `commissionPercent`. */
 export function toShopCard(
   shop: PharmacyShopDocument,
-  opts: { now: Date; distanceKm: number | null; pincode?: string; hasNear: boolean },
+  opts: {
+    now: Date;
+    distanceKm: number | null;
+    pincode?: string;
+    hasNear: boolean;
+    /** PH-100: the platform's first-slab fee ("from"); the shop's own fee is no longer used. */
+    fromFeePaise?: number;
+  },
 ): PharmacyShopCard {
   const state = hoursState(shop.hours, opts.now);
   const open = shop.isOpen && state.withinHours;
@@ -87,7 +95,7 @@ export function toShopCard(
     distanceKm: opts.distanceKm === null ? null : oneDecimal(opts.distanceKm),
     deliveryEnabled: shop.delivery.enabled,
     pickupEnabled: shop.pickupEnabled,
-    deliveryFeePaise: shop.delivery.feePaise,
+    deliveryFeePaise: opts.fromFeePaise ?? shop.delivery.feePaise,
     freeDeliveryAbovePaise: shop.delivery.freeAbovePaise ?? null,
     minOrderPaise: shop.delivery.minOrderPaise,
     etaMinutes: Math.max(1, shop.delivery.etaMinutes),
@@ -102,6 +110,7 @@ export class PharmacyPublicService {
     @InjectModel(PharmacyShop.name) private readonly shops: Model<PharmacyShop>,
     @InjectModel(PharmacyProduct.name) private readonly products: Model<PharmacyProduct>,
     @InjectModel(PharmacyCategory.name) private readonly categories: Model<PharmacyCategory>,
+    @Optional() private readonly fees?: PharmacyDeliveryFeeService,
   ) {}
 
   async list(raw: unknown, now: Date = new Date()): Promise<Page<PharmacyShopCard>> {
@@ -110,6 +119,7 @@ export class PharmacyPublicService {
     const near = q.near ? parseNear(q.near) : null;
     const offset = decodeOffset(q.cursor);
 
+    const fromFeePaise = await this.fees?.fromFeePaise();
     const filter: Record<string, unknown> = { isListed: true };
     if (q.city) filter.city = new RegExp(`^${escapeRegex(q.city)}$`, 'i');
     if (q.q) {
@@ -133,7 +143,13 @@ export class PharmacyPublicService {
         const p = pin(shop);
         const distanceKm = near && p ? haversineKm(near, p) : null;
         return {
-          card: toShopCard(shop, { now, distanceKm, pincode: q.pincode, hasNear: near !== null }),
+          card: toShopCard(shop, {
+            now,
+            distanceKm,
+            pincode: q.pincode,
+            hasNear: near !== null,
+            fromFeePaise,
+          }),
           raw: distanceKm,
         };
       })
@@ -184,15 +200,20 @@ export class PharmacyPublicService {
 
     const p = shop.location?.coordinates;
     return {
-      ...toShopCard(shop, { now: new Date(), distanceKm: null, hasNear: false }),
+      ...toShopCard(shop, {
+        now: new Date(),
+        distanceKm: null,
+        hasNear: false,
+        fromFeePaise: await this.fees?.fromFeePaise(),
+      }),
       about: shop.about ?? null,
       addressLine: shop.addressLine,
       pincode: shop.pincode,
       phone: shop.phone || null,
       location: p?.length === 2 ? [p[0], p[1]] : null,
       hours: shop.hours.map((h) => ({ day: h.day, start: h.start, end: h.end })),
-      // Cash on delivery is off for patients until the owner decides (PH-00 open point).
-      codEnabled: false,
+      // Cash on delivery (PH-101): the real shop setting; checkout also needs delivery and the limit.
+      codEnabled: shop.codEnabled,
       drugLicenceNumber: shop.licence.number,
       categories,
     };

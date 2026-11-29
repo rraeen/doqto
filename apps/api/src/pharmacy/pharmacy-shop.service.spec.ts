@@ -92,7 +92,9 @@ function setup(opts: { ws?: Partial<Workspace>; member?: boolean; shop?: boolean
             ...opts.ws,
           }),
   } as unknown as WorkspacesService;
-  const service = new PharmacyShopService(shops as never, workspaces);
+  const service = new PharmacyShopService(shops as never, workspaces, {
+    updateOne: () => ({ exec: async () => ({}) }),
+  } as never);
   return { service, calls };
 }
 
@@ -149,7 +151,7 @@ describe('PharmacyShopService', () => {
       codEnabled: false,
     };
     const renamed = { ...same, name: 'New Name' };
-    const cheaper = { ...same, delivery: { ...same.delivery, feePaise: 100 } };
+    const cheaper = { ...same, delivery: { ...same.delivery, etaMinutes: 10 } };
     // Unchanged parts pass; changing the other half is refused.
     await expect(setup(profileOnly).service.put('acc', unitId, renamed)).resolves.toMatchObject({
       name: 'New Name',
@@ -180,7 +182,10 @@ describe('PharmacyShopService', () => {
     const { service, calls } = setup();
     const saved = await service.put('acc', unitId, validBody());
     expect(saved.name).toBe('New Name');
-    expect(saved.delivery.feePaise).toBe(2000);
+    // PH-100: the fee is set by Doqto by distance; the sent 2000 is ignored, the stored 3000 stays.
+    expect(saved.delivery.feePaise).toBe(3000);
+    const update = calls[0]![1] as { $set: { delivery: { feePaise: number } } };
+    expect(update.$set.delivery.feePaise).toBe(3000);
     expect(calls).toHaveLength(1);
   });
 

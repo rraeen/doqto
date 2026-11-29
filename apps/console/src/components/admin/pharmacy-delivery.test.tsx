@@ -11,6 +11,7 @@ vi.mock('@/i18n/admin', () => ({
   useT: () => (key: string, params?: Record<string, unknown>) =>
     params ? `${key} ${JSON.stringify(params)}` : key,
 }));
+vi.mock('@/i18n/provider', () => ({ useI18n: () => ({ locale: 'en' }) }));
 vi.mock('next/link', () => ({
   default: ({ href, children, ...rest }: { href: string; children: React.ReactNode }) => (
     <a href={href} {...rest}>
@@ -22,7 +23,7 @@ vi.mock('next/link', () => ({
 const NOW = new Date(2026, 10, 28, 12, 0, 0);
 const oid = (n: number) => (n + 0x7000).toString(16).padStart(24, '0');
 // The mock's seed, in order: 1 unpaid, 2 new, 3 accepted, 4 packed, 5 to 8 handed over (5 oldest),
-// 9 on the way, 10 on the way with a locked code, 11 delivered today, 12 delivered earlier, 13 cancelled.
+// 9 on the way, 10 on the way with a locked code, 11 delivered today, 12 delivered earlier, 13 cancelled, 14 cash on delivery on the way.
 const ID = {
   unpaid: oid(1),
   placed: oid(2),
@@ -35,6 +36,7 @@ const ID = {
   deliveredToday: oid(11),
   deliveredOld: oid(12),
   cancelled: oid(13),
+  cod: oid(14),
 };
 
 afterEach(cleanup);
@@ -82,7 +84,7 @@ describe('the delivery queue', () => {
     await screen.findByText(numberOf(5));
     fireEvent.click(screen.getByRole('tab', { name: 'pharmacyDelivery.tabOnway' }));
     await screen.findByText(numberOf(9));
-    expect(names().length).toBe(2);
+    expect(names().length).toBe(3);
 
     fireEvent.click(screen.getByRole('tab', { name: 'pharmacyDelivery.tabDelivered' }));
     await screen.findByText(numberOf(11));
@@ -99,7 +101,7 @@ describe('the delivery queue', () => {
     fireEvent.click(screen.getByRole('tab', { name: 'pharmacyDelivery.tabAll' }));
     await screen.findByText(numberOf(1));
     expect(screen.getByText('pharmacyDelivery.notPaid')).toBeTruthy();
-    expect(names().length).toBe(13);
+    expect(names().length).toBe(14);
     fireEvent.change(screen.getByLabelText('pharmacyDelivery.search'), {
       target: { value: '5101' },
     });
@@ -241,6 +243,25 @@ describe('an order, for the delivery staff', () => {
     expect(input.getAttribute('inputmode')).toBe('numeric');
   });
 
+  it('asks for the exact cash on a cash on delivery order before it delivers', async () => {
+    const client = setup(detail(ID.cod));
+    expect(await screen.findByTestId('collect-cash')).toBeTruthy();
+    const input = (await screen.findByLabelText(/pharmacyDelivery\.otpLabel/)) as HTMLInputElement;
+    const cash = screen.getByLabelText(/Cash collected/) as HTMLInputElement;
+    const spy = vi.spyOn(client, 'deliver');
+    fireEvent.change(input, { target: { value: '123456' } });
+    fireEvent.click(screen.getByRole('button', { name: 'pharmacyDelivery.deliver' }));
+    expect(await screen.findByText(/must be exactly/)).toBeTruthy();
+    expect(spy).not.toHaveBeenCalled();
+    const due = (await client.get(ID.cod)).cod!.amountDuePaise;
+    fireEvent.change(cash, { target: { value: String(due / 100) } });
+    fireEvent.change(input, { target: { value: '123456' } });
+    fireEvent.click(screen.getByRole('button', { name: 'pharmacyDelivery.deliver' }));
+    expect(await screen.findByText('pharmacyDelivery.deliveredDone')).toBeTruthy();
+    expect(spy).toHaveBeenCalledWith(ID.cod, '123456', due, undefined);
+    expect((await client.get(ID.cod)).cod!.cashStatus).toBe('collected');
+  });
+
   it('delivers with the right code, and the box is empty afterwards', async () => {
     const client = setup(detail(ID.onway));
     const input = (await screen.findByLabelText(/pharmacyDelivery\.otpLabel/)) as HTMLInputElement;
@@ -253,6 +274,66 @@ describe('an order, for the delivery staff', () => {
     expect(screen.queryAllByRole('button').map((b) => b.textContent)).toEqual(
       ['pharmacyDelivery.back'].slice(1),
     );
+  });
+
+  it('has optional handover inputs; delivering works with them empty (DL-01)', async () => {
+    const client = setup(detail(ID.onway));
+    const spy = vi.spyOn(client, 'deliver');
+    expect(await screen.findByLabelText(/pharmacyDelivery\.receivedByLabel/)).toBeTruthy();
+    expect(screen.getByLabelText(/pharmacyDelivery\.relationLabel/)).toBeTruthy();
+    expect(screen.getByLabelText(/pharmacyDelivery\.handoverNoteLabel/)).toBeTruthy();
+    const input = screen.getByLabelText(/pharmacyDelivery\.otpLabel/) as HTMLInputElement;
+    fireEvent.change(input, { target: { value: '123456' } });
+    fireEvent.click(screen.getByRole('button', { name: 'pharmacyDelivery.deliver' }));
+    expect(await screen.findByText('pharmacyDelivery.deliveredDone')).toBeTruthy();
+    expect(spy).toHaveBeenCalledWith(ID.onway, '123456', undefined, undefined);
+    expect((await client.get(ID.onway)).deliveredTo ?? null).toBeNull();
+  });
+
+  it('sends the handover to the client and shows it on the delivered order (DL-01)', async () => {
+    const client = setup(detail(ID.onway));
+    const spy = vi.spyOn(client, 'deliver');
+    fireEvent.change(await screen.findByLabelText(/pharmacyDelivery\.receivedByLabel/), {
+      target: { value: 'Ramesh' },
+    });
+    fireEvent.change(screen.getByLabelText(/pharmacyDelivery\.relationLabel/), {
+      target: { value: 'neighbour' },
+    });
+    fireEvent.change(screen.getByLabelText(/pharmacyDelivery\.handoverNoteLabel/), {
+      target: { value: 'Left with guard' },
+    });
+    fireEvent.change(screen.getByLabelText(/pharmacyDelivery\.otpLabel/), {
+      target: { value: '123456' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'pharmacyDelivery.deliver' }));
+    expect(await screen.findByText('pharmacyDelivery.deliveredDone')).toBeTruthy();
+    expect(spy).toHaveBeenCalledWith(ID.onway, '123456', undefined, {
+      receivedBy: 'Ramesh',
+      relation: 'neighbour',
+      note: 'Left with guard',
+    });
+    const box = await screen.findByTestId('handover');
+    expect(box.textContent).toContain('Ramesh');
+    expect(box.textContent).toContain('pharmacyDelivery.relation_neighbour');
+    expect(box.textContent).toContain('Left with guard');
+    expect(box.textContent).toContain('pharmacyDelivery.deliveredBy');
+    expect(box.textContent).toContain('Dev');
+    expect(box.textContent).toContain('pharmacyDelivery.deliveredAt');
+  });
+
+  it('blocks submit with an error when a phone number is typed in the handover (DL-01)', async () => {
+    const client = setup(detail(ID.onway));
+    const spy = vi.spyOn(client, 'deliver');
+    fireEvent.change(await screen.findByLabelText(/pharmacyDelivery\.receivedByLabel/), {
+      target: { value: 'call 98765 43210' },
+    });
+    fireEvent.change(screen.getByLabelText(/pharmacyDelivery\.otpLabel/), {
+      target: { value: '123456' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'pharmacyDelivery.deliver' }));
+    expect(await screen.findByText('pharmacyDelivery.handoverNoPhone')).toBeTruthy();
+    expect(spy).not.toHaveBeenCalled();
+    expect((await client.get(ID.onway)).status).toBe('out_for_delivery');
   });
 
   it('a wrong code shows the tries left, empties the box, and the fifth locks the order until it is unlocked', async () => {

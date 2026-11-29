@@ -15,6 +15,7 @@ import { AdminModule } from './admin/admin.module';
 import { AppointmentsModule } from './appointments/appointments.module';
 import { AuthModule } from './auth/auth.module';
 import { ConsoleAuthModule } from './console-auth/console-auth.module';
+import { ZonesModule } from './zones/zones.module';
 import { ClinicsModule } from './clinics/clinics.module';
 import { DoctorsModule } from './doctors/doctors.module';
 import { JobsModule } from './jobs/jobs.module';
@@ -26,6 +27,7 @@ import { FacilitiesModule } from './facilities/facilities.module';
 import { FavouritesModule } from './favourites/favourites.module';
 import { LabsModule } from './labs/labs.module';
 import { PharmacyAdminModule } from './pharmacy/pharmacy-admin.module';
+import { PharmacyDeliveryFeeModule } from './pharmacy/pharmacy-delivery-fee.module';
 import { PharmacyAddressesModule } from './pharmacy/pharmacy-addresses.module';
 import { PharmacyCasesModule } from './pharmacy/pharmacy-cases.module';
 import { PharmacyFulfilmentModule } from './pharmacy/pharmacy-fulfilment.module';
@@ -69,6 +71,7 @@ import { UsersModule } from './users/users.module';
     HealthModule,
     AuthModule,
     ConsoleAuthModule,
+    ZonesModule,
     UsersModule,
     DoctorsModule,
     ClinicsModule,
@@ -94,6 +97,7 @@ import { UsersModule } from './users/users.module';
     PharmacyFulfilmentModule,
     PharmacyCasesModule,
     PharmacyAdminModule,
+    PharmacyDeliveryFeeModule,
     FavouritesModule,
     FacilitiesModule,
     AccountModule,

@@ -1,5 +1,15 @@
 import type { PharmacyShop as PharmacyShopDto } from '@doqto/shared';
-import { Body, Controller, Get, Param, Put, UseGuards } from '@nestjs/common';
+import {
+  Body,
+  Controller,
+  Get,
+  HttpCode,
+  HttpStatus,
+  Param,
+  Post,
+  Put,
+  UseGuards,
+} from '@nestjs/common';
 import { ApiOkResponse, ApiTags } from '@nestjs/swagger';
 import { Public } from '../auth/decorators';
 import {
@@ -8,6 +18,7 @@ import {
   type ConsoleUser,
 } from '../console-auth/console-auth.guard';
 import { PharmacyEnabledGuard } from './pharmacy-enabled.guard';
+import { PharmacyDevSeedService } from './pharmacy-dev-seed.service';
 import { PharmacyShopService } from './pharmacy-shop.service';
 
 /**
@@ -19,7 +30,20 @@ import { PharmacyShopService } from './pharmacy-shop.service';
 @UseGuards(PharmacyEnabledGuard, ConsoleAuthGuard)
 @Controller('console/workspaces/:unitId/pharmacy/shop')
 export class PharmacyShopController {
-  constructor(private readonly shop: PharmacyShopService) {}
+  constructor(
+    private readonly shop: PharmacyShopService,
+    private readonly devSeed: PharmacyDevSeedService,
+  ) {}
+
+  /** Demo mode only: categories, products and stock, and a shop ready to order from. */
+  @Post('dev/seed-stock')
+  @HttpCode(HttpStatus.OK)
+  seedStock(
+    @CurrentConsoleUser() u: ConsoleUser,
+    @Param('unitId') unitId: string,
+  ): Promise<{ categories: number; products: number }> {
+    return this.devSeed.seedStock(u.id, unitId);
+  }
 
   @Get()
   @ApiOkResponse({

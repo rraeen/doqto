@@ -3,8 +3,10 @@ import { ConsoleAuthModule } from '../console-auth/console-auth.module';
 import { JobsModule } from '../jobs/jobs.module';
 import { NotificationsModule } from '../notifications/notifications.module';
 import { PharmacyAddressesModule } from './pharmacy-addresses.module';
+import { PharmacyDeliveryFeeModule } from './pharmacy-delivery-fee.module';
 import { PharmacyExpiryJobs } from './pharmacy-expiry-jobs.service';
 import { PharmacyExpiryService } from './pharmacy-expiry.service';
+import { PharmacyPickupExpiryJobs, PharmacyPickupExpiryService } from './pharmacy-pickup-expiry.service';
 import { PharmacyLedgerService } from './pharmacy-ledger.service';
 import { PharmacyNotificationsService } from './pharmacy-notifications.service';
 import { PharmacyOrderPaymentsController } from './pharmacy-order-payments.controller';
@@ -22,6 +24,7 @@ import { PharmacyShopModule } from './pharmacy-shop.module';
   imports: [
     ConsoleAuthModule,
     PharmacyAddressesModule,
+    PharmacyDeliveryFeeModule,
     PharmacyShopModule,
     JobsModule,
     NotificationsModule,
@@ -38,6 +41,8 @@ import { PharmacyShopModule } from './pharmacy-shop.module';
     PharmacyPaymentJobs,
     PharmacyExpiryService,
     PharmacyExpiryJobs,
+    PharmacyPickupExpiryService,
+    PharmacyPickupExpiryJobs,
     PharmacyLedgerService,
     PharmacyShopOrdersService,
     PharmacyNotificationsService,

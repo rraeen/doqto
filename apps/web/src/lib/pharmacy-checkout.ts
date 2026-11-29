@@ -25,7 +25,7 @@ import { payWithRazorpay } from './razorpay';
 
 /**
  * Checkout and payment for a pharmacy order (PH-48). Delivery only and online payment only (owner
- * decisions: Doqto staff deliver, pickup undecided, no cash on delivery). The server's bill is the
+ * decisions: Doqto staff deliver, pickup is paid online and collected at the shop). The server's bill is the
  * only bill: the client sends `expectedTotalPaise` for the server to compare, never a total.
  */
 
@@ -258,6 +258,8 @@ export function usePayPharmacyOrder() {
     }): Promise<PayResult> => {
       if (!enabledFlag()) throw new Error('Pharmacy is not enabled');
       const { order, payment } = input.response;
+      // Cash on delivery (PH-101) has nothing to pay online: the order is already placed.
+      if (!payment) return { kind: 'paid', order };
       if (payment.provider === 'razorpay' && payment.keyId) {
         let result;
         try {

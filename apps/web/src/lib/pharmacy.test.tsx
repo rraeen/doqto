@@ -174,8 +174,8 @@ describe('cart rules', () => {
     // Items 13500 is under the shop minimum of 15000, so checkout is blocked.
     expect(cart.bill).toMatchObject({
       itemsPaise: 13500,
-      deliveryFeePaise: 3000,
-      totalPaise: 16500,
+      deliveryFeePaise: 2000,
+      totalPaise: 15500,
     });
     expect(cart.bill.amountToMinimumPaise).toBe(1500);
     expect(cart.blockers).toEqual(['below_minimum']);

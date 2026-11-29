@@ -1,4 +1,6 @@
 import {
+  PHARMACY_PICKUP_CODE_ATTEMPTS,
+  PickedUpPharmacyOrderRequestSchema,
   PharmacyReasonRequestSchema,
   PharmacyShopOrderListQuerySchema,
   type PharmacyShopOrder,
@@ -47,7 +49,8 @@ export class PharmacyShopOrdersService {
     const offset = decodeOffset(q.cursor);
     const filter: FilterQuery<PharmacyOrder> = {
       unitId: new Types.ObjectId(unitId),
-      'payment.paidAt': { $ne: null },
+      // Paid orders, and cash on delivery orders (placed with no payment yet; PH-101).
+      $nor: [{ 'payment.method': 'online', 'payment.paidAt': null }],
     };
     if (q.status) filter.status = q.status;
     if (q.q) {
@@ -124,6 +127,99 @@ export class PharmacyShopOrdersService {
     });
   }
 
+  /** Packed to ready for pickup. Pickup orders only; the patient then shows the pickup code. */
+  ready(accountId: string, unitId: string, orderId: string): Promise<PharmacyShopOrder> {
+    return this.move(accountId, unitId, orderId, PHARMACY_NEED.ordersWrite, (o) => {
+      if (o.fulfilment !== 'pickup') {
+        throw new AppException(HttpStatus.CONFLICT, 'CONFLICT', 'This is a delivery order');
+      }
+      return this.ordersService.moveTo(o, 'ready_for_pickup', 'shop');
+    });
+  }
+
+  /**
+   * Ready for pickup to picked up, against the patient's pickup code. A wrong code is counted and
+   * the fifth locks the order (a locked order refuses even the right code).
+   */
+  async pickedUp(
+    accountId: string,
+    unitId: string,
+    orderId: string,
+    body: unknown,
+  ): Promise<PharmacyShopOrder> {
+    const { code } = zodCheck(PickedUpPharmacyOrderRequestSchema, body);
+    return this.move(accountId, unitId, orderId, PHARMACY_NEED.ordersWrite, async (o) => {
+      if (o.fulfilment !== 'pickup') {
+        throw new AppException(HttpStatus.CONFLICT, 'CONFLICT', 'This is a delivery order');
+      }
+      if (o.status !== 'ready_for_pickup') {
+        throw new AppException(
+          HttpStatus.CONFLICT,
+          'CONFLICT',
+          `This order is ${o.status.replace(/_/g, ' ')}, not ready for pickup`,
+        );
+      }
+      if (o.otpLockedAt || (o.otpAttempts ?? 0) >= PHARMACY_PICKUP_CODE_ATTEMPTS) {
+        throw this.codeLocked();
+      }
+      if (!this.ordersService.verifyDeliveryOtp(o, code)) throw await this.wrongCode(o);
+      return this.ordersService.moveTo(o, 'picked_up', 'shop', { where: { otpLockedAt: null } });
+    });
+  }
+
+  /** Counts a wrong code atomically; the fifth locks the order. Returns the error to throw. */
+  private async wrongCode(order: PharmacyOrderDocument): Promise<AppException> {
+    const counted = await this.orders
+      .findOneAndUpdate(
+        {
+          _id: order._id,
+          status: 'ready_for_pickup',
+          otpLockedAt: null,
+          otpAttempts: { $lt: PHARMACY_PICKUP_CODE_ATTEMPTS },
+        },
+        { $inc: { otpAttempts: 1 } },
+        { new: true },
+      )
+      .exec();
+    if (!counted) {
+      const fresh = await this.orders.findById(order._id).exec();
+      return fresh?.status === 'ready_for_pickup'
+        ? this.codeLocked()
+        : new AppException(
+            HttpStatus.CONFLICT,
+            'CONFLICT',
+            'This order changed. Refresh and try again.',
+          );
+    }
+    const left = PHARMACY_PICKUP_CODE_ATTEMPTS - counted.otpAttempts;
+    if (left > 0) {
+      return new AppException(
+        HttpStatus.BAD_REQUEST,
+        'OTP_INVALID',
+        'That pickup code is not right',
+        {
+          attemptsLeft: left,
+        },
+      );
+    }
+    await this.orders
+      .findOneAndUpdate(
+        { _id: order._id, otpLockedAt: null },
+        { $set: { otpLockedAt: new Date() } },
+      )
+      .exec();
+    return this.codeLocked();
+  }
+
+  private codeLocked(): AppException {
+    return new AppException(
+      HttpStatus.BAD_REQUEST,
+      'OTP_LOCKED',
+      'Too many wrong pickup codes. Cancel the order or ask Doqto support.',
+      { attemptsLeft: 0 },
+    );
+  }
+
   /** Only from `accepted` (the table). The reason is shown to the patient; a paid order is refunded. */
   async cancel(
     accountId: string,
@@ -168,7 +264,7 @@ export class PharmacyShopOrdersService {
           .findOne({
             _id: new Types.ObjectId(orderId),
             unitId: new Types.ObjectId(unitId),
-            'payment.paidAt': { $ne: null },
+            $nor: [{ 'payment.method': 'online', 'payment.paidAt': null }],
           })
           .exec()
       : null;

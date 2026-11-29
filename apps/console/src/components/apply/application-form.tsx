@@ -42,7 +42,9 @@ function applicable(workspaces: readonly Workspace[]): WorkspaceType[] {
   const byKind = new Map(workspaces.map((w) => [w.kind, w]));
   return WORKSPACE_TYPES.filter((k) => {
     const w = byKind.get(k);
-    return !w || w.status === 'draft' || w.status === 'changes_requested';
+    return (
+      !w || w.status === 'draft' || w.status === 'changes_requested' || w.status === 'rejected'
+    );
   });
 }
 
@@ -110,8 +112,9 @@ export function ApplicationForm() {
 
   // A service sent back for changes comes with the answers already given.
   const sentBack =
-    account?.workspaces.filter((w) => w.status === 'changes_requested' || w.status === 'draft') ??
-    [];
+    account?.workspaces.filter(
+      (w) => w.status === 'changes_requested' || w.status === 'draft' || w.status === 'rejected',
+    ) ?? [];
   const sentBackKey = sentBack.map((w) => w.id).join(',');
   useEffect(() => {
     let live = true;
@@ -131,8 +134,9 @@ export function ApplicationForm() {
   }, [sentBackKey]);
 
   const sentBackNote = (kind: WorkspaceType) =>
-    sentBack.find((w) => w.kind === kind && w.status === 'changes_requested')?.reviewNote ??
-    undefined;
+    sentBack.find(
+      (w) => w.kind === kind && (w.status === 'changes_requested' || w.status === 'rejected'),
+    )?.reviewNote ?? undefined;
 
   const submit = useMutation({
     mutationFn: () =>

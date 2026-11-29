@@ -7,6 +7,7 @@ import {
   ENDPOINTS,
   ERROR_CODES,
   IDEMPOTENCY_KEY_REGEX,
+  PHARMACY_COD_MAX_PAISE,
   PHARMACY_ENABLED_PAYMENT_METHODS,
   PHARMACY_ORDER_ACTORS,
   PHARMACY_ORDER_STATUSES,
@@ -52,6 +53,7 @@ const ALLOWED: readonly [PharmacyOrderStatus, PharmacyOrderStatus, PharmacyOrder
   ['ready_for_pickup', 'picked_up', 'shop'],
   ['ready_for_pickup', 'cancelled', 'shop'],
   ['ready_for_pickup', 'cancelled', 'doqto_delivery'],
+  ['ready_for_pickup', 'cancelled', 'system'],
 ];
 
 describe('pharmacy order status table (PH-40)', () => {
@@ -129,7 +131,7 @@ describe('pharmacy order status table (PH-40)', () => {
 
   it('counts an order for settlement only once delivered, and gives stock back on rejection, cancel and expiry', () => {
     for (const s of PHARMACY_ORDER_STATUSES) {
-      expect(isPharmacySettlementEligible(s)).toBe(s === 'delivered');
+      expect(isPharmacySettlementEligible(s)).toBe(s === 'delivered' || s === 'picked_up');
       expect(pharmacyStatusReleasesOrder(s)).toBe(['rejected', 'cancelled', 'expired'].includes(s));
     }
   });
@@ -158,6 +160,15 @@ describe('pharmacy checkout and addresses (PH-40)', () => {
         addressId: undefined,
       }).success,
     ).toBe(true);
+    // Pickup is paid online only.
+    expect(
+      CreatePharmacyOrderRequestSchema.safeParse({
+        ...delivery,
+        fulfilment: 'pickup',
+        addressId: undefined,
+        paymentMethod: 'cod',
+      }).success,
+    ).toBe(false);
   });
 
   it('rejects client totals other than the expected one, bad phones, long notes and unknown keys', () => {
@@ -172,13 +183,14 @@ describe('pharmacy checkout and addresses (PH-40)', () => {
     }
   });
 
-  it('reserves cash on delivery in the type but leaves it off', () => {
+  it('accepts cash on delivery at checkout (PH-101)', () => {
     expect(
       CreatePharmacyOrderRequestSchema.safeParse({ ...delivery, paymentMethod: 'cod' }).success,
     ).toBe(true);
-    expect(PHARMACY_ENABLED_PAYMENT_METHODS).toEqual(['online']);
+    expect(PHARMACY_ENABLED_PAYMENT_METHODS).toEqual(['online', 'cod']);
     expect(isPharmacyPaymentMethodEnabled('online')).toBe(true);
-    expect(isPharmacyPaymentMethodEnabled('cod')).toBe(false);
+    expect(isPharmacyPaymentMethodEnabled('cod')).toBe(true);
+    expect(PHARMACY_COD_MAX_PAISE).toBe(200000);
   });
 
   it('checks idempotency keys, reasons and the delivery code', () => {

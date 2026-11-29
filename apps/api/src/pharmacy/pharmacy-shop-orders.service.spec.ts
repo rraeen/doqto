@@ -130,6 +130,8 @@ const routes: Record<string, (s: PharmacyShopOrdersService) => Promise<unknown>>
   pack: (s) => s.pack('a', unitId, orderId),
   cancel: (s) => s.cancel('a', unitId, orderId, reasonBody),
   dispatch: (s) => s.dispatch('a', unitId, orderId),
+  ready: (s) => s.ready('a', unitId, orderId),
+  pickedUp: (s) => s.pickedUp('a', unitId, orderId, { code: '123456' }),
 };
 const allowed: Record<Role, readonly string[]> = {
   owner: Object.keys(routes),
@@ -190,6 +192,7 @@ describe('what the shop sees of an order (PH-46)', () => {
         'partialFill',
         'address',
         'bill',
+        'cod',
         'fulfilment',
         'id',
         'items',
@@ -198,6 +201,9 @@ describe('what the shop sees of an order (PH-46)', () => {
         'patientName',
         'patientPhone',
         'payment',
+        'pickupAttemptsLeft',
+        'pickupBy',
+        'pickupLocked',
         'placedAt',
         'reason',
         'respondBy',
@@ -226,6 +232,7 @@ describe('what the shop sees of an order (PH-46)', () => {
     }
     expect(Object.keys(toShopOrderRow(storedOrder(), 'Asha Rao')).sort()).toEqual(
       [
+        'fulfilment',
         'id',
         'itemCount',
         'number',
@@ -267,6 +274,15 @@ describe('what the shop sees of an order (PH-46)', () => {
     expect(
       shopActions(storedOrder({ status: 'packed', fulfilment: 'pickup' }), member('owner')),
     ).toEqual(['ready_for_pickup']);
+    expect(
+      shopActions(storedOrder({ status: 'packed', fulfilment: 'pickup' }), member('pharmacist')),
+    ).toEqual(['ready_for_pickup']);
+    expect(
+      shopActions(
+        storedOrder({ status: 'ready_for_pickup', fulfilment: 'pickup' }),
+        member('pharmacist'),
+      ),
+    ).toEqual(['cancelled', 'picked_up']);
     expect(shopActions(storedOrder({ status: 'dispatched' }), member('owner'))).toEqual([]);
   });
 });

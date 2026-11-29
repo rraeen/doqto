@@ -76,6 +76,9 @@ export const shopEn = {
     radiusKm: 'Radius (km)',
     radiusHint: 'Up to 50 km. Needs the map pin in your profile.',
     fee: 'Delivery fee (Rs)',
+    feeSetByDoqto: 'Set by Doqto by distance',
+    feeSetByDoqtoHint:
+      'Doqto delivers your orders and sets one delivery fee for all pharmacies, by distance. You still set free delivery above and the minimum order.',
     freeAbove: 'Free delivery above (Rs)',
     freeAboveHint: 'Leave empty if delivery is never free.',
     minOrder: 'Minimum order (Rs)',
@@ -183,6 +186,9 @@ export const shopHi: Catalogue = {
     radiusKm: 'रेडियस (किमी)',
     radiusHint: '50 किमी तक। इसके लिए प्रोफ़ाइल में नक़्शे का पिन चाहिए।',
     fee: 'डिलीवरी शुल्क (रु)',
+    feeSetByDoqto: 'Doqto तय करता है, दूरी के हिसाब से',
+    feeSetByDoqtoHint:
+      'आपके ऑर्डर Doqto पहुँचाता है और सभी फ़ार्मेसी के लिए दूरी के हिसाब से एक ही डिलीवरी शुल्क तय करता है। इससे ऊपर मुफ़्त डिलीवरी और न्यूनतम ऑर्डर आप ही तय करते हैं।',
     freeAbove: 'इससे ऊपर डिलीवरी मुफ़्त (रु)',
     freeAboveHint: 'डिलीवरी कभी मुफ़्त न हो तो खाली छोड़ें।',
     minOrder: 'न्यूनतम ऑर्डर (रु)',

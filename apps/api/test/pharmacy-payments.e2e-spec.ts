@@ -111,7 +111,7 @@ describe('pharmacy order payment', () => {
           .expect(201)
       ).body,
     );
-    return { s, order: res.order, gatewayOrderId: res.payment.orderId };
+    return { s, order: res.order, gatewayOrderId: res.payment!.orderId };
   }
   const capture = (gatewayOrderId: string, amountPaise = 4000) =>
     provider.simulatePayment({ orderId: gatewayOrderId, amountPaise });
@@ -235,7 +235,7 @@ describe('pharmacy order payment', () => {
           .expect(200)
       ).body,
     );
-    expect(retried.payment.orderId).not.toBe(gatewayOrderId);
+    expect(retried.payment!.orderId).not.toBe(gatewayOrderId);
     expect(retried.order.payment.status).toBe('pending');
     // Retrying again while the new attempt is open gives the same gateway order.
     const same = CreatePharmacyOrderResponseSchema.parse(
@@ -246,7 +246,7 @@ describe('pharmacy order payment', () => {
           .expect(200)
       ).body,
     );
-    expect(same.payment.orderId).toBe(retried.payment.orderId);
+    expect(same.payment!.orderId).toBe(retried.payment!.orderId);
 
     // The patient pays the first attempt after all: still this order.
     await webhooks.process(capture(gatewayOrderId).webhook);

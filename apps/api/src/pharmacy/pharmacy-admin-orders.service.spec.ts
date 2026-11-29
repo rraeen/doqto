@@ -210,6 +210,70 @@ describe('PharmacyAdminOrdersService delivery (PH-50)', () => {
     expect(t.audits).toHaveLength(1);
   });
 
+  it('records handover on the delivery audit entry, with the rider first name (DL-02)', async () => {
+    const t = setup();
+    const done = await t.service.deliver(admin, t.id, {
+      otp: OTP,
+      receivedBy: 'Ramesh',
+      relation: 'neighbour',
+    });
+    expect(done.deliveredTo).toEqual({ receivedBy: 'Ramesh', relation: 'neighbour' });
+    expect(done.deliveredByName).toBe('Dev');
+    expect(t.audits[0]).toMatchObject({
+      action: 'pharmacy.order_delivered',
+      after: {
+        deliveredTo: { receivedBy: 'Ramesh', relation: 'neighbour' },
+        deliveredByName: 'Dev',
+      },
+    });
+  });
+
+  it('stores who received the order when a handover is given, and returns it (DL-01)', async () => {
+    const t = setup();
+    const done = await t.service.deliver(admin, t.id, {
+      otp: OTP,
+      receivedBy: 'Ramesh',
+      relation: 'neighbour',
+      note: 'Left at the door',
+    });
+    const expected = { receivedBy: 'Ramesh', relation: 'neighbour', note: 'Left at the door' };
+    expect(t.row['deliveredTo']).toEqual(expected);
+    expect(done).toMatchObject({ status: 'delivered', deliveredTo: expected });
+  });
+
+  it('leaves deliveredTo empty when no handover is given (DL-01)', async () => {
+    const t = setup();
+    const done = await t.service.deliver(admin, t.id, { otp: OTP });
+    expect(t.row['deliveredTo']).toBeUndefined();
+    expect(done.deliveredTo).toBeNull();
+  });
+
+  it('does not store the handover on a wrong code (DL-01)', async () => {
+    const t = setup();
+    const e = await code(t.service.deliver(admin, t.id, { otp: WRONG, receivedBy: 'Ramesh' }));
+    expect(e).toMatchObject({ code: 'OTP_INVALID' });
+    expect(t.row['deliveredTo']).toBeUndefined();
+    expect(t.row.status).toBe('out_for_delivery');
+  });
+
+  it('refuses a phone number in the handover text and leaves the order out for delivery (DL-01)', async () => {
+    const t = setup();
+    for (const body of [
+      { otp: OTP, receivedBy: 'call 98765 43210' },
+      { otp: OTP, note: '98765-43210' },
+      { otp: OTP, relation: 'friend' },
+      { otp: OTP, receivedBy: 'a'.repeat(81) },
+    ]) {
+      expect(await code(t.service.deliver(admin, t.id, body))).toMatchObject({
+        status: 400,
+        code: 'VALIDATION_FAILED',
+      });
+    }
+    expect(t.row.status).toBe('out_for_delivery');
+    expect(t.row.otpAttempts).toBe(0);
+    expect(t.row['deliveredTo']).toBeUndefined();
+  });
+
   it('delivers exactly once when two staff submit the right code together', async () => {
     const t = setup();
     const results = await Promise.allSettled([
@@ -366,6 +430,7 @@ describe('what Doqto staff see of an order (PH-50)', () => {
         'partialFill',
         'address',
         'bill',
+        'cod',
         'fulfilment',
         'id',
         'items',
@@ -375,6 +440,8 @@ describe('what Doqto staff see of an order (PH-50)', () => {
         'otpLocked',
         'dispatchedAt',
         'deliveredAt',
+        'deliveredByName',
+        'deliveredTo',
         'patientName',
         'patientPhone',
         'payment',

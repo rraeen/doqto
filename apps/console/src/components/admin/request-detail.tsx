@@ -15,10 +15,16 @@ import { isApiError } from '@doqto/api-client';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { ArrowLeft } from 'lucide-react';
 import Link from 'next/link';
+import { useRouter } from 'next/navigation';
 import { useState } from 'react';
 import { useI18n } from '@/i18n/admin';
 import { basePath } from '@/lib/admin-config';
-import { authErrorKey, decideApplication, getApplication } from '@/lib/admin-api';
+import {
+  authErrorKey,
+  decideApplication,
+  deleteApplication,
+  getApplication,
+} from '@/lib/admin-api';
 import { FORM_LABELS } from '@/lib/form-labels';
 import { unitStatusTone } from '@/lib/unit-status';
 import { formatWhen } from './requests-list';
@@ -46,6 +52,16 @@ export function RequestDetail({ id }: { id: string }) {
       await queryClient.invalidateQueries({ queryKey: ['admin', 'applications'] });
       setMode(undefined);
       setNote('');
+    },
+  });
+
+  const router = useRouter();
+  const remove = useMutation({
+    mutationFn: () => deleteApplication(id),
+    onSuccess: async () => {
+      await queryClient.invalidateQueries({ queryKey: ['admin', 'applications'] });
+      queryClient.removeQueries({ queryKey: ['admin', 'application', id] });
+      router.push(basePath + '/requests');
     },
   });
 
@@ -141,6 +157,28 @@ export function RequestDetail({ id }: { id: string }) {
         </div>
       ) : (
         <p className="mb-4 text-sm text-ink-muted">{t('request.decided')}</p>
+      )}
+      {a.status === 'rejected' && (
+        <div className="mb-4">
+          <Button
+            variant="danger"
+            size="sm"
+            loading={remove.isPending}
+            disabled={decide.isPending || remove.isPending}
+            onClick={() => {
+              if (window.confirm(t('request.deleteConfirm'))) remove.mutate();
+            }}
+          >
+            {t('request.delete')}
+          </Button>
+          {remove.isError && (
+            <p role="alert" className="mt-2 text-sm text-danger">
+              {isApiError(remove.error, 'CONFLICT')
+                ? t('request.deleteBlocked')
+                : t(authErrorKey(remove.error))}
+            </p>
+          )}
+        </div>
       )}
       {decide.isError && (
         <p role="alert" className="mb-4 text-sm text-danger">

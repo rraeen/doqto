@@ -7,8 +7,10 @@ import {
   isTerminalPharmacyStatus,
   PHARMACY_DELIVERY_OTP_LENGTH,
   PHARMACY_PARTIAL_FILL_WINDOW_MINUTES,
+  PHARMACY_PICKUP_WINDOW_HOURS,
   canTransition,
   computePharmacyBill,
+  PHARMACY_COD_MAX_PAISE,
   isPharmacyPaymentMethodEnabled,
   pharmacyGstIncludedPaise,
   type CreatePharmacyOrderResponse,
@@ -37,6 +39,7 @@ import {
 } from '../integrations';
 import { ParamSealer } from '../notifications/seal';
 import { PharmacyAddressesService } from './pharmacy-addresses.service';
+import { PharmacyDeliveryFeeService } from './pharmacy-delivery-fee.service';
 import { PharmacyCart } from './pharmacy-cart.schema';
 import { PharmacyLedgerService } from './pharmacy-ledger.service';
 import { PharmacyOrder, type PharmacyOrderDocument } from './pharmacy-order.schema';
@@ -91,6 +94,19 @@ function awaitingLine(o: PharmacyOrderDocument, productId: Types.ObjectId): bool
   return pf?.status === 'awaiting_patient' && pf.lines.some((l) => l.productId.equals(productId));
 }
 
+/** The cash side of a cash on delivery order; `null` for an online order. No staff ids. */
+export function toCodDto(o: PharmacyOrderDocument): PharmacyOrderDto['cod'] {
+  const c = o.cod;
+  if (!c) return null;
+  return {
+    amountDuePaise: c.amountDuePaise,
+    cashStatus: c.cashStatus,
+    cashCollectedPaise: c.cashCollectedPaise,
+    collectedAt: c.collectedAt ? c.collectedAt.toISOString() : null,
+    depositedAt: c.depositedAt ? c.depositedAt.toISOString() : null,
+  };
+}
+
 /** The latest unavailable-items round, with when the patient must answer by while it waits. */
 export function toPartialFillDto(o: PharmacyOrderDocument): PharmacyOrderDto['partialFill'] {
   const pf = o.partialFill;
@@ -116,6 +132,28 @@ export function toPartialFillDto(o: PharmacyOrderDocument): PharmacyOrderDto['pa
     refundPaise: pf.refundPaise,
     newTotalPaise: pf.newTotalPaise ?? null,
   };
+}
+
+/** When a ready pickup order is cancelled if nobody collects it; `null` in every other status. */
+export function pickupBy(o: PharmacyOrderDocument): string | null {
+  if (o.status !== 'ready_for_pickup') return null;
+  const ready = [...o.statusHistory].reverse().find((h) => h.status === 'ready_for_pickup');
+  if (!ready) return null;
+  return new Date(ready.at.getTime() + PHARMACY_PICKUP_WINDOW_HOURS * 3_600_000).toISOString();
+}
+
+/**
+ * What the patient may see of a handover (DL-03): the name, and the relation only when it is
+ * neighbour or security. The note never leaves this function.
+ */
+export function patientHandover(
+  deliveredTo: { receivedBy?: string; relation?: string; note?: string } | null | undefined,
+): { receivedBy: string | null; receivedByRelation: 'neighbour' | 'security' | null } {
+  const receivedBy = deliveredTo?.receivedBy?.trim() || null;
+  const relation = deliveredTo?.relation;
+  const receivedByRelation =
+    receivedBy && (relation === 'neighbour' || relation === 'security') ? relation : null;
+  return { receivedBy, receivedByRelation };
 }
 
 /** The order as the signed-in patient sees it. The delivery OTP shows only while out for delivery. */
@@ -145,6 +183,7 @@ export function toPatientOrder(
       unavailable: i.removed === true || awaitingLine(o, i.productId),
     })),
     bill: o.bill,
+    cod: toCodDto(o),
     payment: {
       method: o.payment.method,
       status: o.payment.status,
@@ -180,7 +219,10 @@ export function toPatientOrder(
     address: (o.address as PharmacyOrderDto['address']) ?? null,
     phone: o.phone,
     deliveryOtp: o.status === 'out_for_delivery' ? openOtp(o.deliveryOtpSealed) : null,
-    pickupCode: null,
+    ...patientHandover(o.deliveredTo),
+    // A pickup order keeps its pickup code in the same sealed fields as the delivery OTP.
+    pickupCode: o.status === 'ready_for_pickup' ? openOtp(o.deliveryOtpSealed) : null,
+    pickupBy: pickupBy(o),
     canCancel: canTransition(o.status, 'cancelled', 'patient'),
   };
 }
@@ -215,6 +257,7 @@ export class PharmacyOrdersService {
     private readonly refunds: PharmacyRefundService,
     @Optional() private readonly ledger?: PharmacyLedgerService,
     @Optional() private readonly notifications?: PharmacyNotificationsService,
+    @Optional() private readonly fees?: PharmacyDeliveryFeeService,
   ) {
     this.sealer = new ParamSealer(`pharmacy-delivery-otp:${config.get('HASH_PEPPER')}`);
   }
@@ -238,7 +281,7 @@ export class PharmacyOrdersService {
     const req = zodCheck(CreatePharmacyOrderRequestSchema, body);
     if (!isPharmacyPaymentMethodEnabled(req.paymentMethod)) {
       throw validation([
-        { path: 'paymentMethod', message: 'Only online payment is available now' },
+        { path: 'paymentMethod', message: 'This payment method is not available' },
       ]);
     }
     const uid = new Types.ObjectId(userId);
@@ -282,6 +325,17 @@ export class PharmacyOrdersService {
       const details: PharmacyNotServiceableDetails = { reason };
       throw coded('NOT_SERVICEABLE', 'This pharmacy cannot serve you this way', details);
     }
+    // PH-100: the delivery fee is resolved here from the platform slabs by distance; the client's
+    // total is only compared below. Beyond the last slab the address is not deliverable.
+    let feeOverride: number | undefined;
+    if (this.fees && req.fulfilment === 'delivery') {
+      const quote = await this.fees.quote(shop, address);
+      if (!quote.fee) {
+        const details: PharmacyNotServiceableDetails = { reason: 'outside_radius' };
+        throw coded('NOT_SERVICEABLE', 'This pharmacy does not deliver this far', details);
+      }
+      feeOverride = quote.fee.feePaise;
+    }
 
     const lines = await this.sellableLines(cart.items, shop);
     const short = lines.filter((l) => l.product.stock < l.qty);
@@ -309,6 +363,7 @@ export class PharmacyOrdersService {
         minOrderPaise: req.fulfilment === 'delivery' ? shop.delivery.minOrderPaise : 0,
       },
       req.fulfilment,
+      feeOverride,
     );
     if (req.fulfilment === 'delivery' && bill.amountToMinimumPaise > 0) {
       throw coded('BELOW_MINIMUM', "The order is below this pharmacy's minimum", {
@@ -316,6 +371,7 @@ export class PharmacyOrdersService {
         amountToMinimumPaise: bill.amountToMinimumPaise,
       });
     }
+    if (req.paymentMethod === 'cod') this.assertCodAllowed(req.fulfilment, shop, bill.totalPaise);
     if (bill.totalPaise !== req.expectedTotalPaise) {
       // Nothing is reserved or charged: the client shows the new bill and asks again.
       throw coded('PRICE_CHANGED', 'The total changed. Check the new total and try again', {
@@ -364,13 +420,17 @@ export class PharmacyOrdersService {
     }
 
     // ---- Gateway order, then the order itself ----
-    let gateway;
+    // Cash on delivery (PH-101) has no gateway order: Doqto staff collect the cash at the door.
+    const isCod = req.paymentMethod === 'cod';
+    let gateway: { gateway: 'demo' | 'razorpay'; orderId: string; amountPaise: number };
     try {
-      gateway = await this.provider.createOrder({
-        amountPaise: bill.totalPaise,
-        receipt: number,
-        notes: { orderNumber: number },
-      });
+      gateway = isCod
+        ? { gateway: 'demo', orderId: `cod:${number}`, amountPaise: bill.totalPaise }
+        : await this.provider.createOrder({
+            amountPaise: bill.totalPaise,
+            receipt: number,
+            notes: { orderNumber: number },
+          });
     } catch (e) {
       await this.restock(taken, shop.unitId, orderId, number);
       throw e;
@@ -437,6 +497,18 @@ export class PharmacyOrdersService {
             paidAt: null,
             refundedPaise: 0,
           },
+          cod: isCod
+            ? {
+                amountDuePaise: bill.totalPaise,
+                cashStatus: 'pending',
+                cashCollectedPaise: 0,
+                collectedAt: null,
+                collectedBy: null,
+                collectedDay: null,
+                depositedAt: null,
+                depositId: null,
+              }
+            : null,
           status: 'payment_pending',
           statusHistory: [{ status: 'payment_pending', at: now, actor: 'patient', note: null }],
           deliveryOtpHash: this.hashOtp(orderId, otp),
@@ -466,7 +538,40 @@ export class PharmacyOrdersService {
     }
 
     await this.carts.deleteOne({ userId: uid, unitId: shop.unitId }).exec();
+    if (isCod) {
+      // No payment to wait for: the existing `payment_pending` to `placed` move (the shop is
+      // emailed and the patient told what to pay at the door). `payment.status` stays `pending`
+      // until staff record the cash at delivery.
+      const placed = await this.moveTo(created, 'placed', 'patient', { at: now });
+      return this.checkoutResponse(placed);
+    }
     return this.checkoutResponse(created);
+  }
+
+  /** Cash on delivery rules (PH-101): delivery only, the shop takes cash, and within the limit. */
+  private assertCodAllowed(
+    fulfilment: 'delivery' | 'pickup',
+    shop: PharmacyShopDocument,
+    totalPaise: number,
+  ): void {
+    if (fulfilment !== 'delivery') {
+      throw validation([
+        { path: 'paymentMethod', message: 'Cash on delivery is only for delivery orders' },
+      ]);
+    }
+    if (!shop.codEnabled) {
+      throw validation([
+        { path: 'paymentMethod', message: 'This pharmacy does not take cash on delivery' },
+      ]);
+    }
+    if (totalPaise > PHARMACY_COD_MAX_PAISE) {
+      throw validation([
+        {
+          path: 'paymentMethod',
+          message: `Cash on delivery is available up to Rs ${Math.floor(PHARMACY_COD_MAX_PAISE / 100)}. Pay online for this order`,
+        },
+      ]);
+    }
   }
 
   private replay(prior: PharmacyOrderDocument, requestHash: string): CreatePharmacyOrderResponse {
@@ -478,6 +583,7 @@ export class PharmacyOrdersService {
 
   /** The order and the gateway order to pay (checkout, a replay of it, and a payment retry). */
   checkoutResponse(order: PharmacyOrderDocument): CreatePharmacyOrderResponse {
+    if (order.payment.method === 'cod') return { order: this.present(order), payment: null };
     return {
       order: this.present(order),
       payment: {
@@ -703,7 +809,9 @@ export class PharmacyOrdersService {
       .exec();
     if (!updated) throw conflict('This order changed. Refresh and try again.');
     // Money moved (payment arrived, order delivered): write the ledger (PH-60). Idempotent.
-    if (to === 'placed' || to === 'delivered') await this.ledger?.syncOrder(updated);
+    if (to === 'placed' || to === 'delivered' || to === 'picked_up') {
+      await this.ledger?.syncOrder(updated);
+    }
     // Tell the patient or the shop (PH-54). Never throws, never changes the order.
     await this.notifications?.onOrderChange(order.status, updated);
     return updated;
@@ -805,7 +913,7 @@ export class PharmacyOrdersService {
     }
   }
 
-  /** Whether `code` is the order's delivery OTP (constant time). Attempt counting is PH-50's. */
+  /** Whether `code` is the order's delivery OTP or pickup code (constant time). Attempt counting is the caller's. */
   verifyDeliveryOtp(order: PharmacyOrderDocument, code: string): boolean {
     return safeEqualHex(order.deliveryOtpHash, this.hashOtp(order._id, code));
   }

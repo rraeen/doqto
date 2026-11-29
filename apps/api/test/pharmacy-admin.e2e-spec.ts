@@ -4,6 +4,7 @@ import {
   AdminPharmacyProductPageSchema,
   AdminPharmacyProductSchema,
   ApplicationDetailSchema,
+  PharmacyDeliveryFeesSchema,
   PharmacyProductCardPageSchema,
 } from '@doqto/shared';
 import { type INestApplication } from '@nestjs/common';
@@ -64,6 +65,7 @@ describe('pharmacy admin', () => {
   let productId: string;
   let otherProductId: string;
   const A = '/api/v1/platform/pharmacies';
+  const FEES = '/api/v1/platform/pharmacy-delivery-fees';
 
   beforeAll(async () => {
     app = await createTestApp();
@@ -146,6 +148,8 @@ describe('pharmacy admin', () => {
       ['get', `${A}/${unitId}/products`],
       ['post', hideUrl()],
       ['delete', hideUrl()],
+      ['get', FEES],
+      ['put', FEES],
     ] as const) {
       await http()[method](url).expect(401);
       await http()[method](url).set('Cookie', ownerJar).send({ reason: 'trying it' }).expect(403);
@@ -155,6 +159,30 @@ describe('pharmacy admin', () => {
         .send({ reason: 'trying it' })
         .expect(403);
     }
+  });
+
+  it('delivery fee slabs (PH-100): default, admin saves, invalid refused, audited', async () => {
+    const before = PharmacyDeliveryFeesSchema.parse(
+      (await http().get(FEES).set('Cookie', adminJar).expect(200)).body,
+    );
+    expect(before.updatedAt).toBeNull();
+    const slabs = [
+      { upToKm: 3, feePaise: 2500 },
+      { upToKm: 8, feePaise: 6000 },
+    ];
+    await http()
+      .put(FEES)
+      .set('Cookie', adminJar)
+      .send({ slabs: [slabs[1], slabs[0]] })
+      .expect(400);
+    const saved = PharmacyDeliveryFeesSchema.parse(
+      (await http().put(FEES).set('Cookie', adminJar).send({ slabs }).expect(200)).body,
+    );
+    expect(saved.slabs).toEqual(slabs);
+    expect(saved.updatedAt).not.toBeNull();
+    expect(
+      await db.collection('auditLogs').countDocuments({ action: 'pharmacy.delivery_fees_set' }),
+    ).toBe(1);
   });
 
   it('lists the pharmacy with its licence and pharmacist details', async () => {

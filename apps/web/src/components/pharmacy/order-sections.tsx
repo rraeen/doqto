@@ -57,6 +57,16 @@ export function OrderTimeline({ order }: { order: PharmacyOrder }) {
                   {last && <span className="sr-only"> ({t('pharmacy.order.timelineTitle')})</span>}
                 </p>
                 <p className="text-xs text-ink-muted">{formatIst(entry.at, locale)}</p>
+                {entry.status === 'delivered' && order.receivedBy && (
+                  <p className="text-ink">
+                    {order.receivedByRelation
+                      ? t('pharmacy.order.receivedByLineRelation', {
+                          name: order.receivedBy,
+                          relation: t(`pharmacy.order.relation.${order.receivedByRelation}`),
+                        })
+                      : t('pharmacy.order.receivedByLine', { name: order.receivedBy })}
+                  </p>
+                )}
                 {entry.note && (
                   <p className="text-ink-muted">
                     {t('pharmacy.order.reasonLine', { reason: entry.note })}
@@ -101,7 +111,13 @@ export function OrderItemsAndPayment({ order }: { order: PharmacyOrder }) {
       <BillSummary bill={order.bill} totalLabel={t('pharmacy.cart.total')} />
       <div className="space-y-0.5 border-t border-line pt-2 text-sm">
         <p className="font-medium text-ink">{t('pharmacy.order.paymentTitle')}</p>
-        <p className="text-ink-muted">{t(`pharmacy.order.payment.${pay.status}`)}</p>
+        <p className="text-ink-muted">
+          {order.cod
+            ? order.cod.cashStatus === 'pending'
+              ? t('pharmacy.order.codDue', { amount: money(order.cod.amountDuePaise) })
+              : t('pharmacy.order.codPaid')
+            : t(`pharmacy.order.payment.${pay.status}`)}
+        </p>
         {pay.refundedPaise > 0 && (
           <p className="text-success">
             {t('pharmacy.order.refundAmount', { amount: money(pay.refundedPaise) })}

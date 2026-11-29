@@ -10,7 +10,7 @@ import {
   type PharmacyOrder,
 } from '@doqto/shared';
 import { useQueryClient } from '@tanstack/react-query';
-import { Copy, FileDown, Truck } from 'lucide-react';
+import { Copy, FileDown, Phone, Store, Truck } from 'lucide-react';
 import { useState } from 'react';
 import { Button } from '@/components/ui/button';
 import { ConfirmSheet } from '@/components/ui/confirm-sheet';
@@ -26,6 +26,7 @@ import {
   useReportPharmacyProblem,
 } from '@/lib/pharmacy-checkout';
 import { useNow } from '@/lib/use-now';
+import { formatIst } from './order-sections';
 import { useMoney } from './pharmacy-shared';
 
 /** Everything the patient should see first about an order in flight: who has it, the code, a question from the pharmacy. */
@@ -42,8 +43,69 @@ export function OrderLiveInfo({ order }: { order: PharmacyOrder }) {
       {order.status === 'out_for_delivery' && order.deliveryOtp && (
         <DeliveryOtp code={order.deliveryOtp} />
       )}
+      {order.status === 'ready_for_pickup' && <PickupPanel order={order} />}
       {order.partialFill?.status === 'awaiting_patient' && <PartialFillPanel order={order} />}
     </div>
+  );
+}
+
+/** The code the patient shows at the shop. Only ever rendered while ready for pickup. */
+function PickupPanel({ order }: { order: PharmacyOrder }) {
+  const { t, locale } = useI18n();
+  const code = order.pickupCode;
+  async function copy() {
+    if (!code) return;
+    try {
+      await navigator.clipboard.writeText(code);
+      toast(t('pharmacy.order.pickupCopied'));
+    } catch {
+      // Clipboard blocked: the code is on screen to show.
+    }
+  }
+  return (
+    <section
+      aria-labelledby="pickup-title"
+      className="neu-card space-y-3 rounded-3xl border border-brand-500/40 p-5"
+    >
+      <h2 id="pickup-title" className="flex items-center gap-2 text-lg font-semibold text-ink">
+        <Store className="size-5 text-brand-700" aria-hidden />
+        {t('pharmacy.order.pickupTitle')}
+      </h2>
+      <p className="text-sm text-ink">
+        {t('pharmacy.order.pickupWhere', {
+          shop: order.shop.name,
+          address: order.shop.addressLine,
+        })}
+      </p>
+      {code && (
+        <>
+          <p
+            data-testid="pickup-code"
+            aria-label={code.split('').join(' ')}
+            className="text-center font-mono text-4xl font-bold tracking-[0.35em] text-ink"
+          >
+            {code}
+          </p>
+          <Button type="button" variant="outline" onClick={() => void copy()}>
+            <Copy className="size-5" aria-hidden />
+            {t('pharmacy.order.pickupCopy')}
+          </Button>
+        </>
+      )}
+      <p className="text-sm text-ink-muted">{t('pharmacy.order.pickupNote')}</p>
+      {order.pickupBy && (
+        <p className="text-sm font-medium text-ink">
+          {t('pharmacy.order.pickupBy', { date: formatIst(order.pickupBy, locale) })}
+        </p>
+      )}
+      <a
+        href={`tel:${order.shop.phone}`}
+        className="inline-flex min-h-tap items-center gap-2 text-sm font-medium text-brand-700"
+      >
+        <Phone className="size-4" aria-hidden />
+        {t('pharmacy.order.callShop', { shop: order.shop.name })}
+      </a>
+    </section>
   );
 }
 

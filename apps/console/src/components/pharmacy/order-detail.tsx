@@ -7,7 +7,7 @@ import {
 } from '@doqto/shared';
 import { Button } from '@doqto/ui/button';
 import { ConfirmSheet } from '@doqto/ui/confirm-sheet';
-import { Field, Textarea } from '@doqto/ui/input';
+import { Field, Input, Textarea } from '@doqto/ui/input';
 import { Panel } from '@doqto/ui/panel';
 import { StatusChip } from '@doqto/ui/status-chip';
 import { isApiError } from '@doqto/api-client';
@@ -42,13 +42,27 @@ export function useOrderAction(
 ) {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: (v: { orderId: string; action: ShopAction; reason?: string }) =>
-      client.act(unitId, v.orderId, v.action, v.reason),
+    mutationFn: (v: { orderId: string; action: ShopAction; reason?: string; code?: string }) =>
+      client.act(unitId, v.orderId, v.action, v.reason, v.code),
     onSuccess: async (_order, v) => {
       onResult({ ok: true, text: m(`done_${v.action}` as OrderMessageKey) });
       await queryClient.invalidateQueries({ queryKey: pharmacyOrdersKey(unitId) });
     },
     onError: async (e) => {
+      // A wrong pickup code says how many tries are left; too many locks the order.
+      if (isApiError(e, 'OTP_INVALID')) {
+        onResult({
+          ok: false,
+          text: m('wrongCode', { n: Number(e.details['attemptsLeft'] ?? 0) }),
+        });
+        await queryClient.invalidateQueries({ queryKey: pharmacyOrdersKey(unitId) });
+        return;
+      }
+      if (isApiError(e, 'OTP_LOCKED')) {
+        onResult({ ok: false, text: m('codeLocked') });
+        await queryClient.invalidateQueries({ queryKey: pharmacyOrdersKey(unitId) });
+        return;
+      }
       // A conflict means someone else moved the order: show the latest state.
       const conflict = isApiError(e, 'CONFLICT');
       onResult({ ok: false, text: m(conflict ? 'conflict' : 'actionFailed') });
@@ -111,11 +125,76 @@ export function ReasonDialog({
   );
 }
 
+/** The pickup code the shop types in to hand an order over. Wrong codes are counted by the server. */
+export function PickupCodeDialog({
+  m,
+  busy,
+  attemptsLeft,
+  locked,
+  error,
+  onConfirm,
+  onClose,
+}: {
+  m: OrderText;
+  busy: boolean;
+  attemptsLeft: number | null | undefined;
+  locked: boolean | undefined;
+  /** The server's last answer, shown inside the dialog. */
+  error?: string;
+  onConfirm: (code: string) => void;
+  onClose: () => void;
+}) {
+  const [code, setCode] = useState('');
+  const [problem, setProblem] = useState<string>();
+  function confirm() {
+    if (!/^\d{6}$/.test(code)) {
+      setProblem(m('codeShort'));
+      return;
+    }
+    setProblem(undefined);
+    onConfirm(code);
+  }
+  return (
+    <ConfirmSheet
+      open
+      onOpenChange={(open) => !open && onClose()}
+      title={m('pickupCodeTitle')}
+      description={locked ? m('pickupLocked') : m('pickupCodeHint')}
+      confirmLabel={m('confirmPickedUp')}
+      cancelLabel={m('keep')}
+      onConfirm={confirm}
+      loading={busy}
+    >
+      <Field label={m('pickupCodeLabel')} error={problem ?? error}>
+        {({ id, describedBy, invalid }) => (
+          <Input
+            id={id}
+            aria-describedby={describedBy}
+            aria-invalid={invalid}
+            inputMode="numeric"
+            autoComplete="off"
+            maxLength={6}
+            autoFocus
+            disabled={locked}
+            value={code}
+            onChange={(e) => setCode(e.target.value.replace(/\D/g, ''))}
+          />
+        )}
+      </Field>
+      {typeof attemptsLeft === 'number' && !locked && (
+        <p className="mt-2 text-sm text-ink-muted">{m('pickupAttempts', { n: attemptsLeft })}</p>
+      )}
+    </ConfirmSheet>
+  );
+}
+
 /** What each action button looks like. */
 export const ACTION_VARIANT: Record<ShopAction, 'primary' | 'outline' | 'danger'> = {
   accept: 'primary',
   pack: 'primary',
   dispatch: 'primary',
+  ready: 'primary',
+  pickedUp: 'primary',
   reject: 'danger',
   cancel: 'danger',
 };
@@ -125,6 +204,7 @@ export function OrderActions({
   status,
   rights,
   serverActions,
+  fulfilment,
   m,
   busy,
   onAct,
@@ -132,11 +212,12 @@ export function OrderActions({
   status: PharmacyOrderStatus;
   rights: OrderRights;
   serverActions?: readonly PharmacyOrderStatus[];
+  fulfilment?: 'delivery' | 'pickup';
   m: OrderText;
   busy: boolean;
   onAct: (action: ShopAction) => void;
 }) {
-  const actions = availableActions(status, rights, serverActions);
+  const actions = availableActions(status, rights, serverActions, fulfilment);
   if (actions.length === 0) return null;
   return (
     <div className="flex flex-wrap gap-2">
@@ -218,6 +299,7 @@ export function OrderDetail({
   });
   const [message, setMessage] = useState<{ ok: boolean; text: string }>();
   const [reasonFor, setReasonFor] = useState<'reject' | 'cancel'>();
+  const [codeOpen, setCodeOpen] = useState(false);
   const run = useOrderAction(unitId, client, m, setMessage);
 
   if (q.isPending) {
@@ -242,6 +324,7 @@ export function OrderDetail({
   function act(action: ShopAction) {
     setMessage(undefined);
     if (ACTIONS_WITH_REASON.includes(action)) setReasonFor(action as 'reject' | 'cancel');
+    else if (action === 'pickedUp') setCodeOpen(true);
     else run.mutate({ orderId: o.id, action });
   }
 
@@ -257,8 +340,12 @@ export function OrderDetail({
       <div className="space-y-4 text-sm">
         <div className="flex flex-wrap items-center gap-3">
           <StatusChip tone={STATUS_TONE[o.status]}>{m(statusKey(o.status))}</StatusChip>
+          {o.fulfilment === 'pickup' && <StatusChip tone="info">{m('pickupBadge')}</StatusChip>}
           {o.status === 'placed' && <TimeLeft respondBy={o.respondBy} now={now} m={m} />}
         </div>
+        {o.status === 'ready_for_pickup' && o.pickupBy && (
+          <p className="text-ink-muted">{m('pickupDeadline', { time: when(o.pickupBy) })}</p>
+        )}
         {o.status === 'placed' &&
           msLeft(o.respondBy, now) !== null &&
           msLeft(o.respondBy, now)! <= 0 && <p className="text-danger">{m('timeUpHint')}</p>}
@@ -271,12 +358,16 @@ export function OrderDetail({
           status={o.status}
           rights={rights}
           serverActions={o.actions}
+          fulfilment={o.fulfilment}
           m={m}
           busy={run.isPending}
           onAct={act}
         />
-        {o.status === 'packed' && rights.dispatch && (
+        {o.status === 'packed' && o.fulfilment !== 'pickup' && rights.dispatch && (
           <p className="text-ink-muted">{m('handoverNote')}</p>
+        )}
+        {o.status === 'packed' && o.fulfilment === 'pickup' && rights.orders && (
+          <p className="text-ink-muted">{m('readyNote')}</p>
         )}
         {SLIP_STATUSES.includes(o.status) && (
           <Link
@@ -384,9 +475,11 @@ export function OrderDetail({
             {m('payment')}
           </h3>
           <p className="text-ink">
-            {m('paymentOnline')} · {m(`pay_${o.payment.status}` as OrderMessageKey)}
+            {o.cod ? m('paymentCodShort') : m('paymentOnline')} ·{' '}
+            {m(`pay_${o.payment.status}` as OrderMessageKey)}
             {o.payment.refundedPaise > 0 && ` (${formatRupees(o.payment.refundedPaise)})`}
           </p>
+          {o.cod && <p className="mt-1 text-sm font-medium text-ink">{m('paymentCod')}</p>}
         </div>
 
         <div>
@@ -410,6 +503,22 @@ export function OrderDetail({
           </ol>
         </div>
       </div>
+      {codeOpen && (
+        <PickupCodeDialog
+          m={m}
+          busy={run.isPending}
+          attemptsLeft={o.pickupAttemptsLeft}
+          locked={o.pickupLocked}
+          error={message && !message.ok ? message.text : undefined}
+          onClose={() => setCodeOpen(false)}
+          onConfirm={(code) =>
+            run.mutate(
+              { orderId: o.id, action: 'pickedUp', code },
+              { onSuccess: () => setCodeOpen(false) },
+            )
+          }
+        />
+      )}
       {reasonFor && (
         <ReasonDialog
           action={reasonFor}

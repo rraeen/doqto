@@ -931,6 +931,110 @@ Preview:
 Doqto
 ```
 
+## doqto_pharmacy_order_placed_cod
+
+- Category: **UTILITY**
+- Code keys: `pharmacy_order_placed_cod`
+- Sent when: A cash on delivery pharmacy order is placed (PH-101).
+
+### English (en)
+
+Body:
+
+```
+Your order {{1}} is placed. Please pay Rs {{2}} in cash to the Doqto delivery person when it arrives. Keep the exact amount ready.
+
+Doqto
+```
+
+Samples:
+
+1. orderNumber: PH-20261128-4821
+2. amountRupees: 350
+
+Preview:
+
+```
+Your order PH-20261128-4821 is placed. Please pay Rs 350 in cash to the Doqto delivery person when it arrives. Keep the exact amount ready.
+
+Doqto
+```
+
+### Hindi (hi)
+
+Body:
+
+```
+आपका ऑर्डर {{1}} हो गया है। डिलीवरी पर Doqto डिलीवरी व्यक्ति को Rs {{2}} नकद दें। सही रकम तैयार रखें।
+
+Doqto
+```
+
+Samples:
+
+1. orderNumber: PH-20261128-4821
+2. amountRupees: 350
+
+Preview:
+
+```
+आपका ऑर्डर PH-20261128-4821 हो गया है। डिलीवरी पर Doqto डिलीवरी व्यक्ति को Rs 350 नकद दें। सही रकम तैयार रखें।
+
+Doqto
+```
+
+## doqto_pharmacy_order_ready_for_pickup
+
+- Category: **UTILITY**
+- Code keys: `pharmacy_order_ready_for_pickup`
+- Sent when: The shop marks a pickup order ready (PH-102). Never carries the pickup code.
+
+### English (en)
+
+Body:
+
+```
+Your order {{1}} from {{2}} is ready for pickup. Open the Doqto app to see your pickup code and show it at the shop.
+
+Doqto
+```
+
+Samples:
+
+1. orderNumber: PH-20261128-4821
+2. shopName: Sharma Medical Store
+
+Preview:
+
+```
+Your order PH-20261128-4821 from Sharma Medical Store is ready for pickup. Open the Doqto app to see your pickup code and show it at the shop.
+
+Doqto
+```
+
+### Hindi (hi)
+
+Body:
+
+```
+आपका ऑर्डर {{1}} ({{2}} से) लेने के लिए तैयार है। पिकअप कोड देखने के लिए Doqto ऐप खोलें और दुकान पर दिखाएँ।
+
+Doqto
+```
+
+Samples:
+
+1. orderNumber: PH-20261128-4821
+2. shopName: शर्मा मेडिकल स्टोर
+
+Preview:
+
+```
+आपका ऑर्डर PH-20261128-4821 (शर्मा मेडिकल स्टोर से) लेने के लिए तैयार है। पिकअप कोड देखने के लिए Doqto ऐप खोलें और दुकान पर दिखाएँ।
+
+Doqto
+```
+
 ## doqto_pharmacy_order_packed
 
 - Category: **UTILITY**

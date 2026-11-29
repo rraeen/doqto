@@ -152,6 +152,17 @@ export const PharmacyDeliverySettingsSchema = z.object({
 });
 export type PharmacyDeliverySettings = z.infer<typeof PharmacyDeliverySettingsSchema>;
 
+/**
+ * Delivery settings as read back. A shop made from an application starts with no PIN codes (its
+ * address had none), so reading accepts an empty list; saving (above) still needs at least one.
+ */
+const PharmacyDeliverySettingsReadSchema = PharmacyDeliverySettingsSchema.extend({
+  area: z.discriminatedUnion('type', [
+    z.object({ type: z.literal('pincodes'), pincodes: z.array(z.string()) }),
+    z.object({ type: z.literal('radius'), radiusKm: z.number() }),
+  ]),
+});
+
 const shopProfileFields = {
   name: z.string().trim().min(2).max(120),
   logoUrl: z.string().url().max(500).nullable(),
@@ -192,18 +203,20 @@ export const PharmacyShopSchema = z.object({
   slug: z.string(),
   name: shopProfileFields.name,
   logoUrl: shopProfileFields.logoUrl,
-  phone: shopProfileFields.phone,
+  // A shop made from an application has no state or pincode (and maybe no phone) until the owner
+  // completes the profile, so reading must accept them empty; saving (below) still requires them.
+  phone: z.string(),
   about: shopProfileFields.about,
   addressLine: shopProfileFields.addressLine,
   area: shopProfileFields.area,
   city: shopProfileFields.city,
-  state: shopProfileFields.state,
-  pincode: shopProfileFields.pincode,
+  state: z.string(),
+  pincode: z.string(),
   location: shopProfileFields.location,
   gstNumber: z.string().nullable(),
   licence: PharmacyLicenceSchema,
   hours: PharmacyHoursSchema,
-  delivery: PharmacyDeliverySettingsSchema,
+  delivery: PharmacyDeliverySettingsReadSchema,
   pickupEnabled: z.boolean(),
   codEnabled: z.boolean(),
   /** The open / closed toggle. A closed shop takes no new orders whatever the hours say. */

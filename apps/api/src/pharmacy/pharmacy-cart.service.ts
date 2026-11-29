@@ -14,12 +14,14 @@ import {
   type PharmacyCartLine,
   type PharmacyCartLineIssue,
 } from '@doqto/shared';
-import { HttpStatus, Injectable } from '@nestjs/common';
+import { HttpStatus, Injectable, Optional } from '@nestjs/common';
 import { InjectModel } from '@nestjs/mongoose';
 import { Model, Types } from 'mongoose';
 import { AppException } from '../common/http/app-exception';
 import { zodCheck } from '../common/http/zod-check';
+import { PharmacyAddressesService } from './pharmacy-addresses.service';
 import { PharmacyCart, type PharmacyCartDocument } from './pharmacy-cart.schema';
+import { PharmacyDeliveryFeeService } from './pharmacy-delivery-fee.service';
 import { toShopCard } from './pharmacy-public.service';
 import {
   PharmacyCategory,
@@ -67,6 +69,9 @@ export class PharmacyCartService {
     @InjectModel(PharmacyShop.name) private readonly shops: Model<PharmacyShop>,
     @InjectModel(PharmacyProduct.name) private readonly products: Model<PharmacyProduct>,
     @InjectModel(PharmacyCategory.name) private readonly categories: Model<PharmacyCategory>,
+    // PH-100: without them the shop's own fee applies (kept so older wiring and specs still work).
+    @Optional() private readonly fees?: PharmacyDeliveryFeeService,
+    @Optional() private readonly addresses?: PharmacyAddressesService,
   ) {}
 
   // ---- Reads -------------------------------------------------------------------------------
@@ -76,23 +81,25 @@ export class PharmacyCartService {
     rawQuery: unknown = {},
     now: Date = new Date(),
   ): Promise<PharmacyCartDto> {
-    const { fulfilment } = zodCheck(PharmacyCartQuerySchema, rawQuery);
-    return this.view(userId, fulfilment, now);
+    const { fulfilment, addressId } = zodCheck(PharmacyCartQuerySchema, rawQuery);
+    return this.view(userId, fulfilment, now, addressId);
   }
 
   private async view(
     userId: string,
     fulfilment: Fulfilment = 'delivery',
     now: Date = new Date(),
+    addressId?: string,
   ): Promise<PharmacyCartDto> {
     const cart = await this.carts.findOne({ userId: new Types.ObjectId(userId) }).exec();
-    return this.build(cart, fulfilment, now);
+    return this.build(cart, fulfilment, now, addressId);
   }
 
   private async build(
     cart: PharmacyCartDocument | null,
     fulfilment: Fulfilment,
     now: Date,
+    addressId?: string,
   ): Promise<PharmacyCartDto> {
     const emptyBill = computePharmacyBill(
       [],
@@ -135,6 +142,23 @@ export class PharmacyCartService {
 
     const card = toShopCard(shop, { now, distanceKm: null, hasNear: false });
     const open = listed && card.open;
+    // PH-100: the delivery fee comes from the platform slabs, by distance to the chosen address.
+    // Without an address it is the first slab ("from"). Never from the client.
+    let feeOverride: number | undefined;
+    let delivery: PharmacyCartDto['delivery'] = null;
+    if (this.fees) {
+      feeOverride = await this.fees.fromFeePaise();
+      if (fulfilment === 'delivery' && addressId && this.addresses) {
+        const address = await this.addresses.ownedForOrder(cart.userId.toHexString(), addressId);
+        const quote = await this.fees.quote(shop, address);
+        delivery = {
+          distanceKm: quote.distanceKm,
+          distanceKnown: quote.fee ? quote.fee.distanceKnown : true,
+          deliverable: quote.fee !== null,
+        };
+        if (quote.fee) feeOverride = quote.fee.feePaise;
+      }
+    }
     const bill = computePharmacyBill(
       lines.map((l) => ({
         mrpPaise: l.mrpPaise,
@@ -150,6 +174,7 @@ export class PharmacyCartService {
         minOrderPaise: fulfilment === 'delivery' ? shop.delivery.minOrderPaise : 0,
       },
       fulfilment,
+      feeOverride,
     );
 
     const blockers: PharmacyCartBlocker[] = [];
@@ -157,6 +182,7 @@ export class PharmacyCartService {
     if (bill.amountToMinimumPaise > 0) blockers.push('below_minimum');
     if (!open) blockers.push('shop_closed');
     if (fulfilment === 'delivery' && !shop.delivery.enabled) blockers.push('delivery_off');
+    if (delivery && !delivery.deliverable) blockers.push('outside_radius');
 
     return {
       shop: {
@@ -165,6 +191,7 @@ export class PharmacyCartService {
         open,
         deliveryEnabled: shop.delivery.enabled,
         pickupEnabled: shop.pickupEnabled,
+        codEnabled: shop.codEnabled,
       },
       lines,
       bill,
@@ -172,6 +199,7 @@ export class PharmacyCartService {
       canCheckout: blockers.length === 0,
       itemCount: lines.reduce((n, l) => n + l.qty, 0),
       updatedAt: cartTime(cart),
+      delivery,
     };
   }
 

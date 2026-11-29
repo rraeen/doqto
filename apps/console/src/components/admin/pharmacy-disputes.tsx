@@ -84,10 +84,7 @@ export function PharmacyDisputeQueue({ client }: { client?: PharmacyDisputesClie
           {t('common.somethingWrong')}
         </p>
       ) : list.data.items.length === 0 ? (
-        <EmptyState
-          icon={MessageSquareWarning}
-          title={t('pharmacyDisputes.empty')}
-        />
+        <EmptyState icon={MessageSquareWarning} title={t('pharmacyDisputes.empty')} />
       ) : (
         <Panel>
           <ul className="divide-y divide-line">

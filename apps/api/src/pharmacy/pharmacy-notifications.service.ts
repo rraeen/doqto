@@ -46,6 +46,13 @@ export class PharmacyNotificationsService {
       switch (order.status) {
         case 'placed':
           if (from === 'payment_pending') await this.tellShop(order);
+          // Cash on delivery (PH-101): tell the patient what to pay at the door (number and amount only).
+          if (from === 'payment_pending' && order.payment.method === 'cod') {
+            await this.toPatient(order, 'placed-cod', 'pharmacy_order_placed_cod', [
+              order.number,
+              rupeesParam(order.bill.totalPaise),
+            ]);
+          }
           return;
         case 'accepted':
           return this.toPatient(order, 'accepted', 'pharmacy_order_accepted', [
@@ -59,7 +66,15 @@ export class PharmacyNotificationsService {
             rupeesParam(order.payment.amountPaise),
           ]);
         case 'packed':
+          // "Waiting for Doqto delivery" is wrong for a pickup order: it gets the ready message.
+          if (order.fulfilment === 'pickup') return;
           return this.toPatient(order, 'packed', 'pharmacy_order_packed', [
+            order.number,
+            order.shop.name,
+          ]);
+        case 'ready_for_pickup':
+          // The pickup code is in the app, never in the message.
+          return this.toPatient(order, 'ready-for-pickup', 'pharmacy_order_ready_for_pickup', [
             order.number,
             order.shop.name,
           ]);

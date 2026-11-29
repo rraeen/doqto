@@ -23,6 +23,7 @@ import {
 import {
   Body,
   Controller,
+  Delete,
   Get,
   HttpCode,
   HttpStatus,
@@ -107,6 +108,14 @@ export class PlatformApplicationsController {
       );
     }
     return this.applications.decide(user, id, { ...body, note: body.note?.trim() });
+  }
+
+  @Delete(':id')
+  remove(
+    @CurrentPlatformUser() user: PlatformUser,
+    @Param('id') id: string,
+  ): Promise<{ deleted: true }> {
+    return this.applications.remove(user, id);
   }
 }
 

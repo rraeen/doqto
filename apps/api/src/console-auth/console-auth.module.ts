@@ -16,11 +16,14 @@ import { ConsoleAuthService } from './console-auth.service';
 import { PharmacyPublishingService } from '../pharmacy/pharmacy-publishing.service';
 import { PasswordService } from './password.service';
 import { StaffController } from './staff.controller';
+import { PlatformMeController } from './platform-me.controller';
 import { StaffService } from './staff.service';
 import { PlatformAdminSyncService } from './platform-admin-sync.service';
 import { PlatformProfileChangesService } from './platform-profile-changes.service';
 import { UnitProfileService } from './unit-profile.service';
 import { UnitPublishingService } from './unit-publishing.service';
+import { DevSeedService } from './dev-seed.service';
+import { UnitRemovalService } from './unit-removal.service';
 import { UnitReviewsService } from './unit-reviews.service';
 import { UnitScheduleService } from './unit-schedule.service';
 import {
@@ -31,7 +34,11 @@ import {
 import { PlatformApplicationsService } from './platform-applications.service';
 import { PlatformAuthGuard } from './platform-auth.guard';
 import { PlatformReviewsService } from './platform-reviews.service';
-import { ApplicationsController, WorkspacesController } from './workspaces.controller';
+import {
+  ApplicationsController,
+  DevSeedController,
+  WorkspacesController,
+} from './workspaces.controller';
 import { WorkspacesService } from './workspaces.service';
 
 /** Register, sign-in and password reset for doctors, clinics, labs and pharmacies. */
@@ -52,12 +59,15 @@ import { WorkspacesService } from './workspaces.service';
     ConsoleAuthController,
     WorkspacesController,
     ApplicationsController,
+    DevSeedController,
+    DevSeedController,
     AffiliationsController,
     DoctorPlacesController,
     StaffController,
     PlatformApplicationsController,
     PlatformProfileChangesController,
     PlatformReviewsController,
+    PlatformMeController,
   ],
   providers: [
     ConsoleAuthService,
@@ -76,6 +86,8 @@ import { WorkspacesService } from './workspaces.service';
     UnitReviewsService,
     PlatformAdminSyncService,
     UnitPublishingService,
+    UnitRemovalService,
+    DevSeedService,
     PharmacyPublishingService,
     UnitScheduleService,
     ConsoleAuthGuard,

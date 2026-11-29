@@ -27,6 +27,8 @@ export function renderInvoicePdf(opts: {
   number: string;
   orderNumber: string;
   snapshot: InvoiceSnapshot;
+  /** `cod` prints "Payment: cash on delivery" (PH-101). */
+  paymentMethod?: 'online' | 'cod';
 }): Buffer {
   const { snapshot: s } = opts;
   const pdf = new SimplePdf();
@@ -69,6 +71,10 @@ export function renderInvoicePdf(opts: {
   }
   y += 11;
   page.text(bx, y, `Order no.: ${opts.orderNumber}`);
+  if (opts.paymentMethod === 'cod') {
+    y += 11;
+    page.text(bx, y, 'Payment: cash on delivery');
+  }
   y = Math.max(y, sellerEnd) + 18;
 
   // Items table.

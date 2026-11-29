@@ -13,7 +13,7 @@ import {
   type VerifyPharmacyPaymentRequest,
 } from '@doqto/shared';
 import { apiRequest, buildUrl, refreshNow } from './client';
-import { ApiError, ContractError, isApiError } from './errors';
+import { ApiError, isApiError } from './errors';
 
 /**
  * Pharmacy orders (contract 6.28.0): checkout, payment and reading an order. Totals always come

@@ -76,7 +76,7 @@ export class PharmacyPublishingService {
         },
         pickupEnabled: true,
         // The owner turns delivery on (with its area and fee) in the shop settings.
-        codEnabled: false,
+        codEnabled: true,
         isOpen: false,
         isListed: true,
         isDemo: this.config.isDemo,

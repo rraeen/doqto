@@ -14,6 +14,7 @@
   PutPharmacyCartRequestSchema,
   UpdatePharmacyCartItemRequestSchema,
   computePharmacyBill,
+  resolvePharmacyDeliveryFee,
   parseNear,
   pharmacyDiscountPercent,
   pharmacyGstIncludedPaise,
@@ -28,6 +29,7 @@
 import { delay, http } from 'msw';
 import type { z } from 'zod';
 import * as db from './db';
+import { mockAddressOf } from './handlers-addresses';
 import { apiError, ok, parseBody, unauthenticated, url } from './respond';
 import { env } from '@/lib/env';
 
@@ -445,8 +447,39 @@ function lineIssue(p: MockProduct | undefined, qty: number): PharmacyCartLineIss
   return null;
 }
 
+/** PH-100: the mock platform slabs (the real ones are set by Doqto admin). 10 km is the farthest. */
+export const MOCK_DELIVERY_SLABS = [
+  { upToKm: 2, feePaise: 2000 },
+  { upToKm: 5, feePaise: 3500 },
+  { upToKm: 10, feePaise: 5000 },
+];
+
+/**
+ * The mock distance from a shop to an address: the straight line when the address has a pin,
+ * otherwise a guess from the PIN code (the shop's own PIN is 1.5 km, another PIN it serves 4 km,
+ * any other PIN is unknown). The server does the real work.
+ */
+function mockDistanceKm(shop: ShopSeed, a: { pincode: string; location: unknown }): number | null {
+  const c = (a.location as { coordinates?: [number, number] } | null)?.coordinates;
+  if (c) {
+    const rad = (d: number) => (d * Math.PI) / 180;
+    const h =
+      Math.sin(rad(shop.location[1] - c[1]) / 2) ** 2 +
+      Math.cos(rad(c[1])) *
+        Math.cos(rad(shop.location[1])) *
+        Math.sin(rad(shop.location[0] - c[0]) / 2) ** 2;
+    return Math.round(2 * 6371 * Math.asin(Math.sqrt(h)) * 10) / 10;
+  }
+  if (a.pincode === shop.pincode) return 1.5;
+  return shop.servedPincodes.includes(a.pincode) ? 4 : null;
+}
+
 /** The cart as the API reads it: today's prices and stock, the shared bill rules. */
-function readCart(state: CartState, fulfilment: 'delivery' | 'pickup'): PharmacyCart {
+function readCart(
+  state: CartState,
+  fulfilment: 'delivery' | 'pickup',
+  address?: { pincode: string; location: unknown },
+): PharmacyCart {
   persistCarts();
   const shop = state.shopSlug ? shopOf(state.shopSlug) : undefined;
   if (!shop || state.items.length === 0) {
@@ -483,6 +516,15 @@ function readCart(state: CartState, fulfilment: 'delivery' | 'pickup'): Pharmacy
       issue,
     };
   });
+  // PH-100: the fee is the platform's, by distance. Without an address it is the first slab.
+  let feePaise = MOCK_DELIVERY_SLABS[0]!.feePaise;
+  let delivery: PharmacyCart['delivery'] = null;
+  if (fulfilment === 'delivery' && address) {
+    const km = mockDistanceKm(shop, address);
+    const r = resolvePharmacyDeliveryFee(MOCK_DELIVERY_SLABS, km);
+    delivery = { distanceKm: km, distanceKnown: r?.distanceKnown ?? true, deliverable: r !== null };
+    if (r) feePaise = r.feePaise;
+  }
   const bill = computePharmacyBill(
     lines.map((l) => ({
       mrpPaise: l.mrpPaise,
@@ -493,12 +535,14 @@ function readCart(state: CartState, fulfilment: 'delivery' | 'pickup'): Pharmacy
     })),
     shop,
     fulfilment,
+    feePaise,
   );
   const blockers: PharmacyCartBlocker[] = [];
   if (lines.some((l) => l.issue)) blockers.push('unavailable_items');
   if (bill.amountToMinimumPaise > 0) blockers.push('below_minimum');
   if (!shop.open) blockers.push('shop_closed');
   if (fulfilment === 'delivery' && !shop.deliveryEnabled) blockers.push('delivery_off');
+  if (delivery && !delivery.deliverable) blockers.push('outside_radius');
   return {
     shop: {
       slug: shop.slug,
@@ -506,6 +550,7 @@ function readCart(state: CartState, fulfilment: 'delivery' | 'pickup'): Pharmacy
       open: shop.open,
       deliveryEnabled: shop.deliveryEnabled,
       pickupEnabled: shop.pickupEnabled,
+      codEnabled: shop.codEnabled,
     },
     lines,
     bill,
@@ -513,6 +558,7 @@ function readCart(state: CartState, fulfilment: 'delivery' | 'pickup'): Pharmacy
     canCheckout: blockers.length === 0,
     itemCount: lines.reduce((n, l) => n + l.qty, 0),
     updatedAt: state.updatedAt,
+    delivery,
   };
 }
 
@@ -694,7 +740,9 @@ export const handlersPharmacy = [
     const q = queryOf(request, PharmacyCartQuerySchema);
     if (q.error) return q.error;
     await delay(120);
-    return ok(PharmacyCartSchema, readCart(cartOf(auth.user.id), q.data.fulfilment));
+    const address = q.data.addressId ? mockAddressOf(auth.user.id, q.data.addressId) : undefined;
+    if (q.data.addressId && !address) return apiError(404, 'NOT_FOUND', 'Address not found');
+    return ok(PharmacyCartSchema, readCart(cartOf(auth.user.id), q.data.fulfilment, address));
   }),
 
   http.delete(url(P.myPharmacyCart), async () => {
@@ -802,8 +850,13 @@ export const handlersPharmacy = [
 // ---- For the mock orders (handlers-pharmacy-orders.ts) ---------------------------------------
 
 /** The patient's cart as the API reads it now (today's prices and stock). */
-export function mockReadCart(userId: string, fulfilment: 'delivery' | 'pickup' = 'delivery') {
-  return readCart(cartOf(userId), fulfilment);
+export function mockReadCart(
+  userId: string,
+  fulfilment: 'delivery' | 'pickup' = 'delivery',
+  addressId?: string,
+) {
+  const address = addressId ? mockAddressOf(userId, addressId) : undefined;
+  return readCart(cartOf(userId), fulfilment, address);
 }
 
 /** Empties the patient's cart (an order was placed from it). */

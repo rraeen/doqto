@@ -3,6 +3,7 @@ import {
   DeliverPharmacyOrderRequestSchema,
   ENDPOINTS,
   PHARMACY_DELIVERY_OTP_ATTEMPTS,
+  type PharmacyReceiverRelation,
   PharmacyAdminOrderPageSchema,
   PharmacyAdminOrderSchema,
   PharmacyReasonRequestSchema,
@@ -23,6 +24,13 @@ import { apiRequest } from '../api';
  */
 export type DeliveryRow = PharmacyAdminOrderRow & { updatedAt?: string; patientPhone?: string };
 
+/** Optional record of who received the order (DL-01). */
+export interface DeliveryHandover {
+  receivedBy?: string;
+  relation?: PharmacyReceiverRelation;
+  note?: string;
+}
+
 export interface DeliveryListQuery {
   status?: PharmacyOrderStatus;
   q?: string;
@@ -39,8 +47,16 @@ export interface PharmacyDeliveryClient {
   get(orderId: string): Promise<PharmacyAdminOrder>;
   /** `dispatched` to `out_for_delivery`. */
   start(orderId: string): Promise<PharmacyAdminOrder>;
-  /** With the code the patient reads out. Never kept by the client. */
-  deliver(orderId: string, otp: string): Promise<PharmacyAdminOrder>;
+  /**
+   * With the code the patient reads out. Never kept by the client. A cash on delivery order also
+   * needs `cashCollectedPaise`, the exact amount due (PH-101).
+   */
+  deliver(
+    orderId: string,
+    otp: string,
+    cashCollectedPaise?: number,
+    handover?: DeliveryHandover,
+  ): Promise<PharmacyAdminOrder>;
   cancel(orderId: string, reason: string): Promise<PharmacyAdminOrder>;
   unlock(orderId: string, reason: string): Promise<PharmacyAdminOrder>;
 }
@@ -69,10 +85,14 @@ export const realPharmacyDeliveryClient: PharmacyDeliveryClient = {
       body: {},
       schema: PharmacyAdminOrderSchema,
     }),
-  deliver: (id, otp) =>
+  deliver: (id, otp, cashCollectedPaise, handover) =>
     apiRequest(paths.pharmacyOrderDeliver(id), {
       method: 'POST',
-      body: DeliverPharmacyOrderRequestSchema.parse({ otp }),
+      body: DeliverPharmacyOrderRequestSchema.parse({
+        otp,
+        ...(handover ?? {}),
+        ...(cashCollectedPaise === undefined ? {} : { cashCollectedPaise }),
+      }),
       schema: PharmacyAdminOrderSchema,
     }),
   cancel: (id, reason) =>
@@ -110,6 +130,8 @@ interface Seed {
   paid?: boolean;
   wrong?: number;
   pickup?: boolean;
+  /** Cash on delivery: the patient pays the delivery person at the door (PH-101). */
+  cod?: boolean;
 }
 
 const SHOPS: [string, string][] = [
@@ -139,6 +161,7 @@ const SEEDS: Seed[] = [
   { status: 'delivered', age: 180, shop: SHOPS[0]! },
   { status: 'delivered', age: 3 * 24 * 60, shop: SHOPS[1]! },
   { status: 'cancelled', age: 5 * 60, shop: SHOPS[2]! },
+  { status: 'out_for_delivery', age: 50, shop: SHOPS[0]!, paid: false, cod: true },
 ];
 
 /**
@@ -221,8 +244,17 @@ export function createMockPharmacyDeliveryClient(
       fulfilment: 'delivery',
       items,
       bill,
+      cod: s.cod
+        ? {
+            amountDuePaise: bill.totalPaise,
+            cashStatus: 'pending',
+            cashCollectedPaise: 0,
+            collectedAt: null,
+            depositedAt: null,
+          }
+        : null,
       payment: {
-        method: 'online',
+        method: s.cod ? 'cod' : 'online',
         status: !paid ? 'pending' : s.status === 'cancelled' ? 'refunded' : 'paid',
         paidAt: paid ? placedAt.toISOString() : null,
         refundedPaise: s.status === 'cancelled' ? bill.totalPaise : 0,
@@ -342,9 +374,9 @@ export function createMockPharmacyDeliveryClient(
       move(o, 'out_for_delivery', null);
       return structuredClone(o);
     },
-    async deliver(id, otp) {
+    async deliver(id, otp, cashCollectedPaise, handover) {
       await wait();
-      const parsed = DeliverPharmacyOrderRequestSchema.safeParse({ otp });
+      const parsed = DeliverPharmacyOrderRequestSchema.safeParse({ otp, ...(handover ?? {}) });
       if (!parsed.success) {
         throw new ApiError(400, 'VALIDATION_FAILED', 'Some fields are invalid', {
           issues: [{ path: 'otp', message: 'Expected the 6-digit delivery code' }],
@@ -364,7 +396,26 @@ export function createMockPharmacyDeliveryClient(
           attemptsLeft: PHARMACY_DELIVERY_OTP_ATTEMPTS - wrong - 1,
         });
       }
+      // Cash on delivery: the exact cash is recorded before the order is delivered (PH-101).
+      if (o.cod && cashCollectedPaise !== o.cod.amountDuePaise) {
+        throw new ApiError(400, 'VALIDATION_FAILED', 'Collect the exact amount', {
+          issues: [{ path: 'cashCollectedPaise', message: 'The cash must equal the amount due' }],
+        });
+      }
       move(o, 'delivered', null);
+      o.deliveredAt = clock().toISOString();
+      o.deliveredByName = 'Dev';
+      if (handover && Object.keys(handover).length > 0) o.deliveredTo = { ...handover };
+      if (o.cod) {
+        const at = clock().toISOString();
+        o.cod = {
+          ...o.cod,
+          cashStatus: 'collected',
+          cashCollectedPaise: o.cod.amountDuePaise,
+          collectedAt: at,
+        };
+        o.payment = { ...o.payment, status: 'paid', paidAt: at };
+      }
       return structuredClone(o);
     },
     async cancel(id, reason) {

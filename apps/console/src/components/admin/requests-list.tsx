@@ -10,7 +10,12 @@ import Link from 'next/link';
 import { useState } from 'react';
 import { useT } from '@/i18n/admin';
 import { basePath } from '@/lib/admin-config';
-import { applicationsKey, listApplications } from '@/lib/admin-api';
+import {
+  applicationsKey,
+  listApplications,
+  listProfileChanges,
+  profileChangesKey,
+} from '@/lib/admin-api';
 import { unitStatusTone } from '@/lib/unit-status';
 import { KIND_ICON_BY_SERVICE } from './provider-meta';
 
@@ -34,6 +39,8 @@ export function RequestsList() {
   const t = useT();
   const [tab, setTab] = useState<UnitStatus | 'all'>('pending');
   const q = useQuery({ queryKey: applicationsKey(tab), queryFn: () => listApplications(tab) });
+  const changes = useQuery({ queryKey: profileChangesKey, queryFn: listProfileChanges });
+  const waiting = changes.data?.items.length ?? 0;
   const counts = q.data?.counts;
   const total = counts
     ? Object.values(counts).reduce((a, b) => a + b, 0) - counts.draft
@@ -42,6 +49,20 @@ export function RequestsList() {
   return (
     <>
       <PageHeader title={t('areas.requests.title')} description={t('areas.requests.description')} />
+      {waiting > 0 && (
+        <div
+          role="status"
+          className="mb-4 flex flex-wrap items-center justify-between gap-2 rounded-md border border-warning bg-warning-bg px-4 py-3 text-sm text-ink"
+        >
+          <span>{t('requests.profileChangesBanner', { count: String(waiting) })}</span>
+          <Link
+            href={basePath + '/profile-changes'}
+            className="font-semibold text-brand-700 hover:underline"
+          >
+            {t('requests.profileChangesLink')}
+          </Link>
+        </div>
+      )}
       <div role="tablist" className="mb-4 flex flex-wrap gap-2">
         {TABS.map((s) => {
           const n = s === 'all' ? total : counts?.[s];

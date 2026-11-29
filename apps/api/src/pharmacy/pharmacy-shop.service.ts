@@ -11,6 +11,7 @@ import { InjectModel } from '@nestjs/mongoose';
 import { Model, Types } from 'mongoose';
 import { AppException } from '../common/http/app-exception';
 import { zodCheck } from '../common/http/zod-check';
+import { Unit } from '../console-auth/organization.schema';
 import { WorkspacesService } from '../console-auth/workspaces.service';
 import { PharmacyShop, type PharmacyShopDocument } from './pharmacy.schema';
 import { PHARMACY_NEED, pharmacyScope, type PharmacyNeed } from './pharmacy-scope';
@@ -99,6 +100,7 @@ export class PharmacyShopService {
   constructor(
     @InjectModel(PharmacyShop.name) private readonly shops: Model<PharmacyShop>,
     private readonly workspaces: WorkspacesService,
+    @InjectModel(Unit.name) private readonly units: Model<Unit>,
   ) {}
 
   private scope(accountId: string, unitId: string, need: PharmacyNeed): Promise<Workspace> {
@@ -118,11 +120,17 @@ export class PharmacyShopService {
 
   async put(accountId: string, unitId: string, body: unknown): Promise<PharmacyShopDto> {
     const ws = await this.scope(accountId, unitId, PHARMACY_NEED.shopWrite);
-    const input = zodCheck(PutPharmacyShopRequestSchema, body);
+    const parsed = zodCheck(PutPharmacyShopRequestSchema, body);
     // One request carries the whole shop, so each half is checked: the profile needs `shopProfile`,
     // hours, delivery, pickup and cash on delivery need `shopSettings`. A half that is unchanged is fine.
     const current = await this.shops.findOne({ unitId: new Types.ObjectId(unitId) }).exec();
     if (!current) throw this.notPublished();
+    // PH-100: the delivery fee is set by Doqto by distance. An old client may still send `feePaise`;
+    // it is accepted and ignored (the stored value is kept).
+    const input = {
+      ...parsed,
+      delivery: { ...parsed.delivery, feePaise: current.delivery.feePaise },
+    };
     const saved = toShopDto(current);
     if (!hasPermission(ws, 'shopSettings') && settingsPart(saved) !== settingsPart(input)) {
       throw AppException.forbidden('Not allowed for your account');
@@ -139,6 +147,10 @@ export class PharmacyShopService {
       )
       .exec();
     if (!shop) throw this.notPublished();
+    // The service keeps one name everywhere (services list, admin requests, staff): follow the shop's.
+    if (shop.name !== current.name) {
+      await this.units.updateOne({ _id: shop.unitId }, { $set: { name: shop.name } }).exec();
+    }
     return toShopDto(shop);
   }
 

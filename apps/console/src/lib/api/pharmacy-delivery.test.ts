@@ -128,7 +128,7 @@ describe('the mock delivery client', () => {
   it('answers in the shared shapes, unpaid orders included, and never has the code', async () => {
     const c = make();
     const page = PharmacyAdminOrderPageSchema.parse(await c.list({}));
-    expect(page.total).toBe(13);
+    expect(page.total).toBe(14);
     expect(page.items.some((r) => r.status === 'payment_pending')).toBe(true);
     for (const r of page.items) {
       const o = PharmacyAdminOrderSchema.parse(await c.get(r.id));

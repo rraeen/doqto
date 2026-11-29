@@ -239,6 +239,28 @@ export const WHATSAPP_TEMPLATES = {
     },
   },
 
+  pharmacy_order_placed_cod: {
+    bspName: 'doqto_pharmacy_order_placed_cod',
+    category: 'UTILITY',
+    trigger: 'A cash on delivery pharmacy order is placed (PH-101).',
+    params: [orderNumber, amount],
+    body: {
+      en: 'Your order {{1}} is placed. Please pay Rs {{2}} in cash to the Doqto delivery person when it arrives. Keep the exact amount ready.\n\nDoqto',
+      hi: 'आपका ऑर्डर {{1}} हो गया है। डिलीवरी पर Doqto डिलीवरी व्यक्ति को Rs {{2}} नकद दें। सही रकम तैयार रखें।\n\nDoqto',
+    },
+  },
+
+  pharmacy_order_ready_for_pickup: {
+    bspName: 'doqto_pharmacy_order_ready_for_pickup',
+    category: 'UTILITY',
+    trigger: 'The shop marks a pickup order ready (PH-102). Never carries the pickup code.',
+    params: [orderNumber, shopName],
+    body: {
+      en: 'Your order {{1}} from {{2}} is ready for pickup. Open the Doqto app to see your pickup code and show it at the shop.\n\nDoqto',
+      hi: 'आपका ऑर्डर {{1}} ({{2}} से) लेने के लिए तैयार है। पिकअप कोड देखने के लिए Doqto ऐप खोलें और दुकान पर दिखाएँ।\n\nDoqto',
+    },
+  },
+
   pharmacy_order_packed: {
     bspName: 'doqto_pharmacy_order_packed',
     category: 'UTILITY',

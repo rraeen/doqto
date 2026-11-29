@@ -207,8 +207,10 @@ describe('pharmacy lifecycle: happy path and failure paths', () => {
   /** Cart, checkout, return the order and its gateway order id (payment still pending). */
   async function place(p: Patient, lines: [Types.ObjectId, number][], total: number) {
     for (const [id, qty] of lines) await addToCart(p, id, qty).expect(201);
-    const res = CreatePharmacyOrderResponseSchema.parse((await checkout(p, total).expect(201)).body);
-    return { order: res.order, gatewayOrderId: res.payment.orderId };
+    const res = CreatePharmacyOrderResponseSchema.parse(
+      (await checkout(p, total).expect(201)).body,
+    );
+    return { order: res.order, gatewayOrderId: res.payment!.orderId };
   }
   const payDemo = (p: Patient, id: string) =>
     http().post(`${ORDERS}/${id}/pay/demo`).set('Authorization', p.auth).expect(200);
@@ -259,7 +261,11 @@ describe('pharmacy lifecycle: happy path and failure paths', () => {
     const item = await product(5);
     const p = await patientWithAddress();
     const { order } = await place(p, [[item, 2]], 11000);
-    expect(order.bill).toMatchObject({ itemsPaise: 8000, deliveryFeePaise: 3000, totalPaise: 11000 });
+    expect(order.bill).toMatchObject({
+      itemsPaise: 8000,
+      deliveryFeePaise: 3000,
+      totalPaise: 11000,
+    });
     expect(order.status).toBe('payment_pending');
     expect(await stockOf(item)).toBe(3);
 
@@ -275,7 +281,12 @@ describe('pharmacy lifecycle: happy path and failure paths', () => {
 
     // Privacy: no OTP, hash or sealed copy in what the shop and the admin see.
     const shopBody = JSON.stringify(
-      (await http().get(shopUrl(`/${order.id}`)).set('Cookie', ownerJar).expect(200)).body,
+      (
+        await http()
+          .get(shopUrl(`/${order.id}`))
+          .set('Cookie', ownerJar)
+          .expect(200)
+      ).body,
     );
     const adminBody = JSON.stringify(
       (await http().get(`${P}/${order.id}`).set('Cookie', adminJar).expect(200)).body,
@@ -301,11 +312,10 @@ describe('pharmacy lifecycle: happy path and failure paths', () => {
     expect(entries.every((e) => e['eligibleAt'] instanceof Date)).toBe(true);
 
     // Invoice: the patient fetches it, it carries the next serial, and the tax math equals the bill.
-    await http()
-      .get(`${ORDERS}/${order.id}/invoice`)
-      .set('Authorization', p.auth)
-      .expect(200);
-    const inv = await db.collection('pharmacyInvoices').findOne({ orderId: new Types.ObjectId(order.id) });
+    await http().get(`${ORDERS}/${order.id}/invoice`).set('Authorization', p.auth).expect(200);
+    const inv = await db
+      .collection('pharmacyInvoices')
+      .findOne({ orderId: new Types.ObjectId(order.id) });
     expect(inv?.['seq']).toBe(1);
     expect(String(inv?.['number'])).toMatch(new RegExp('^PH/[A-Z0-9]{6}/2026-27/000001$'));
     const snap = inv?.['snapshot'] as {
@@ -325,7 +335,9 @@ describe('pharmacy lifecycle: happy path and failure paths', () => {
     const otp2 = await toOutForDelivery(p, second.id);
     await deliver(second.id, otp2).expect(200);
     await http().get(`${ORDERS}/${second.id}/invoice`).set('Authorization', p.auth).expect(200);
-    const inv2 = await db.collection('pharmacyInvoices').findOne({ orderId: new Types.ObjectId(second.id) });
+    const inv2 = await db
+      .collection('pharmacyInvoices')
+      .findOne({ orderId: new Types.ObjectId(second.id) });
     expect(inv2?.['seq']).toBe(2);
 
     // Revenue equals the ledger sums of the two delivered orders.
@@ -451,7 +463,14 @@ describe('pharmacy lifecycle: happy path and failure paths', () => {
     const a = await product(5, { price: 4000 });
     const b = await product(5, { price: 2000 });
     const p = await patientWithAddress();
-    const { order } = await place(p, [[a, 1], [b, 2]], 11000);
+    const { order } = await place(
+      p,
+      [
+        [a, 1],
+        [b, 2],
+      ],
+      11000,
+    );
     await payDemo(p, order.id);
     await shopStep(order.id, 'accept').expect(200);
     await shopStep(order.id, 'unavailable', { productId: b.toHexString() }).expect(200);
@@ -472,7 +491,14 @@ describe('pharmacy lifecycle: happy path and failure paths', () => {
     const a = await product(5, { price: 4000 });
     const b = await product(5, { price: 2000 });
     const p = await patientWithAddress();
-    const { order } = await place(p, [[a, 1], [b, 2]], 11000);
+    const { order } = await place(
+      p,
+      [
+        [a, 1],
+        [b, 2],
+      ],
+      11000,
+    );
     await payDemo(p, order.id);
     await shopStep(order.id, 'accept').expect(200);
     await shopStep(order.id, 'unavailable', { productId: b.toHexString() }).expect(200);
@@ -499,11 +525,9 @@ describe('pharmacy lifecycle: happy path and failure paths', () => {
     const loser = ra.status === 409 ? ra : rb;
     expect((loser.body as { error: { code: string } }).error.code).toBe('OUT_OF_STOCK');
     expect(await stockOf(last)).toBe(0);
-    expect(
-      await db
-        .collection('pharmacyOrders')
-        .countDocuments({ 'items.productId': last }),
-    ).toBe(1);
+    expect(await db.collection('pharmacyOrders').countDocuments({ 'items.productId': last })).toBe(
+      1,
+    );
   });
 
   it('webhook replay: one confirmation, one ledger sale, no repeated messages', async () => {
@@ -564,6 +588,67 @@ describe('pharmacy lifecycle: happy path and failure paths', () => {
     expect((await stored(order.id))?.['status']).toBe('delivered');
   });
 
+  it('pickup lifecycle: ready, code shown to the patient only, five wrong codes lock, picked up, eligible ledger, invoice (PH-102)', async () => {
+    const item = await product(3);
+    const p = await patientWithAddress();
+    await addToCart(p, item).expect(201);
+    const res = CreatePharmacyOrderResponseSchema.parse(
+      (await checkout(p, 4000, 'pickup').expect(201)).body,
+    );
+    const order = res.order;
+    expect(order.bill.deliveryFeePaise).toBe(0);
+    await payDemo(p, order.id);
+    // A pickup order is never dispatched.
+    await shopStep(order.id, 'accept').expect(200);
+    await shopStep(order.id, 'pack').expect(200);
+    await shopStep(order.id, 'dispatch').expect(409);
+    await shopStep(order.id, 'ready').expect(200);
+
+    const raw = (await http().get(`${ORDERS}/${order.id}`).set('Authorization', p.auth).expect(200))
+      .body as { status: string; pickupCode: string | null };
+    expect(raw.status).toBe('ready_for_pickup');
+    const code = raw.pickupCode!;
+    expect(code).toMatch(/^\d{6}$/);
+    const shopBody = JSON.stringify(
+      (await http().get(shopUrl(`/${order.id}`)).set('Cookie', ownerJar).expect(200)).body,
+    );
+    const adminBody = JSON.stringify(
+      (await http().get(`${P}/${order.id}`).set('Cookie', adminJar).expect(200)).body,
+    );
+    for (const body of [shopBody, adminBody]) {
+      expect(body).not.toContain(code);
+      expect(body).not.toMatch(/pickupCode|deliveryOtp|otpHash|Sealed/);
+    }
+
+    for (let n = 1; n < PHARMACY_DELIVERY_OTP_ATTEMPTS; n += 1) {
+      await shopStep(order.id, 'picked-up', { code: wrongOtp(code) }).expect(400);
+    }
+    const locked = await shopStep(order.id, 'picked-up', { code: wrongOtp(code) }).expect(400);
+    expect(locked.body).toMatchObject({ error: { code: 'OTP_LOCKED' } });
+    await shopStep(order.id, 'picked-up', { code }).expect(400);
+    await http()
+      .post(`${P}/${order.id}/unlock-otp`)
+      .set('Cookie', adminJar)
+      .send({ reason: 'Patient confirmed by phone' })
+      .expect(200);
+    await shopStep(order.id, 'picked-up', { code }).expect(200);
+    expect((await stored(order.id))?.['status']).toBe('picked_up');
+    expect(
+      ((await http().get(`${ORDERS}/${order.id}`).set('Authorization', p.auth)).body as {
+        pickupCode: string | null;
+      }).pickupCode,
+    ).toBeNull();
+
+    const entries = await ledger(order.id);
+    expect(entries.filter((e) => e['type'] === 'delivery_fee')).toHaveLength(0);
+    expect(entries.filter((e) => e['type'] === 'sale')).toHaveLength(1);
+    expect(entries.every((e) => e['eligibleAt'] instanceof Date)).toBe(true);
+    await http().get(`${ORDERS}/${order.id}/invoice`).set('Authorization', p.auth).expect(200);
+    expect(
+      await db.collection('pharmacyInvoices').countDocuments({ orderId: new Types.ObjectId(order.id) }),
+    ).toBe(1);
+  });
+
   it('dispute after delivery: admin partial refund, ledger and payment agree', async () => {
     const item = await product(3);
     const p = await patientWithAddress();
@@ -591,16 +676,153 @@ describe('pharmacy lifecycle: happy path and failure paths', () => {
     expect(JSON.stringify(dispute)).not.toMatch(/strip was missing/i);
   });
 
-  it('a changed price returns PRICE_CHANGED and charges nothing; COD is rejected', async () => {
-    const item = await product(3);
+  it('COD lifecycle: place, deliver with OTP and exact cash, deposit, settlement after deposit, manual refund (PH-101)', async () => {
+    const item = await product(5);
     const p = await patientWithAddress();
-    await addToCart(p, item).expect(201);
-    const wrong = await checkout(p, 6000).expect(409);
-    expect((wrong.body as { error: { code: string } }).error.code).toBe('PRICE_CHANGED');
-    expect(await stockOf(item)).toBe(3);
-    expect(await db.collection('pharmacyOrders').countDocuments({ userId: new Types.ObjectId(p.user.id) })).toBe(0);
+    await addToCart(p, item, 2).expect(201);
     keySeq += 1;
+    const placed = CreatePharmacyOrderResponseSchema.parse(
+      (
+        await http()
+          .post(ORDERS)
+          .set('Authorization', p.auth)
+          .set('Idempotency-Key', `life-key-${keySeq}-${Date.now()}`)
+          .send({
+            fulfilment: 'delivery',
+            addressId: p.addressId,
+            phone: '+919876543210',
+            expectedTotalPaise: 11000,
+            paymentMethod: 'cod',
+          })
+          .expect(201)
+      ).body,
+    );
+    const order = placed.order;
+    expect(placed.payment).toBeNull();
+    expect(order).toMatchObject({
+      status: 'placed',
+      cod: { amountDuePaise: 11000, cashStatus: 'pending' },
+    });
+    expect(await stockOf(item)).toBe(3);
+    expect(await ledger(order.id)).toHaveLength(0);
+
+    const payable = async () =>
+      PharmacyRevenueSchema.parse(
+        (
+          await http()
+            .get(`${shopBase()}/revenue?from=${istToday()}&to=${istToday()}`)
+            .set('Cookie', ownerJar)
+            .expect(200)
+        ).body,
+      ).payableNowPaise;
+    const payableBefore = await payable();
+
+    // The shop sees that Doqto collects the cash; no staff ids anywhere a shop or patient can read.
+    const shopBody = (
+      await http()
+        .get(shopUrl(`/${order.id}`))
+        .set('Cookie', ownerJar)
+        .expect(200)
+    ).body as { cod: { amountDuePaise: number } };
+    expect(shopBody.cod.amountDuePaise).toBe(11000);
+    expect(JSON.stringify(shopBody)).not.toMatch(/collectedBy|depositId|deliveryStaffId/);
+    for (const step of ['accept', 'pack', 'dispatch']) await shopStep(order.id, step).expect(200);
+    await http().post(`${P}/${order.id}/out-for-delivery`).set('Cookie', adminJar).expect(200);
+    const otp = await otpOf(p, order.id);
+
+    // The cash must be recorded and exact before the order can be delivered.
+    const cashless = await deliver(order.id, otp).expect(400);
+    expect((cashless.body as { error: { code: string } }).error.code).toBe('VALIDATION_FAILED');
     await http()
+      .post(`${P}/${order.id}/deliver`)
+      .set('Cookie', adminJar)
+      .send({ otp, cashCollectedPaise: 10000 })
+      .expect(400);
+    expect((await mine(p, order.id)).status).toBe('out_for_delivery');
+    await http()
+      .post(`${P}/${order.id}/deliver`)
+      .set('Cookie', adminJar)
+      .send({ otp, cashCollectedPaise: 11000 })
+      .expect(200);
+    const done = await mine(p, order.id);
+    expect(done).toMatchObject({
+      status: 'delivered',
+      payment: { method: 'cod', status: 'paid' },
+      cod: { cashStatus: 'collected', cashCollectedPaise: 11000 },
+    });
+    expect(JSON.stringify(done)).not.toMatch(/collectedBy|depositId|deliveryStaffId/);
+
+    // Delivered: in the ledger, but not settlement-eligible until the cash is deposited.
+    let entries = await ledger(order.id);
+    expect(entries.filter((e) => e['type'] === 'sale').map((e) => e['amountPaise'])).toEqual([
+      8000,
+    ]);
+    expect(entries.every((e) => e['eligibleAt'] === null)).toBe(true);
+    expect(await payable()).toBe(payableBefore);
+
+    // Reconcile: per staff member per day; a wrong amount is refused.
+    const day = (
+      await http()
+        .get(`/api/v1/platform/pharmacy-cash?date=${istToday()}`)
+        .set('Cookie', adminJar)
+        .expect(200)
+    ).body as {
+      rows: {
+        staffId: string;
+        staffName: string;
+        collectedPaise: number;
+        outstandingPaise: number;
+      }[];
+    };
+    const row = day.rows.find((r) => r.collectedPaise === 11000)!;
+    expect(row).toMatchObject({ outstandingPaise: 11000 });
+    expect(Object.keys(row)).not.toContain('email');
+    const deposit = (amountPaise: number) =>
+      http()
+        .post('/api/v1/platform/pharmacy-cash/deposits')
+        .set('Cookie', adminJar)
+        .send({ staffId: row.staffId, date: istToday(), amountPaise, reference: 'RCPT-0001' });
+    await deposit(5000).expect(400);
+    const after = (await deposit(11000).expect(200)).body as {
+      rows: { staffId: string; depositedPaise: number; outstandingPaise: number }[];
+    };
+    expect(after.rows.find((r) => r.staffId === row.staffId)).toMatchObject({
+      depositedPaise: 11000,
+      outstandingPaise: 0,
+    });
+    await deposit(11000).expect(404);
+    expect((await mine(p, order.id)).cod).toMatchObject({ cashStatus: 'deposited' });
+    entries = await ledger(order.id);
+    expect(entries.every((e) => e['eligibleAt'] instanceof Date)).toBe(true);
+    expect(await payable()).toBe(payableBefore + 8000);
+
+    // The invoice says it was cash on delivery (the PDF is built from the order).
+    await http().get(`${ORDERS}/${order.id}/invoice`).set('Authorization', p.auth).expect(200);
+
+    // Manual refund of cash: capped at what was collected, ledger refund, audit-logged.
+    const refund = (amountPaise: number) =>
+      http()
+        .post(`${P}/${order.id}/cod-refund`)
+        .set('Cookie', adminJar)
+        .send({ amountPaise, reason: 'Damaged item', reference: 'CASH-OUT-1' });
+    await refund(11001).expect(400);
+    await refund(2000).expect(200);
+    expect(await ledgerSum(order.id, ['refund'])).toBe(-2000);
+    expect(
+      await db.collection('auditLogs').countDocuments({ action: 'pharmacy.order_cod_refund' }),
+    ).toBe(1);
+    expect(
+      await db.collection('auditLogs').countDocuments({ action: 'pharmacy.cash_deposit' }),
+    ).toBe(1);
+    await refund(9001).expect(400);
+  });
+
+  it('COD cancelled before delivery: restocked, nothing refunded, nothing in the ledger (PH-101)', async () => {
+    const item = await product(4);
+    const p = await patientWithAddress();
+    await addToCart(p, item, 1).expect(201);
+    keySeq += 1;
+    const res = await http()
       .post(ORDERS)
       .set('Authorization', p.auth)
       .set('Idempotency-Key', `life-key-${keySeq}-${Date.now()}`)
@@ -609,6 +831,41 @@ describe('pharmacy lifecycle: happy path and failure paths', () => {
         addressId: p.addressId,
         phone: '+919876543210',
         expectedTotalPaise: 7000,
+        paymentMethod: 'cod',
+      })
+      .expect(201);
+    const id = (res.body as { order: { id: string } }).order.id;
+    expect(await stockOf(item)).toBe(3);
+    await http()
+      .post(`${ORDERS}/${id}/cancel`)
+      .set('Authorization', p.auth)
+      .send({ reason: 'Changed my mind' })
+      .expect(200);
+    expect(await stockOf(item)).toBe(4);
+    expect(await ledger(id)).toHaveLength(0);
+    expect((await stored(id))?.['payment']).toMatchObject({ status: 'pending', refundedPaise: 0 });
+  });
+  it('a changed price returns PRICE_CHANGED and charges nothing; COD for pickup is rejected', async () => {
+    const item = await product(3);
+    const p = await patientWithAddress();
+    await addToCart(p, item).expect(201);
+    const wrong = await checkout(p, 6000).expect(409);
+    expect((wrong.body as { error: { code: string } }).error.code).toBe('PRICE_CHANGED');
+    expect(await stockOf(item)).toBe(3);
+    expect(
+      await db
+        .collection('pharmacyOrders')
+        .countDocuments({ userId: new Types.ObjectId(p.user.id) }),
+    ).toBe(0);
+    keySeq += 1;
+    await http()
+      .post(ORDERS)
+      .set('Authorization', p.auth)
+      .set('Idempotency-Key', `life-key-${keySeq}-${Date.now()}`)
+      .send({
+        fulfilment: 'pickup',
+        phone: '+919876543210',
+        expectedTotalPaise: 4000,
         paymentMethod: 'cod',
       })
       .expect(400);
@@ -623,10 +880,16 @@ describe('pharmacy lifecycle: happy path and failure paths', () => {
 
     const item = await product(3);
     await addToCart(p, item).expect(201);
-    await db.collection('pharmacyProducts').updateOne({ _id: item }, { $set: { prescriptionRequired: true } });
+    await db
+      .collection('pharmacyProducts')
+      .updateOne({ _id: item }, { $set: { prescriptionRequired: true } });
     await checkout(p, 7000).expect(400);
     expect(await stockOf(item)).toBe(3);
-    expect(await db.collection('pharmacyOrders').countDocuments({ userId: new Types.ObjectId(p.user.id) })).toBe(0);
+    expect(
+      await db
+        .collection('pharmacyOrders')
+        .countDocuments({ userId: new Types.ObjectId(p.user.id) }),
+    ).toBe(0);
   });
 });
 

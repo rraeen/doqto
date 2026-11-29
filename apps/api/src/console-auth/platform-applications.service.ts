@@ -16,6 +16,7 @@ import { AppException } from '../common/http/app-exception';
 import { Account } from './account.schema';
 import { Organization, Unit, type UnitDocument } from './organization.schema';
 import { UnitPublishingService } from './unit-publishing.service';
+import { ADMIN_DELETABLE, UnitRemovalService } from './unit-removal.service';
 
 /** The review of provider applications by the Doqto team. */
 @Injectable()
@@ -24,6 +25,7 @@ export class PlatformApplicationsService {
     @InjectModel(Unit.name) private readonly units: Model<Unit>,
     @InjectModel(Organization.name) private readonly organizations: Model<Organization>,
     @InjectModel(Account.name) private readonly accounts: Model<Account>,
+    private readonly removal: UnitRemovalService,
     private readonly audit: AuditService,
     private readonly publishing: UnitPublishingService,
   ) {}
@@ -137,6 +139,16 @@ export class PlatformApplicationsService {
       after: { status: next, kind: unit.kind },
     });
     return this.detail(unitId);
+  }
+
+  /**
+   * Deletes a rejected Hospital / Clinic, lab or pharmacy application for good. Only after
+   * rejection (an approved one must be rejected first), and refused while it is still in use.
+   */
+  async remove(reviewer: { id: string }, unitId: string): Promise<{ deleted: true }> {
+    const unit = await this.find(unitId);
+    await this.removal.remove(reviewer, unit, ADMIN_DELETABLE, 'admin');
+    return { deleted: true };
   }
 
   private async find(unitId: string): Promise<UnitDocument> {

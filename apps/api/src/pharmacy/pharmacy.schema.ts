@@ -72,7 +72,7 @@ export class PharmacyShop {
   @Prop({ type: [HoursBlockSchema], default: [] }) hours: HoursBlock[];
   @Prop({ type: DeliverySettingsSchema, required: true }) delivery: DeliverySettings;
   @Prop({ default: true }) pickupEnabled: boolean;
-  @Prop({ default: false }) codEnabled: boolean;
+  @Prop({ default: true }) codEnabled: boolean;
   @Prop({ default: 0 }) commissionPercent: number;
   @Prop({ default: false }) isOpen: boolean;
   /** Shown to patients. Off when the unit is suspended. */

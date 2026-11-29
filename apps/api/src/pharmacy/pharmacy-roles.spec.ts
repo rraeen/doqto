@@ -45,7 +45,7 @@ function services(role: Role) {
   const products = new PharmacyProductsService(none, none, none, none, workspaces);
   const stock = new PharmacyStockService(none, none, none, products, workspaces);
   return {
-    shop: new PharmacyShopService(none, workspaces),
+    shop: new PharmacyShopService(none, workspaces, none),
     categories: new PharmacyCategoriesService(none, none, workspaces),
     products,
     stock,

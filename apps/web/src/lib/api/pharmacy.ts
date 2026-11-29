@@ -100,9 +100,11 @@ export async function getPharmacyProduct(
 export function getPharmacyCart(
   fulfilment: 'delivery' | 'pickup' = 'delivery',
   signal?: AbortSignal,
+  /** PH-100: a saved address; the server prices the delivery by distance to it. */
+  addressId?: string,
 ): Promise<PharmacyCart> {
   return apiRequest(ENDPOINTS.myPharmacyCart, {
-    query: { fulfilment },
+    query: addressId ? { fulfilment, addressId } : { fulfilment },
     schema: PharmacyCartSchema,
     signal,
   });

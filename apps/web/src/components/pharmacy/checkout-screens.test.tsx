@@ -85,7 +85,14 @@ async function ready(pincode = '243001') {
 const payButton = async () => {
   const button = await screen.findByRole('button', { name: /^Pay ₹/ });
   await waitFor(() =>
-    expect(screen.queryAllByRole('radio').some((r) => (r as HTMLInputElement).checked)).toBe(true),
+    expect(
+      screen
+        .queryAllByRole('radio')
+        .some(
+          (r) =>
+            (r as HTMLInputElement).name === 'pharmacy-address' && (r as HTMLInputElement).checked,
+        ),
+    ).toBe(true),
   );
   return button;
 };
@@ -107,12 +114,17 @@ describe('checkout screen', () => {
     renderWithProviders(<CheckoutPage />);
     const pay = await payButton();
     // 6 x Rs 27 = Rs 162 and Rs 30 delivery: the server's total, Rs 192.
-    expect(pay.textContent).toBe('Pay ₹192');
-    expect(screen.getByTestId('bill-total').textContent).toBe('₹192');
+    expect(pay.textContent).toBe('Pay ₹182');
+    expect(screen.getByTestId('bill-total').textContent).toBe('₹182');
     expect(screen.getByText('Paracetamol 500 mg x 6')).toBeTruthy();
     expect(screen.getByText(/The Doqto delivery team brings your order/)).toBeTruthy();
-    // Owner decisions: no pickup and no cash on delivery anywhere.
-    expect(document.body.textContent).not.toMatch(/pick ?up|cash on delivery|\bcod\b/i);
+    // Delivery is the default: no pickup code or pickup note until Pickup is chosen.
+    expect(screen.queryByTestId('pickup-info')).toBeNull();
+    // Cash on delivery is offered for delivery (PH-101), online stays the default.
+    expect(screen.getByRole('radio', { name: 'Cash on delivery' })).toBeTruthy();
+    expect((screen.getByRole('radio', { name: 'Pay online' }) as HTMLInputElement).checked).toBe(
+      true,
+    );
     const links = screen
       .getAllByRole('link')
       .filter((a) => a.getAttribute('href')?.startsWith('/pharmacy/policies#'));
@@ -159,6 +171,27 @@ describe('checkout screen', () => {
     expect(mockOrderCount(sessionUser()!.id)).toBe(1);
   });
 
+  it('cash on delivery: no payment sheet, placed at once, and the order says pay on delivery (PH-101)', async () => {
+    await ready();
+    renderWithProviders(<CheckoutPage />);
+    await payButton();
+    fireEvent.click(screen.getByRole('radio', { name: 'Cash on delivery' }));
+    expect(
+      screen.getByText('Pay cash to the Doqto delivery person. Keep the exact amount ready.'),
+    ).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: /^Place order, pay ₹\d+ on delivery$/ }));
+    await waitFor(() => expect(push).toHaveBeenCalledTimes(1));
+    expect(payWithRazorpay).not.toHaveBeenCalled();
+    const path = push.mock.calls[0]![0] as string;
+    expect(path).toMatch(/^\/pharmacy\/orders\/[0-9a-f]{24}\?placed=1$/);
+
+    search = new URLSearchParams('placed=1');
+    renderWithProviders(<OrderPage id={path.split('/')[3]!.split('?')[0]!} />);
+    expect(await screen.findByText(/^Order placed, pay ₹\d+ on delivery\.$/)).toBeTruthy();
+    expect(screen.queryByText('Your payment was not completed')).toBeNull();
+    expect(screen.queryByRole('button', { name: /pay again|try again/i })).toBeNull();
+  });
+
   it('sends the typed note and the chosen address, and never a computed total of its own', async () => {
     await ready();
     let sent: Record<string, unknown> = {};
@@ -180,9 +213,38 @@ describe('checkout screen', () => {
       fulfilment: 'delivery',
       paymentMethod: 'online',
       note: 'Ring twice',
-      expectedTotalPaise: 19200,
+      expectedTotalPaise: 18200,
     });
     expect(header).toMatch(/^[A-Za-z0-9_-]{8,64}$/);
+  });
+
+  it('pickup hides the address, shows the shop and hours, has no fee, and sends no address (PH-102)', async () => {
+    await ready();
+    let sent: Record<string, unknown> = {};
+    server.use(
+      http.post(url(ENDPOINTS.myPharmacyOrders.list), async ({ request }) => {
+        sent = (await request.clone().json()) as Record<string, unknown>;
+        return undefined;
+      }),
+    );
+    renderWithProviders(<CheckoutPage />);
+    await payButton();
+    fireEvent.click(screen.getByRole('radio', { name: 'Pickup' }));
+    expect(await screen.findByTestId('pickup-info')).toBeTruthy();
+    expect(screen.getByText('Pay online; collect at the shop with your code.')).toBeTruthy();
+    expect(await screen.findByText(/Collect from Sharma Medical Store/)).toBeTruthy();
+    expect(await screen.findByText(/Open today:/)).toBeTruthy();
+    // No address picker, no delivery fee: 6 x Rs 27 = Rs 162.
+    expect(screen.queryByText(/The Doqto delivery team brings your order/)).toBeNull();
+    const pay = await screen.findByRole('button', { name: 'Pay ₹162' });
+    fireEvent.click(pay);
+    await waitFor(() => expect(push).toHaveBeenCalled());
+    expect(sent).toMatchObject({
+      fulfilment: 'pickup',
+      paymentMethod: 'online',
+      expectedTotalPaise: 16200,
+    });
+    expect(sent).not.toHaveProperty('addressId');
   });
 
   it('PRICE_CHANGED shows the new total and asks to confirm before charging', async () => {
@@ -192,13 +254,13 @@ describe('checkout screen', () => {
     mockPharmacyProduct(para.id)!.pricePaise = 3000;
     fireEvent.click(pay);
     expect(await screen.findByText('The total has changed')).toBeTruthy();
-    expect(screen.getByText(/It was ₹192 and is now ₹210/)).toBeTruthy();
-    expect(screen.getByTestId('bill-total').textContent).toBe('₹210');
+    expect(screen.getByText(/It was ₹182 and is now ₹200/)).toBeTruthy();
+    expect(screen.getByTestId('bill-total').textContent).toBe('₹200');
     expect(push).not.toHaveBeenCalled();
-    fireEvent.click(await screen.findByRole('button', { name: 'Confirm and pay ₹210' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Confirm and pay ₹200' }));
     await waitFor(() => expect(push).toHaveBeenCalledTimes(1));
     const order = await ordersApi.listPharmacyOrders({});
-    expect(order.items[0]!.totalPaise).toBe(21000);
+    expect(order.items[0]!.totalPaise).toBe(20000);
   });
 
   it('OUT_OF_STOCK names the lines and links back to the cart', async () => {

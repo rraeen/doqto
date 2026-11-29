@@ -8,8 +8,12 @@ import {
 } from '@doqto/shared';
 import type { StatusTone } from '@doqto/ui/status-chip';
 
-/** What the shop can do to an order from its screens. `ready` and `picked-up` (pickup) are not here: pickup is undecided. */
-export type ShopAction = 'accept' | 'reject' | 'pack' | 'dispatch' | 'cancel';
+/**
+ * What the shop can do to an order from its screens. `ready` and `pickedUp` are for pickup orders
+ * (PH-102): `pickedUp` needs the patient's pickup code.
+ */
+export type ShopAction =
+  'accept' | 'reject' | 'pack' | 'dispatch' | 'cancel' | 'ready' | 'pickedUp';
 
 const TARGET: Record<ShopAction, PharmacyOrderStatus> = {
   accept: 'accepted',
@@ -17,6 +21,8 @@ const TARGET: Record<ShopAction, PharmacyOrderStatus> = {
   pack: 'packed',
   dispatch: 'dispatched',
   cancel: 'cancelled',
+  ready: 'ready_for_pickup',
+  pickedUp: 'picked_up',
 };
 
 export const ACTIONS_WITH_REASON: readonly ShopAction[] = ['reject', 'cancel'];
@@ -39,18 +45,22 @@ export function rightsOf(member: {
 /**
  * The buttons to show for an order in `status`. The status table decides what is possible
  * (`canTransition`, actor `shop`), and the role decides what this person may do. Cancel is only
- * offered from `accepted`, as the API does; nothing is offered for pickup moves.
+ * offered from `accepted` and `ready_for_pickup`, as the API does. A pickup order is marked ready
+ * and picked up; it is never dispatched (and a delivery order is never marked ready for pickup).
  */
 export function availableActions(
   status: PharmacyOrderStatus,
   rights: OrderRights,
   serverActions?: readonly PharmacyOrderStatus[],
+  fulfilment: 'delivery' | 'pickup' = 'delivery',
 ): ShopAction[] {
   const out: ShopAction[] = [];
   for (const action of Object.keys(TARGET) as ShopAction[]) {
     const to = TARGET[action];
     if (!canTransition(status, to, 'shop')) continue;
-    if (action === 'cancel' && status !== 'accepted') continue;
+    if (action === 'cancel' && status !== 'accepted' && status !== 'ready_for_pickup') continue;
+    if (action === 'dispatch' && fulfilment === 'pickup') continue;
+    if ((action === 'ready' || action === 'pickedUp') && fulfilment !== 'pickup') continue;
     if (serverActions && !serverActions.includes(to)) continue;
     if (action === 'dispatch' ? !rights.dispatch : !rights.orders) continue;
     out.push(action);
@@ -62,7 +72,10 @@ export const targetStatus = (action: ShopAction): PharmacyOrderStatus => TARGET[
 
 /** Statuses that need the shop to do something. */
 export const needsShop = (status: PharmacyOrderStatus): boolean =>
-  status === 'placed' || status === 'accepted' || status === 'packed';
+  status === 'placed' ||
+  status === 'accepted' ||
+  status === 'packed' ||
+  status === 'ready_for_pickup';
 
 export const STATUS_TONE: Record<PharmacyOrderStatus, StatusTone> = {
   payment_pending: 'neutral',
@@ -87,6 +100,8 @@ export const SHOP_FILTER_STATUSES: readonly PharmacyOrderStatus[] = [
   'dispatched',
   'out_for_delivery',
   'delivered',
+  'ready_for_pickup',
+  'picked_up',
   'rejected',
   'cancelled',
   'expired',

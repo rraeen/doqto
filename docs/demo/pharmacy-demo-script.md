@@ -43,7 +43,7 @@ The patient app uses the real API unless `NEXT_PUBLIC_API_MOCKS=true` (MSW mocks
 
 **It creates:** one org "Demo Pharmacy", one verified pharmacy unit, one shop "Sharma Medical Store (demo)" (slug `sharma-medical-store-demo`, Karol Bagh, Delhi 110005, open and listed, Mon to Sat 09:00 to 21:00, delivers to pincodes 110005 to 110008, fee Rs 30, free above Rs 500, minimum Rs 100, 60 minutes), the 8 default categories, and 40 over-the-counter products with opening stock. All marked demo.
 
-**It does NOT create:** any console login, patient, admin, manager or pharmacist. The shop belongs to a placeholder owner id, so **nobody can sign in to run it**. Its commission is 5 percent and COD is flagged on, unlike a real new shop (0 percent). Use it only to show patients a filled shop. To fill a pharmacy you already own: `DEMO_PHARMACY_UNIT_ID=<unit id> pnpm seed:pharmacy`.
+**It does NOT create:** any console login, patient, admin, manager or pharmacist. The shop belongs to a placeholder owner id, so **nobody can sign in to run it**. Like a real new shop, it starts at 0 percent commission with COD off. Use it only to show patients a filled shop. To fill a pharmacy you already own: `DEMO_PHARMACY_UNIT_ID=<unit id> pnpm seed:pharmacy`.
 
 **To get a pharmacy login (the real way, as in `apps/api/test/pharmacy-lifecycle.e2e-spec.ts`):**
 1. Register a console account (the owner) and sign in to the console.

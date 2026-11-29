@@ -30,6 +30,7 @@ export const ENDPOINTS = {
   },
   /** The Doqto team's review of provider applications (needs the admin role). */
   platform: {
+    me: '/platform/me',
     applications: '/platform/applications',
     application: (id: string) => `/platform/applications/${id}`,
     decision: (id: string) => `/platform/applications/${id}/decision`,
@@ -38,9 +39,13 @@ export const ENDPOINTS = {
     profileChange: (id: string) => `/platform/profile-changes/${id}`,
     profileChangeDecision: (id: string) => `/platform/profile-changes/${id}/decision`,
     /** `GET`: reviews waiting for approval (`?state=held_for_review|reported`). */
+    zones: '/platform/zones',
+    zone: (id: string) => `/platform/zones/${id}`,
     reviews: '/platform/reviews',
     reviewApprove: (id: string) => `/platform/reviews/${id}/approve`,
     reviewReject: (id: string) => `/platform/reviews/${id}/reject`,
+    /** `GET/PUT`: the platform-wide delivery fee slabs by distance (admin only, PH-100). */
+    pharmacyDeliveryFees: '/platform/pharmacy-delivery-fees',
     /** `GET`: pharmacy orders for Doqto delivery and support (`?status=&q=&cursor=&limit=`). */
     pharmacyOrders: '/platform/pharmacy-orders',
     pharmacyOrder: (id: string) => `/platform/pharmacy-orders/${id}`,
@@ -68,6 +73,12 @@ export const ENDPOINTS = {
     pharmacySettlementPay: (id: string) => `/platform/pharmacy-settlements/${id}/pay`,
     /** `GET`: the payout list as CSV. */
     pharmacySettlementsExport: '/platform/pharmacy-settlements/export',
+    /** `GET` `?date=`: cash on delivery collected per staff member per day (PH-101). */
+    pharmacyCash: '/platform/pharmacy-cash',
+    /** `POST`: record the cash a staff member handed in for a day. */
+    pharmacyCashDeposits: '/platform/pharmacy-cash/deposits',
+    /** `POST`: a manual refund of cash already collected on a COD order. */
+    pharmacyOrderCodRefund: (id: string) => `/platform/pharmacy-orders/${id}/cod-refund`,
     /** `GET`: the pharmacies with their status (`?status=`). */
     pharmacies: '/platform/pharmacies',
     /** `GET`: one pharmacy with its licence details. */
@@ -91,6 +102,8 @@ export const ENDPOINTS = {
   consoleWorkspaces: '/console/workspaces',
   /** `POST`: apply for one or more services with their forms. */
   consoleApplications: '/console/applications',
+  /** Demo mode only: every service with dummy data, already approved. */
+  consoleDevSeedServices: '/console/dev/seed-services',
   consoleWorkspace: (id: string) => `/console/workspaces/${id}`,
   /** `GET`: the doctor's approved reviews and how many wait for approval. */
   consoleReviews: (id: string) => `/console/workspaces/${id}/reviews`,
@@ -185,6 +198,8 @@ export const ENDPOINTS = {
   consolePharmacy: {
     /** `GET` / `PUT`: profile, hours, delivery. */
     shop: (id: string) => `/console/workspaces/${id}/pharmacy/shop`,
+    /** `POST`, demo mode only: categories, products and stock, and a shop ready to order from. */
+    seedStock: (id: string) => `/console/workspaces/${id}/pharmacy/shop/dev/seed-stock`,
     /** `PUT`: the open / closed toggle. */
     shopOpen: (id: string) => `/console/workspaces/${id}/pharmacy/shop/open`,
     /** `GET` the list; `POST` a new category. */
@@ -235,11 +250,10 @@ export const ENDPOINTS = {
     /** `POST`: cancel an accepted order with a reason (a paid order is refunded). */
     orderCancel: (id: string, orderId: string) =>
       `/console/workspaces/${id}/pharmacy/orders/${orderId}/cancel`,
-    // PENDING OWNER DECISION (pickup): remove these two if shop pickup is dropped.
     /** `POST`: a packed pickup order is ready for the patient. */
     orderReady: (id: string, orderId: string) =>
       `/console/workspaces/${id}/pharmacy/orders/${orderId}/ready`,
-    /** `POST`: the patient collected it. */
+    /** `POST` `{ code }`: the patient collected it (the pickup code is checked). */
     orderPickedUp: (id: string, orderId: string) =>
       `/console/workspaces/${id}/pharmacy/orders/${orderId}/picked-up`,
     /** `POST`: mark an item of an accepted order unavailable (the patient decides). */

@@ -1,4 +1,5 @@
 import {
+  CodRefundPharmacyOrderRequestSchema,
   DeliverPharmacyOrderRequestSchema,
   PHARMACY_DELIVERY_OTP_ATTEMPTS,
   PharmacyAdminOrderListQuerySchema,
@@ -16,12 +17,17 @@ import { zodCheck } from '../common/http/zod-check';
 import type { PlatformUser } from '../console-auth/platform-auth.guard';
 import { User } from '../users/user.schema';
 import { toAdminOrder, toAdminOrderRow } from './pharmacy-admin-order-presenters';
+import { istDate } from './pharmacy-cash.service';
 import { PharmacyInvoice } from './pharmacy-invoice.schema';
 import { PharmacyLedgerService } from './pharmacy-ledger.service';
 import { PharmacyOrder, type PharmacyOrderDocument } from './pharmacy-order.schema';
 import { PharmacyOrdersService } from './pharmacy-orders.service';
 
 const escapeRegex = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+/** The name support sees on the delivered step (DL-02): the first word, never the whole address book. */
+function firstName(name: string): string {
+  return (name.trim().split(/\s+/)[0] ?? '').slice(0, 80);
+}
 const conflict = (message: string) => new AppException(HttpStatus.CONFLICT, 'CONFLICT', message);
 
 /**
@@ -96,10 +102,42 @@ export class PharmacyAdminOrdersService {
    * unlocked. Delivering twice, or two staff at once, is `CONFLICT` for all but one.
    */
   async deliver(admin: PlatformUser, orderId: string, body: unknown): Promise<PharmacyAdminOrder> {
-    const { otp } = zodCheck(DeliverPharmacyOrderRequestSchema, body);
+    const { otp, cashCollectedPaise, receivedBy, relation, note } = zodCheck(
+      DeliverPharmacyOrderRequestSchema,
+      body,
+    );
+    const deliveredTo = {
+      ...(receivedBy ? { receivedBy } : {}),
+      ...(relation ? { relation } : {}),
+      ...(note ? { note } : {}),
+    };
+    const hasHandover = Object.keys(deliveredTo).length > 0;
+    const deliveredByName = firstName(admin.name);
     const before = await this.find(orderId);
     if (before.status !== 'out_for_delivery') {
       throw conflict(`This order is ${before.status.replace(/_/g, ' ')}, not out for delivery`);
+    }
+    // Cash on delivery (PH-101): the staff member records exactly the amount due before delivering.
+    const cod = before.cod;
+    if (cod && cashCollectedPaise !== cod.amountDuePaise) {
+      throw new AppException(
+        HttpStatus.BAD_REQUEST,
+        'VALIDATION_FAILED',
+        `Collect exactly Rs ${(cod.amountDuePaise / 100).toFixed(2)} in cash before marking this order delivered`,
+        {
+          issues: [
+            { path: 'cashCollectedPaise', message: 'The cash collected must equal the amount due' },
+          ],
+        },
+      );
+    }
+    if (!cod && cashCollectedPaise !== undefined) {
+      throw new AppException(
+        HttpStatus.BAD_REQUEST,
+        'VALIDATION_FAILED',
+        'This order was paid online: there is no cash to collect',
+        { issues: [{ path: 'cashCollectedPaise', message: 'Leave the cash amount out' }] },
+      );
     }
     if (before.otpLockedAt || (before.otpAttempts ?? 0) >= PHARMACY_DELIVERY_OTP_ATTEMPTS) {
       throw this.locked();
@@ -110,12 +148,42 @@ export class PharmacyAdminOrdersService {
     const at = new Date();
     const after = await this.ordersService.moveTo(before, 'delivered', 'doqto_delivery', {
       at,
-      set: { deliveredAt: at, deliveryStaffId: new Types.ObjectId(admin.id) },
-      // Still unlocked at the moment of the update.
-      where: { otpLockedAt: null },
+      set: {
+        deliveredAt: at,
+        deliveryStaffId: new Types.ObjectId(admin.id),
+        ...(deliveredByName ? { deliveredByName } : {}),
+        ...(hasHandover ? { deliveredTo } : {}),
+        // The cash is recorded with who took it and when; the order is then paid.
+        ...(cod
+          ? {
+              'cod.cashStatus': 'collected',
+              'cod.cashCollectedPaise': cod.amountDuePaise,
+              'cod.collectedAt': at,
+              'cod.collectedBy': new Types.ObjectId(admin.id),
+              'cod.collectedDay': istDate(at),
+              'payment.status': 'paid',
+              'payment.paidAt': at,
+            }
+          : {}),
+      },
+      // Still unlocked at the moment of the update (and the cash not recorded twice).
+      where: { otpLockedAt: null, ...(cod ? { 'cod.cashStatus': 'pending' } : {}) },
     });
     // `moveTo` already brought the pharmacy ledger up to date for a delivered order (PH-60).
-    await this.record(admin, 'pharmacy.order_delivered', before, after);
+    await this.record(
+      admin,
+      'pharmacy.order_delivered',
+      before,
+      after,
+      undefined,
+      cod || hasHandover || deliveredByName
+        ? {
+            ...(cod ? { cashCollectedPaise: cod.amountDuePaise, collectedBy: admin.id } : {}),
+            ...(deliveredByName ? { deliveredByName } : {}),
+            ...(hasHandover ? { deliveredTo } : {}),
+          }
+        : undefined,
+    );
     return this.present(after);
   }
 
@@ -182,11 +250,13 @@ export class PharmacyAdminOrdersService {
   ): Promise<PharmacyAdminOrder> {
     const { reason } = zodCheck(PharmacyReasonRequestSchema, body);
     const before = await this.find(orderId);
-    if (before.status !== 'out_for_delivery') throw conflict('This order is not out for delivery');
+    if (before.status !== 'out_for_delivery' && before.status !== 'ready_for_pickup') {
+      throw conflict('This order is not out for delivery or ready for pickup');
+    }
     if (!before.otpLockedAt) throw conflict('This order is not locked');
     const after = await this.orders
       .findOneAndUpdate(
-        { _id: before._id, status: 'out_for_delivery', otpLockedAt: { $ne: null } },
+        { _id: before._id, status: before.status, otpLockedAt: { $ne: null } },
         { $set: { otpAttempts: 0, otpLockedAt: null } },
         { new: true },
       )
@@ -205,6 +275,65 @@ export class PharmacyAdminOrdersService {
     return this.present(after);
   }
 
+  /**
+   * Manual refund of cash already collected on a COD order (PH-101): the gateway cannot refund
+   * cash, so Doqto pays it back by hand and records it here. Capped at what was collected; writes a
+   * ledger refund entry (the shop's share comes off its next statement); audit-logged.
+   */
+  async codRefund(
+    admin: PlatformUser,
+    orderId: string,
+    body: unknown,
+  ): Promise<PharmacyAdminOrder> {
+    const req = zodCheck(CodRefundPharmacyOrderRequestSchema, body);
+    const before = await this.find(orderId);
+    const cod = before.cod;
+    if (!cod || cod.cashStatus === 'pending' || before.status !== 'delivered') {
+      throw conflict('Only a delivered cash on delivery order can be refunded here');
+    }
+    const refunded = before.payment.refundedPaise ?? 0;
+    if (req.amountPaise > cod.cashCollectedPaise - refunded) {
+      throw new AppException(
+        HttpStatus.BAD_REQUEST,
+        'VALIDATION_FAILED',
+        'The refund is more than the cash collected for this order',
+        { issues: [{ path: 'amountPaise', message: 'More than was collected' }] },
+      );
+    }
+    const key = `cod-${(before.payment.refunds?.length ?? 0) + 1}`;
+    const full = refunded + req.amountPaise === cod.cashCollectedPaise;
+    const after = await this.orders
+      .findOneAndUpdate(
+        { _id: before._id, status: 'delivered', 'payment.refundedPaise': refunded },
+        {
+          $set: { ...(full ? { 'payment.status': 'refunded' } : {}) },
+          $inc: {
+            'payment.refundedPaise': req.amountPaise,
+            'payment.refundRequestedPaise': req.amountPaise,
+          },
+          $push: {
+            'payment.refunds': {
+              key,
+              amountPaise: req.amountPaise,
+              reason: req.reason,
+              status: 'processed',
+              refundId: req.reference,
+              at: new Date(),
+            },
+          },
+        },
+        { new: true },
+      )
+      .exec();
+    if (!after) throw conflict('This order changed. Refresh and try again.');
+    await this.ledger.syncOrder(after);
+    await this.record(admin, 'pharmacy.order_cod_refund', before, after, req.reason, {
+      amountPaise: req.amountPaise,
+      reference: req.reference,
+    });
+    return this.present(after);
+  }
+
   // ---- Helpers -------------------------------------------------------------------------------
 
   private async find(orderId: string): Promise<PharmacyOrderDocument> {
@@ -220,6 +349,7 @@ export class PharmacyAdminOrdersService {
     before: PharmacyOrderDocument,
     after: PharmacyOrderDocument,
     reason?: string,
+    extra?: Record<string, unknown>,
   ): Promise<void> {
     return this.audit.record({
       actorUserId: admin.id,
@@ -232,6 +362,7 @@ export class PharmacyAdminOrdersService {
         number: after.number,
         unitId: after.unitId.toHexString(),
         ...(reason ? { reason } : {}),
+        ...(extra ?? {}),
       },
     });
   }

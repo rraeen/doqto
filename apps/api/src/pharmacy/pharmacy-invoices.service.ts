@@ -44,7 +44,8 @@ const isDuplicate = (e: unknown): boolean => (e as { code?: unknown } | null)?.c
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
 const deliveredAtOf = (o: PharmacyOrderDocument): Date | null =>
-  [...o.statusHistory].reverse().find((h) => h.status === 'delivered')?.at ?? null;
+  [...o.statusHistory].reverse().find((h) => h.status === 'delivered' || h.status === 'picked_up')
+    ?.at ?? null;
 
 const rupees = (paise: number): number => Number((paise / 100).toFixed(2));
 
@@ -112,6 +113,7 @@ export class PharmacyInvoicesService {
       pdf: renderInvoicePdf({
         number: inv.number,
         orderNumber: inv.orderNumber,
+        paymentMethod: order.payment.method,
         snapshot: inv.snapshot,
       }),
       filename: `invoice-${inv.number.replace(/\//g, '-')}.pdf`,
@@ -126,7 +128,8 @@ export class PharmacyInvoicesService {
     if (existing) return existing;
     // A fresh read: the order may have moved since the caller read it.
     const o = (await this.orders.findById(order._id).exec()) ?? order;
-    const deliveredAt = o.status === 'delivered' ? deliveredAtOf(o) : null;
+    const deliveredAt =
+      o.status === 'delivered' || o.status === 'picked_up' ? deliveredAtOf(o) : null;
     if (!deliveredAt) throw conflict('The invoice is ready once the order is delivered');
 
     const snapshot = await this.snapshotOf(o, deliveredAt);
@@ -248,8 +251,10 @@ export class PharmacyInvoicesService {
     const delivered = await this.orders
       .find({
         unitId: unit,
-        status: 'delivered',
-        statusHistory: { $elemMatch: { status: 'delivered', at: { $gte: start, $lt: end } } },
+        status: { $in: ['delivered', 'picked_up'] },
+        statusHistory: {
+          $elemMatch: { status: { $in: ['delivered', 'picked_up'] }, at: { $gte: start, $lt: end } },
+        },
       })
       .limit(PHARMACY_GST_EXPORT_MAX_INVOICES)
       .exec();
@@ -302,7 +307,7 @@ export class PharmacyInvoicesService {
     const refunded = await this.orders
       .find({
         unitId: unit,
-        status: 'delivered',
+        status: { $in: ['delivered', 'picked_up'] },
         'payment.refunds': { $elemMatch: { status: 'processed', at: { $gte: start, $lt: end } } },
       })
       .limit(PHARMACY_GST_EXPORT_MAX_INVOICES)

@@ -7,7 +7,7 @@ import { Field, Input, inputClass } from '@doqto/ui/input';
 import { PageHeader } from '@doqto/ui/page-header';
 import { Panel } from '@doqto/ui/panel';
 import { StatusChip } from '@doqto/ui/status-chip';
-import { useInfiniteQuery, useQuery } from '@tanstack/react-query';
+import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Pill } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { getPharmacyCategoriesClient, pharmacyCategoriesKey } from '@/lib/api/pharmacy-categories';
@@ -18,6 +18,7 @@ import {
   pharmacyProductsKey,
   type PharmacyProductsClient,
 } from '@/lib/api/pharmacy-products';
+import { pharmacyShopKey, seedPharmacyStock } from '@/lib/api/pharmacy-shop';
 import type { PharmacyStockClient } from '@/lib/api/pharmacy-stock';
 import {
   NO_FILTERS,
@@ -107,6 +108,21 @@ export function PharmacyProductsPanel({
     filters.status !== 'all' ||
     filters.stock !== 'all';
 
+  const queryClient = useQueryClient();
+  const seed = useMutation({
+    mutationFn: () => seedPharmacyStock(unitId),
+    onSuccess: async (r) => {
+      await queryClient.invalidateQueries({ queryKey: pharmacyProductsKey(unitId) });
+      await queryClient.invalidateQueries({ queryKey: pharmacyCategoriesKey(unitId) });
+      await queryClient.invalidateQueries({ queryKey: pharmacyShopKey(unitId) });
+      setMessage({
+        ok: true,
+        text: `Demo data ready: ${r.categories} categories, ${r.products} products with stock. The shop is open.`,
+      });
+    },
+    onError: () => setMessage({ ok: false, text: 'Could not add the demo data.' }),
+  });
+
   function clearFilters() {
     setSearch('');
     setFilters(NO_FILTERS);
@@ -120,6 +136,11 @@ export function PharmacyProductsPanel({
         actions={
           !editing && !importing ? (
             <>
+              {process.env.NEXT_PUBLIC_DEMO_MODE === 'true' && (
+                <Button variant="outline" loading={seed.isPending} onClick={() => seed.mutate()}>
+                  Add demo categories and stock (temporary)
+                </Button>
+              )}
               <Button variant="outline" onClick={() => (setMessage(undefined), setImporting(true))}>
                 {m('importBtn')}
               </Button>

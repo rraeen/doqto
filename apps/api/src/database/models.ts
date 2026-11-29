@@ -37,6 +37,10 @@ import {
   PharmacyStockAlertRunSchema,
 } from '../pharmacy/pharmacy-alerts.schema';
 import { PharmacyAddress, PharmacyAddressSchema } from '../pharmacy/pharmacy-address.schema';
+import {
+  PharmacyPlatformConfig,
+  PharmacyPlatformConfigSchema,
+} from '../pharmacy/pharmacy-platform-config.schema';
 import { PharmacyDispute, PharmacyDisputeSchema } from '../pharmacy/pharmacy-dispute.schema';
 import { PharmacyOrder, PharmacyOrderSchema } from '../pharmacy/pharmacy-order.schema';
 import { PharmacyCart, PharmacyCartSchema } from '../pharmacy/pharmacy-cart.schema';
@@ -46,6 +50,10 @@ import {
   PharmacySettlementSchema,
 } from '../pharmacy/pharmacy-settlement.schema';
 import { PharmacyLedgerEntry, PharmacyLedgerSchema } from '../pharmacy/pharmacy-ledger.schema';
+import {
+  PharmacyCashDeposit,
+  PharmacyCashDepositSchema,
+} from '../pharmacy/pharmacy-cash-deposit.schema';
 import {
   PharmacyCategory,
   PharmacyCategorySchema,
@@ -70,6 +78,7 @@ import { Payment, PaymentSchema } from '../payments/payment.schema';
 import { HealthRecordDoc, HealthRecordSchema } from '../records/record.schema';
 import { Review, ReviewSchema } from '../reviews/review.schema';
 import { User, UserSchema } from '../users/user.schema';
+import { Zone, ZoneSchema } from '../zones/zone.schema';
 
 /**
  * Every Mongoose model, registered once by DatabaseModule so models, the migration runner and
@@ -115,7 +124,10 @@ export const MODELS: ModelDefinition[] = [
   { name: PharmacySettlementRecord.name, schema: PharmacySettlementSchema },
   { name: PharmacyInvoice.name, schema: PharmacyInvoiceSchema },
   { name: PharmacyAddress.name, schema: PharmacyAddressSchema },
+  { name: PharmacyPlatformConfig.name, schema: PharmacyPlatformConfigSchema },
   { name: PharmacyOrder.name, schema: PharmacyOrderSchema },
   { name: PharmacyDispute.name, schema: PharmacyDisputeSchema },
   { name: PharmacyStockAlertRun.name, schema: PharmacyStockAlertRunSchema },
+  { name: PharmacyCashDeposit.name, schema: PharmacyCashDepositSchema },
+  { name: Zone.name, schema: ZoneSchema },
 ];

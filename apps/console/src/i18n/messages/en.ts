@@ -698,6 +698,14 @@ const en = {
     applications: 'Your applications',
     open: 'Open',
     update: 'Update application',
+    reapply: 'Edit and apply again',
+    seed: 'Create all demo services (temporary)',
+    seedHint:
+      'Demo only: creates and approves a doctor / clinic, hospital, lab and pharmacy with dummy data.',
+    seedFailed: 'Could not create the demo services.',
+    delete: 'Delete application',
+    deleteConfirm: 'Delete this application permanently? You can apply again later.',
+    deleteFailed: 'Could not delete it. It may still be in use. Contact Doqto support.',
     apply: 'Apply for a service',
     applyHint: 'Clinic or doctor, lab or pharmacy. You can apply for more than one.',
   },
@@ -814,7 +822,8 @@ const en = {
     pending: 'Doqto is checking your application. It opens here once approved.',
     changes_requested: 'Doqto asked for changes. Update the application and submit it again.',
     verified: 'Approved. You are listed on Doqto.',
-    rejected: 'This application was not approved. Contact Doqto support.',
+    rejected:
+      'This application was not approved. Fix what the note says and apply again, or delete it.',
     suspended: 'This service is suspended. Contact Doqto support.',
   },
   code: {

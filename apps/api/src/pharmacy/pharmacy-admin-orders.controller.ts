@@ -86,6 +86,20 @@ export class PharmacyAdminOrdersController {
     return this.orders.unlockOtp(admin, id, body);
   }
 
+  @Post(':id/cod-refund')
+  @HttpCode(HttpStatus.OK)
+  @ApiOkResponse({
+    description:
+      'PharmacyAdminOrder with a manual refund of collected cash. Body CodRefundPharmacyOrderRequest; capped at the cash collected; audit-logged.',
+  })
+  codRefund(
+    @CurrentPlatformUser() admin: PlatformUser,
+    @Param('id') id: string,
+    @Body() body: unknown,
+  ): Promise<PharmacyAdminOrder> {
+    return this.orders.codRefund(admin, id, body);
+  }
+
   @Post(':id/cancel')
   @HttpCode(HttpStatus.OK)
   @ApiOkResponse({

@@ -190,16 +190,11 @@ describe('mock checkout rules', () => {
     expect(err.code).toBe('CONFLICT');
   });
 
-  it('refuses a missing or malformed key, cash on delivery, an empty cart and an unknown address', async () => {
+  it('refuses a missing or malformed key, an empty cart and an unknown address', async () => {
     const { body } = await ready();
     expect((await errorOf(orders.createPharmacyOrder(body(), 'short'))).code).toBe(
       'VALIDATION_FAILED',
     );
-    const cod = await errorOf(
-      orders.createPharmacyOrder(body({ paymentMethod: 'cod' }), newIdempotencyKey()),
-    );
-    expect(cod.code).toBe('VALIDATION_FAILED');
-    expect(cod.details.issues).toEqual([expect.objectContaining({ path: 'paymentMethod' })]);
     const ghost = await errorOf(
       orders.createPharmacyOrder(body({ addressId: 'f'.repeat(24) }), newIdempotencyKey()),
     );
@@ -208,6 +203,37 @@ describe('mock checkout rules', () => {
     expect((await errorOf(orders.createPharmacyOrder(body(), newIdempotencyKey()))).code).toBe(
       'VALIDATION_FAILED',
     );
+  });
+
+  it('cash on delivery is placed at once with no payment to make (PH-101)', async () => {
+    const { body, cart } = await ready();
+    const res = await orders.createPharmacyOrder(
+      body({ paymentMethod: 'cod' }),
+      newIdempotencyKey(),
+    );
+    expect(res.payment).toBeNull();
+    expect(res.order).toMatchObject({
+      status: 'placed',
+      payment: { method: 'cod', status: 'pending' },
+      cod: { amountDuePaise: cart.bill.totalPaise, cashStatus: 'pending' },
+    });
+  });
+
+  it('refuses cash on delivery for pickup, (PH-101)', async () => {
+    const { cart } = await ready();
+    const pickup = await errorOf(
+      orders.createPharmacyOrder(
+        {
+          fulfilment: 'pickup',
+          phone: '+919876543210',
+          paymentMethod: 'cod',
+          expectedTotalPaise: cart.bill.itemsPaise,
+        },
+        newIdempotencyKey(),
+      ),
+    );
+    expect(pickup.code).toBe('VALIDATION_FAILED');
+    expect(pickup.details.issues).toEqual([expect.objectContaining({ path: 'paymentMethod' })]);
   });
 
   it('PRICE_CHANGED carries the new total and charges nothing', async () => {
@@ -305,19 +331,19 @@ describe('mock checkout rules', () => {
     const first = await orders.createPharmacyOrder(body(), newIdempotencyKey());
     expect(first.payment).toMatchObject({ provider: 'razorpay', keyId: 'rzp_test_mock' });
     const again = await orders.retryPharmacyPayment(first.order.id);
-    expect(again.payment.orderId).toBe(first.payment.orderId);
+    expect(again.payment!.orderId).toBe(first.payment!.orderId);
     const bad = await errorOf(
       orders.verifyPharmacyPayment(first.order.id, {
-        razorpayOrderId: first.payment.orderId,
+        razorpayOrderId: first.payment!.orderId,
         razorpayPaymentId: 'pay_1',
         razorpaySignature: 'wrong',
       }),
     );
     expect(bad.code).toBe('VALIDATION_FAILED');
     const fresh = await orders.retryPharmacyPayment(first.order.id);
-    expect(fresh.payment.orderId).not.toBe(first.payment.orderId);
+    expect(fresh.payment!.orderId).not.toBe(first.payment!.orderId);
     const paid = await orders.verifyPharmacyPayment(first.order.id, {
-      razorpayOrderId: fresh.payment.orderId,
+      razorpayOrderId: fresh.payment!.orderId,
       razorpayPaymentId: 'pay_2',
       razorpaySignature: 'sig_ok',
     });

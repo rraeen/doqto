@@ -21,7 +21,9 @@ export function dispatchedAt(o: PharmacyOrderDocument): string | null {
 /** When Doqto delivered it, or `null`. */
 export function deliveredAtOf(o: PharmacyOrderDocument): string | null {
   const at =
-    o.deliveredAt ?? [...o.statusHistory].reverse().find((h) => h.status === 'delivered')?.at;
+    o.deliveredAt ??
+    [...o.statusHistory].reverse().find((h) => h.status === 'delivered' || h.status === 'picked_up')
+      ?.at;
   return at ? at.toISOString() : null;
 }
 
@@ -80,6 +82,7 @@ export function toAdminOrder(
     items: p.items,
     bill: p.bill,
     payment: p.payment,
+    cod: p.cod,
     note: p.note,
     reason: p.reason,
     statusHistory: p.statusHistory,
@@ -95,9 +98,11 @@ export function toAdminOrder(
     dispatchedAt: dispatchedAt(o),
     deliveredAt: deliveredAtOf(o),
     otpLocked: Boolean(o.otpLockedAt),
+    deliveredTo: (o.deliveredTo as PharmacyAdminOrder['deliveredTo']) ?? null,
+    deliveredByName: o.deliveredByName ?? null,
     support: toSupport(o, extras),
     actions: nextPharmacyStatuses(o.status, 'doqto_delivery').filter(
-      // The pickup move has no route (pending owner decision).
+      // The pickup moves belong to the shop; Doqto may only cancel a pickup order.
       (to) => to !== 'ready_for_pickup' && to !== 'picked_up',
     ),
     settlementEligible: isPharmacySettlementEligible(o.status),

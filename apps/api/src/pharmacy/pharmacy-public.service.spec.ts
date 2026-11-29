@@ -351,7 +351,7 @@ describe('PharmacyPublicService (PH-31)', () => {
         pincode: '226001',
         location: [HERE.lng, HERE.lat + 0.01],
         drugLicenceNumber: 'UP/1',
-        codEnabled: false,
+        codEnabled: true,
         distanceKm: null,
         deliversToYou: null,
       });

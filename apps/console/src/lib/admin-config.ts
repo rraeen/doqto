@@ -1,4 +1,5 @@
 import {
+  Banknote,
   Bell,
   Building2,
   CalendarCheck,
@@ -6,6 +7,7 @@ import {
   Inbox,
   IndianRupee,
   LayoutDashboard,
+  MapPin,
   MessageSquareWarning,
   Pill,
   ScrollText,
@@ -26,8 +28,11 @@ export type AreaKey =
   | 'clinics'
   | 'labs'
   | 'pharmacies'
+  | 'zones'
   | 'pharmacyOrders'
   | 'pharmacySettlements'
+  | 'pharmacyDeliveryFees'
+  | 'pharmacyCash'
   | 'pharmacyDisputes'
   | 'bookings'
   | 'reviews'
@@ -73,6 +78,7 @@ export const groups: { labelKey: `groups.${string}`; items: AreaItem[] }[] = [
       { key: 'clinics', href: '/admin/clinics', icon: Building2, phase: '2D' },
       { key: 'labs', href: '/admin/labs', icon: FlaskConical, phase: '3A' },
       { key: 'pharmacies', href: '/admin/pharmacies', icon: Pill, phase: '3B' },
+      { key: 'zones', href: '/admin/zones', icon: MapPin, phase: '5' },
     ],
   },
   {
@@ -94,6 +100,13 @@ export const groups: { labelKey: `groups.${string}`; items: AreaItem[] }[] = [
     items: [
       { key: 'payments', href: '/admin/payments', icon: IndianRupee, phase: '2E' },
       { key: 'pharmacySettlements', href: '/admin/pharmacy-settlements', icon: Wallet, phase: '4' },
+      { key: 'pharmacyCash', href: '/admin/pharmacy-cash', icon: Banknote, phase: '4' },
+      {
+        key: 'pharmacyDeliveryFees',
+        href: '/admin/pharmacy-delivery-fees',
+        icon: Truck,
+        phase: '4',
+      },
     ],
   },
   {

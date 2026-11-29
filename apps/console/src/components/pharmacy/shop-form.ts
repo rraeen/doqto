@@ -231,7 +231,12 @@ export function formToRequest(form: ShopForm, shop: PharmacyShop): ShopFormResul
       : { type: 'pincodes', pincodes };
   // Delivery is off: its details are kept, so an empty area keeps the saved one instead of failing.
   const empty = area.type === 'pincodes' ? pincodes.length === 0 : form.radiusKm.trim() === '';
-  if (!form.deliveryEnabled && empty) area = shop.delivery.area;
+  if (!form.deliveryEnabled && empty) {
+    const saved = shop.delivery.area;
+    const usable = saved.type === 'radius' || saved.pincodes.length > 0;
+    // A shop made from an application has no PIN codes yet: with delivery off, use the shop's own.
+    area = usable ? saved : { type: 'pincodes', pincodes: [form.pincode.trim()] };
+  }
 
   const hours: PharmacyHoursBlock[] = form.hours.flatMap((sessions, day) =>
     sessions.map((s) => ({ day, start: s.start, end: s.end })),

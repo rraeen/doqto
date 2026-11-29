@@ -6,7 +6,7 @@ import { Logo } from '@doqto/ui/logo';
 import { PageHeader } from '@doqto/ui/page-header';
 import { StatusChip } from '@doqto/ui/status-chip';
 import { WORKSPACE_TYPES, type Workspace, type WorkspaceType } from '@doqto/shared';
-import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Building2, FlaskConical, Pill, Plus, Stethoscope, type LucideIcon } from 'lucide-react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
@@ -15,7 +15,7 @@ import { LanguageSwitch } from '@/components/shell/language-switch';
 import { useT } from '@/i18n/provider';
 import { adminPath, applyPath, changePasswordPath, homeFor, loginPath } from '@/lib/app-config';
 import { env } from '@/lib/env';
-import { getMe, logout, meKey } from '@/lib/auth';
+import { deleteWorkspace, getMe, logout, meKey, seedDemoServices } from '@/lib/auth';
 import { unitStatusTone } from '@/lib/unit-status';
 
 export const SERVICE_ICONS: Record<WorkspaceType, LucideIcon> = {
@@ -37,6 +37,11 @@ export function ServicesPanel() {
   const queryClient = useQueryClient();
   const me = useQuery({ queryKey: meKey, queryFn: getMe, retry: false });
   const account = me.data;
+
+  const seed = useMutation({
+    mutationFn: seedDemoServices,
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: meKey }),
+  });
 
   async function signOut() {
     await logout().catch(() => undefined);
@@ -117,6 +122,25 @@ export function ServicesPanel() {
         </section>
       )}
 
+      {process.env.NEXT_PUBLIC_DEMO_MODE === 'true' && !isStaff && (
+        <div className="mt-6 rounded-md border border-dashed border-line p-4">
+          <p className="mb-2 text-sm text-ink-muted">{t('panel.seedHint')}</p>
+          <Button
+            variant="outline"
+            size="sm"
+            loading={seed.isPending}
+            onClick={() => seed.mutate()}
+          >
+            {t('panel.seed')}
+          </Button>
+          {seed.isError && (
+            <p role="alert" className="mt-2 text-sm text-danger">
+              {t('panel.seedFailed')}
+            </p>
+          )}
+        </div>
+      )}
+
       {canApply && (
         <ul className="mt-6 grid gap-3 sm:grid-cols-3">
           <li>
@@ -139,7 +163,14 @@ function ServiceCard({ workspace: w }: { workspace: Workspace }) {
   const t = useT();
   const Icon = SERVICE_ICONS[w.kind];
   const approved = w.status === 'verified';
-  const fixable = w.status === 'changes_requested' || w.status === 'draft';
+  const t2 = useQueryClient();
+  const fixable =
+    w.status === 'changes_requested' || w.status === 'draft' || w.status === 'rejected';
+  const deletable = fixable;
+  const remove = useMutation({
+    mutationFn: () => deleteWorkspace(w.id),
+    onSuccess: () => t2.invalidateQueries({ queryKey: meKey }),
+  });
   const href = approved ? homeFor(w.kind) : fixable ? `${applyPath}?kind=${w.kind}` : undefined;
   const body = (
     <>
@@ -172,17 +203,38 @@ function ServiceCard({ workspace: w }: { workspace: Workspace }) {
       )}
       {href && (
         <span className="mt-3 block text-sm font-semibold text-brand-700">
-          {t(approved ? 'panel.open' : 'panel.update')}
+          {t(approved ? 'panel.open' : w.status === 'rejected' ? 'panel.reapply' : 'panel.update')}
         </span>
       )}
     </>
   );
   const cls = 'neu-raised block h-full rounded-md p-4';
-  return href ? (
+  const card = href ? (
     <Link href={href} className={`${cls} transition-colors hover:brightness-105`}>
       {body}
     </Link>
   ) : (
     <div className={cls}>{body}</div>
+  );
+  if (!deletable) return card;
+  return (
+    <div className="flex h-full flex-col gap-2">
+      <div className="flex-1">{card}</div>
+      <Button
+        variant="ghost"
+        size="sm"
+        loading={remove.isPending}
+        onClick={() => {
+          if (window.confirm(t('panel.deleteConfirm'))) remove.mutate();
+        }}
+      >
+        {t('panel.delete')}
+      </Button>
+      {remove.isError && (
+        <p role="alert" className="text-sm text-danger">
+          {t('panel.deleteFailed')}
+        </p>
+      )}
+    </div>
   );
 }

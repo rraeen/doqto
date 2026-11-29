@@ -72,7 +72,11 @@ export class PharmacyLedgerService {
       const pay = o.payment;
       const base = { unitId: o.unitId, orderId: o._id, orderNumber: o.number };
 
-      if (pay.paymentId && ['paid', 'refund_pending', 'refunded'].includes(pay.status)) {
+      // A COD order has no gateway payment id: its cash is recorded at delivery (`paid`, PH-101).
+      if (
+        (pay.paymentId || pay.method === 'cod') &&
+        ['paid', 'refund_pending', 'refunded'].includes(pay.status)
+      ) {
         const at = pay.paidAt ?? new Date();
         await this.put(base, 'sale', 'sale', o.bill.itemsPaise, at, {
           gstIncludedPaise: o.bill.gstIncludedPaise,
@@ -82,9 +86,10 @@ export class PharmacyLedgerService {
         }
       }
 
+      // A delivered order, or a picked-up pickup order, is complete: commission and eligibility.
       const deliveredAt =
-        o.status === 'delivered'
-          ? ([...o.statusHistory].reverse().find((h) => h.status === 'delivered')?.at ?? new Date())
+        o.status === 'delivered' || o.status === 'picked_up'
+          ? ([...o.statusHistory].reverse().find((h) => h.status === o.status)?.at ?? new Date())
           : null;
       if (deliveredAt) {
         const shop = await this.shops
@@ -118,9 +123,11 @@ export class PharmacyLedgerService {
         await this.put(base, 'refund', r.key, -r.amountPaise, r.at, { feePaise });
       }
 
-      if (deliveredAt) {
+      // A COD order's money is the shop's to be paid only once its cash is confirmed deposited.
+      const eligibleAt = o.cod ? (o.cod.depositedAt ?? null) : deliveredAt;
+      if (deliveredAt && eligibleAt) {
         await this.ledger
-          .updateMany({ orderId: o._id, eligibleAt: null }, { $set: { eligibleAt: deliveredAt } })
+          .updateMany({ orderId: o._id, eligibleAt: null }, { $set: { eligibleAt } })
           .exec();
       }
     } catch {

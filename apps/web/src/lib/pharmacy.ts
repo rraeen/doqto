@@ -39,8 +39,10 @@ export const pharmacyProductsKey = (slug: string, query: PharmacyProductsQuery) 
 export const pharmacyProductKey = (id: string) => ['pharmacy', 'product', id] as const;
 /** Prefix of every cart read, so one call refreshes delivery and pickup views. */
 export const pharmacyCartRootKey = ['pharmacy', 'cart'] as const;
-export const pharmacyCartKey = (fulfilment: 'delivery' | 'pickup') =>
-  [...pharmacyCartRootKey, fulfilment] as const;
+export const pharmacyCartKey = (fulfilment: 'delivery' | 'pickup', addressId?: string) =>
+  (addressId
+    ? [...pharmacyCartRootKey, fulfilment, addressId]
+    : [...pharmacyCartRootKey, fulfilment]) as readonly string[];
 
 // ---- Shops and products (public) -----------------------------------------------------------
 
@@ -96,12 +98,19 @@ export function usePharmacyProduct(id: string) {
  * The patient's cart, re-priced by the server on every read. Pass `enabled` as "signed in".
  * Refreshes when the tab regains focus, so a price or stock change shows up before checkout.
  */
-export function usePharmacyCart(enabled: boolean, fulfilment: 'delivery' | 'pickup' = 'delivery') {
+export function usePharmacyCart(
+  enabled: boolean,
+  fulfilment: 'delivery' | 'pickup' = 'delivery',
+  /** PH-100: price the delivery by distance to this saved address. */
+  addressId?: string,
+) {
   return useQuery({
-    queryKey: pharmacyCartKey(fulfilment),
-    queryFn: ({ signal }) => pharmacyApi.getPharmacyCart(fulfilment, signal),
+    queryKey: pharmacyCartKey(fulfilment, addressId),
+    queryFn: ({ signal }) => pharmacyApi.getPharmacyCart(fulfilment, signal, addressId),
     enabled: enabledFlag() && enabled,
     staleTime: 0,
+    // Choosing another address keeps the page up while the new fee loads.
+    placeholderData: (previous) => previous,
   });
 }
 

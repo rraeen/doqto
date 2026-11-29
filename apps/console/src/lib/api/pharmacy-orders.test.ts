@@ -39,6 +39,8 @@ describe('role rights', () => {
 
 describe('the buttons for each status', () => {
   const buttons = (s: PharmacyOrderStatus, r: OrderRights) => availableActions(s, r);
+  const pickupButtons = (s: PharmacyOrderStatus, r: OrderRights) =>
+    availableActions(s, r, undefined, 'pickup');
 
   it('a new order can be accepted or rejected', () => {
     expect(buttons('placed', owner)).toEqual(['accept', 'reject']);
@@ -61,10 +63,23 @@ describe('the buttons for each status', () => {
       expect(buttons(s, owner)).toEqual([]);
     }
   });
-  it('cancel is only offered from accepted', () => {
+  it('cancel is only offered from accepted, and from ready for pickup', () => {
     for (const s of PHARMACY_ORDER_STATUSES) {
-      if (s !== 'accepted') expect(buttons(s, owner)).not.toContain('cancel');
+      if (s !== 'accepted' && s !== 'ready_for_pickup') {
+        expect(buttons(s, owner)).not.toContain('cancel');
+        expect(pickupButtons(s, owner)).not.toContain('cancel');
+      }
     }
+  });
+  it('a pickup order is marked ready (not dispatched), then picked up, by anyone with orders (PH-102)', () => {
+    expect(pickupButtons('packed', owner)).toEqual(['ready']);
+    expect(pickupButtons('packed', pharmacist)).toEqual(['ready']);
+    expect(pickupButtons('ready_for_pickup', pharmacist)).toEqual(['cancel', 'pickedUp']);
+    expect(pickupButtons('ready_for_pickup', nobody)).toEqual([]);
+    // Never the other way round.
+    expect(buttons('packed', owner)).not.toContain('ready');
+    expect(buttons('ready_for_pickup', owner)).not.toContain('pickedUp');
+    expect(pickupButtons('picked_up', owner)).toEqual([]);
   });
   it('a pharmacist cannot hand over; staff without orders see no buttons', () => {
     expect(buttons('packed', pharmacist)).toEqual([]);
@@ -78,9 +93,13 @@ describe('the buttons for each status', () => {
       pack: 'packed',
       dispatch: 'dispatched',
       cancel: 'cancelled',
+      ready: 'ready_for_pickup',
+      pickedUp: 'picked_up',
     } as const;
     for (const s of PHARMACY_ORDER_STATUSES) {
-      for (const a of buttons(s, owner)) expect(canTransition(s, to[a], 'shop')).toBe(true);
+      for (const a of [...buttons(s, owner), ...pickupButtons(s, owner)]) {
+        expect(canTransition(s, to[a], 'shop')).toBe(true);
+      }
     }
   });
   it('the server list can only narrow the buttons', () => {
@@ -138,13 +157,9 @@ describe('the mock orders client', () => {
   it('answers in the shared shapes, in every status the shop sees, and never has a delivery code', async () => {
     const c = make();
     const page = PharmacyShopOrderPageSchema.parse(await c.list(unit, {}));
-    expect(page.total).toBe(13);
+    expect(page.total).toBe(17);
     expect(new Set(page.items.map((i) => i.status))).toEqual(
-      new Set(
-        PHARMACY_ORDER_STATUSES.filter(
-          (s) => !['payment_pending', 'ready_for_pickup', 'picked_up'].includes(s),
-        ),
-      ),
+      new Set(PHARMACY_ORDER_STATUSES.filter((s) => s !== 'payment_pending')),
     );
     for (const row of page.items) {
       const o = PharmacyShopOrderSchema.parse(await c.get(unit, row.id));
@@ -167,7 +182,7 @@ describe('the mock orders client', () => {
     const p1 = await c.list(unit, {});
     expect(p1.items).toHaveLength(20);
     const p2 = await c.list(unit, { cursor: p1.nextCursor });
-    expect(p2.items).toHaveLength(5);
+    expect(p2.items).toHaveLength(9);
     expect(p2.nextCursor).toBeNull();
   });
 
@@ -186,6 +201,83 @@ describe('the mock orders client', () => {
       'dispatched',
     ]);
     expect(o.actions).toEqual([]);
+  });
+
+  describe('pickup orders (PH-102)', () => {
+    const CODE = '482913';
+    const pickupId = async (c: ReturnType<typeof make>, status: PharmacyOrderStatus) => {
+      const rows = (await c.list(unit, { status })).items.filter((r) => r.fulfilment === 'pickup');
+      return rows[0]!.id;
+    };
+
+    it('walks pack, ready, picked up with the code; eligible once picked up; no address', async () => {
+      const c = make();
+      const id = await pickupId(c, 'accepted');
+      let o = await c.act(unit, id, 'pack');
+      expect(o.actions).toEqual(['ready_for_pickup']);
+      expect(o.address).toBeNull();
+      expect(o.bill.deliveryFeePaise).toBe(0);
+      await expect(c.act(unit, id, 'dispatch')).rejects.toMatchObject({ status: 409 });
+      o = await c.act(unit, id, 'ready');
+      expect(o).toMatchObject({
+        status: 'ready_for_pickup',
+        pickupAttemptsLeft: 5,
+        settlementEligible: false,
+      });
+      expect(JSON.stringify(o)).not.toContain(CODE);
+      o = await c.act(unit, id, 'pickedUp', undefined, CODE);
+      expect(o).toMatchObject({ status: 'picked_up', settlementEligible: true });
+      expect(PharmacyShopOrderSchema.safeParse(o).success).toBe(true);
+    });
+
+    it('counts wrong codes and locks at five, refusing even the right one', async () => {
+      const c = make();
+      const id = await pickupId(c, 'ready_for_pickup');
+      await expect(c.act(unit, id, 'pickedUp', undefined, '12')).rejects.toMatchObject({
+        status: 400,
+      });
+      for (let left = 4; left >= 1; left -= 1) {
+        await expect(c.act(unit, id, 'pickedUp', undefined, '000000')).rejects.toMatchObject({
+          code: 'OTP_INVALID',
+          details: { attemptsLeft: left },
+        });
+      }
+      await expect(c.act(unit, id, 'pickedUp', undefined, '000000')).rejects.toMatchObject({
+        code: 'OTP_LOCKED',
+      });
+      await expect(c.act(unit, id, 'pickedUp', undefined, CODE)).rejects.toMatchObject({
+        code: 'OTP_LOCKED',
+      });
+      expect(await c.get(unit, id)).toMatchObject({
+        status: 'ready_for_pickup',
+        pickupLocked: true,
+      });
+    });
+
+    it('a delivery order cannot be marked ready or picked up, and the shop may cancel a ready one', async () => {
+      const c = make();
+      const packed = (await c.list(unit, { status: 'packed' })).items.find(
+        (r) => r.fulfilment !== 'pickup',
+      )!;
+      await expect(c.act(unit, packed.id, 'ready')).rejects.toMatchObject({ status: 409 });
+      const id = await pickupId(c, 'ready_for_pickup');
+      const o = await c.act(unit, id, 'cancel', 'Customer asked to cancel');
+      expect(o.status).toBe('cancelled');
+      expect(o.payment.status).toBe('refund_pending');
+    });
+
+    it('cancels an uncollected order after the window, refunding in full', async () => {
+      let now = new Date('2026-11-29T10:00:00Z');
+      const c = createMockPharmacyOrdersClient({ delayMs: 0, now: () => now });
+      const id = await pickupId(c, 'packed');
+      await c.act(unit, id, 'ready');
+      now = new Date(now.getTime() + 47 * 3_600_000);
+      expect((await c.get(unit, id)).status).toBe('ready_for_pickup');
+      now = new Date(now.getTime() + 2 * 3_600_000);
+      const o = await c.get(unit, id);
+      expect(o.status).toBe('cancelled');
+      expect(o.statusHistory.at(-1)).toMatchObject({ actor: 'system' });
+    });
   });
 
   it('refuses a move the table forbids, with CONFLICT', async () => {

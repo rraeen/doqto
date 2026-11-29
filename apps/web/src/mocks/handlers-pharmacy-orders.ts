@@ -5,8 +5,11 @@ import {
   ENDPOINTS,
   IDEMPOTENCY_KEY_HEADER,
   IDEMPOTENCY_KEY_REGEX,
+  PHARMACY_COD_MAX_PAISE,
   PHARMACY_PARTIAL_FILL_WINDOW_MINUTES,
   PHARMACY_PAYMENT_WINDOW_MINUTES,
+  PHARMACY_PICKUP_CODE_ATTEMPTS,
+  PHARMACY_PICKUP_WINDOW_HOURS,
   PHARMACY_PROBLEM_WINDOW_HOURS,
   PharmacyOrderListQuerySchema,
   PharmacyOrderPageSchema,
@@ -126,6 +129,8 @@ function paymentOrder(o: StoredOrder, amount: number) {
 }
 
 function response(o: StoredOrder): CreatePharmacyOrderResponse {
+  // Cash on delivery has no gateway order (PH-101).
+  if (o.order.payment.method === 'cod') return { order: o.order, payment: null };
   return { order: o.order, payment: paymentOrder(o, o.order.bill.totalPaise) };
 }
 
@@ -181,7 +186,7 @@ export const handlersPharmacyOrders = [
         issues: [{ path: 'paymentMethod', message: 'Only online payment is available' }],
       });
     }
-    const cart = mockReadCart(auth.user.id, body.data.fulfilment);
+    const cart = mockReadCart(auth.user.id, body.data.fulfilment, body.data.addressId);
     if (!cart.shop || cart.lines.length === 0) {
       return apiError(400, 'VALIDATION_FAILED', 'Your cart is empty', {
         issues: [{ path: 'cart', message: 'Your cart is empty' }],
@@ -196,6 +201,11 @@ export const handlersPharmacyOrders = [
     }
 
     if (!shop.open) return apiError(409, 'SHOP_CLOSED', 'This shop is closed right now');
+    if (body.data.fulfilment === 'pickup' && !shop.pickupEnabled) {
+      return apiError(409, 'NOT_SERVICEABLE', 'This shop does not offer pickup', {
+        reason: 'pickup_off',
+      });
+    }
     if (body.data.fulfilment === 'delivery') {
       if (!shop.deliveryEnabled) {
         return apiError(409, 'NOT_SERVICEABLE', 'This shop does not deliver', {
@@ -205,6 +215,12 @@ export const handlersPharmacyOrders = [
       if (!shop.servedPincodes.includes(address!.pincode)) {
         return apiError(409, 'NOT_SERVICEABLE', 'This shop does not deliver to this PIN code', {
           reason: 'pincode_not_served',
+        });
+      }
+      // PH-100: beyond the farthest slab.
+      if (cart.delivery && !cart.delivery.deliverable) {
+        return apiError(409, 'NOT_SERVICEABLE', 'We do not deliver this far', {
+          reason: 'outside_radius',
         });
       }
     }
@@ -234,6 +250,22 @@ export const handlersPharmacyOrders = [
         amountToMinimumPaise: cart.bill.amountToMinimumPaise,
       });
     }
+    const isCod = body.data.paymentMethod === 'cod';
+    if (isCod) {
+      const why =
+        body.data.fulfilment !== 'delivery'
+          ? 'Cash on delivery is only for delivery orders'
+          : !shop.codEnabled
+            ? 'This pharmacy does not take cash on delivery'
+            : cart.bill.totalPaise > PHARMACY_COD_MAX_PAISE
+              ? `Cash on delivery is available up to Rs ${PHARMACY_COD_MAX_PAISE / 100}. Pay online for this order`
+              : null;
+      if (why) {
+        return apiError(400, 'VALIDATION_FAILED', why, {
+          issues: [{ path: 'paymentMethod', message: why }],
+        });
+      }
+    }
     if (cart.bill.totalPaise !== body.data.expectedTotalPaise) {
       return apiError(409, 'PRICE_CHANGED', 'The total has changed', {
         expectedTotalPaise: body.data.expectedTotalPaise,
@@ -254,7 +286,8 @@ export const handlersPharmacyOrders = [
     const order: PharmacyOrder = {
       id,
       number: orderNumber(),
-      status: 'payment_pending',
+      // Cash on delivery is placed at once: nothing to pay online (PH-101).
+      status: isCod ? 'placed' : 'payment_pending',
       fulfilment: body.data.fulfilment,
       items: cart.lines.map((l) => ({
         productId: l.productId,
@@ -271,10 +304,29 @@ export const handlersPharmacyOrders = [
         gstIncludedPaise: l.gstIncludedPaise,
       })),
       bill: cart.bill,
-      payment: { method: 'online', status: 'pending', paidAt: null, refundedPaise: 0 },
+      payment: {
+        method: isCod ? 'cod' : 'online',
+        status: 'pending',
+        paidAt: null,
+        refundedPaise: 0,
+      },
+      cod: isCod
+        ? {
+            amountDuePaise: cart.bill.totalPaise,
+            cashStatus: 'pending',
+            cashCollectedPaise: 0,
+            collectedAt: null,
+            depositedAt: null,
+          }
+        : null,
       note: body.data.note ?? null,
       reason: null,
-      statusHistory: [{ status: 'payment_pending', at, actor: 'patient', note: null }],
+      statusHistory: isCod
+        ? [
+            { status: 'payment_pending', at, actor: 'patient', note: null },
+            { status: 'placed', at, actor: 'patient', note: null },
+          ]
+        : [{ status: 'payment_pending', at, actor: 'patient', note: null }],
       placedAt: at,
       updatedAt: at,
       shop: {
@@ -609,6 +661,8 @@ function cancelAndRefund(o: StoredOrder, actor: 'patient' | 'system', reason: st
     ...o.order,
     status: 'cancelled',
     reason,
+    pickupCode: null,
+    pickupBy: null,
     canCancel: false,
     updatedAt: at,
     payment: wasPaid
@@ -629,6 +683,24 @@ export function mockSetOrderStatus(orderId: string, status: PharmacyOrder['statu
     updatedAt: at,
     canCancel: cancellable(status),
     deliveryOtp: status === 'out_for_delivery' ? '482913' : null,
+    // Delivered cash on delivery: the staff member took the exact cash (PH-101).
+    ...(status === 'delivered' && found.order.cod
+      ? {
+          payment: { ...found.order.payment, status: 'paid' as const, paidAt: at },
+          cod: {
+            ...found.order.cod,
+            cashStatus: 'collected' as const,
+            cashCollectedPaise: found.order.cod.amountDuePaise,
+            collectedAt: at,
+          },
+        }
+      : {}),
+    // Pickup (PH-102): the code shows only while the order is ready for pickup.
+    pickupCode: status === 'ready_for_pickup' ? MOCK_PICKUP_CODE : null,
+    pickupBy:
+      status === 'ready_for_pickup'
+        ? new Date(Date.parse(at) + PHARMACY_PICKUP_WINDOW_HOURS * 3_600_000).toISOString()
+        : null,
     statusHistory: [
       ...found.order.statusHistory,
       {
@@ -639,6 +711,41 @@ export function mockSetOrderStatus(orderId: string, status: PharmacyOrder['statu
       },
     ],
   };
+  save();
+}
+
+/** The pickup code every mock pickup order has. */
+export const MOCK_PICKUP_CODE = '482913';
+const pickupTries = new Map<string, number>();
+
+/**
+ * The shop enters the code the patient showed: `picked_up` on the right code, else the tries left
+ * (the fifth wrong one locks the order, as the server does).
+ */
+export function mockPickedUp(
+  orderId: string,
+  code: string,
+): { ok: true } | { ok: false; locked: boolean; attemptsLeft: number } {
+  const found = store.orders.find((o) => o.order.id === orderId);
+  if (!found || found.order.status !== 'ready_for_pickup') {
+    return { ok: false, locked: false, attemptsLeft: 0 };
+  }
+  const used = pickupTries.get(orderId) ?? 0;
+  if (used >= PHARMACY_PICKUP_CODE_ATTEMPTS) return { ok: false, locked: true, attemptsLeft: 0 };
+  if (code !== MOCK_PICKUP_CODE) {
+    pickupTries.set(orderId, used + 1);
+    const left = PHARMACY_PICKUP_CODE_ATTEMPTS - used - 1;
+    return { ok: false, locked: left === 0, attemptsLeft: left };
+  }
+  mockSetOrderStatus(orderId, 'picked_up');
+  return { ok: true };
+}
+
+/** The pickup window ran out: cancelled by the system, restocked, refunded in full. */
+export function mockExpirePickup(orderId: string) {
+  const found = store.orders.find((o) => o.order.id === orderId);
+  if (!found || found.order.status !== 'ready_for_pickup') return;
+  cancelAndRefund(found, 'system', 'Not collected in time');
   save();
 }
 

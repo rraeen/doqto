@@ -67,6 +67,8 @@ interface Options {
   gatewayFails?: boolean;
   /** These products refuse the atomic update (someone else bought them in between). */
   racedOut?: Types.ObjectId[];
+  /** PH-100: the platform fee by distance (a stub). Without it the shop's own fee applies. */
+  fee?: { feePaise: number; distanceKnown: boolean } | null;
 }
 
 function setup(opts: Options = {}) {
@@ -232,6 +234,17 @@ function setup(opts: Options = {}) {
     addresses,
     stockService,
     { refundWhole: () => Promise.resolve() } as never,
+    undefined,
+    undefined,
+    (opts.fee === undefined
+      ? undefined
+      : {
+          quote: () =>
+            Promise.resolve({
+              distanceKm: 4.2,
+              fee: opts.fee ? { ...opts.fee, slabIndex: 1 } : null,
+            }),
+        }) as never,
   );
   const cartFor = (user: string, lines: [Product, number][]) =>
     carts.push({
@@ -317,7 +330,7 @@ describe('PharmacyOrdersService checkout (PH-43)', () => {
     const first = await t.service.checkout(userA, body(), KEY);
     const second = await t.service.checkout(userA, body(), KEY);
     expect(second.order.id).toBe(first.order.id);
-    expect(second.payment.orderId).toBe(first.payment.orderId);
+    expect(second.payment!.orderId).toBe(first.payment!.orderId);
     expect(p.stock).toBe(8);
     expect(t.orders).toHaveLength(1);
     // The same key with another request is refused.
@@ -512,6 +525,69 @@ describe('PharmacyOrdersService checkout (PH-43)', () => {
     expect(ok.order.bill.totalPaise).toBe(12000);
   });
 
+  it('prices delivery by distance on the server: the client total is only compared (PH-100)', async () => {
+    const t = setup({ fee: { feePaise: 5000, distanceKnown: true } });
+    const p = newProduct('Vitamin C', 10);
+    t.products.push(p);
+    t.cartFor(userA, [[p, 2]]);
+    // The shop's own fee (3000) is gone: the stale total is refused with the real one.
+    const e = await reject(t.service.checkout(userA, body(), KEY));
+    expect(e).toMatchObject({ status: 409, code: 'PRICE_CHANGED' });
+    expect(e.details).toMatchObject({ expectedTotalPaise: 11000, newTotalPaise: 13000 });
+    const ok = await t.service.checkout(userA, body({ expectedTotalPaise: 13000 }), KEY);
+    expect(ok.order.bill.deliveryFeePaise).toBe(5000);
+  });
+
+  it('places a pickup order with no address and no fee, online only (PH-102)', async () => {
+    const t = setup({ fee: { feePaise: 5000, distanceKnown: true } });
+    const p = newProduct('Vitamin C', 10);
+    t.products.push(p);
+    t.cartFor(userA, [[p, 2]]);
+    const pickup = { fulfilment: 'pickup', addressId: undefined, expectedTotalPaise: 8000 };
+    const cod = await reject(
+      t.service.checkout(userA, body({ ...pickup, paymentMethod: 'cod' }), KEY),
+    );
+    expect(cod).toMatchObject({ status: 400, code: 'VALIDATION_FAILED' });
+    const ok = await t.service.checkout(userA, body(pickup), KEY);
+    expect(ok.order).toMatchObject({ fulfilment: 'pickup', address: null, pickupCode: null });
+    expect(ok.order.bill.deliveryFeePaise).toBe(0);
+    expect(ok.order.bill.totalPaise).toBe(8000);
+  });
+
+  it('waives the distance fee above the shop free-delivery amount (PH-100)', async () => {
+    const t = setup({
+      fee: { feePaise: 5000, distanceKnown: true },
+      shop: {
+        delivery: {
+          enabled: true,
+          area: { type: 'pincodes', pincodes: ['226001'] },
+          feePaise: 3000,
+          freeAbovePaise: 8000,
+          minOrderPaise: 0,
+          etaMinutes: 30,
+          cutoffTime: null,
+        },
+      },
+    });
+    const p = newProduct('Vitamin C', 10);
+    t.products.push(p);
+    t.cartFor(userA, [[p, 2]]);
+    const ok = await t.service.checkout(userA, body({ expectedTotalPaise: 8000 }), KEY);
+    expect(ok.order.bill.deliveryFeePaise).toBe(0);
+  });
+
+  it('refuses an address beyond the last slab: NOT_SERVICEABLE outside_radius (PH-100)', async () => {
+    const t = setup({ fee: null });
+    const p = newProduct('Vitamin C', 10);
+    t.products.push(p);
+    t.cartFor(userA, [[p, 2]]);
+    const e = await reject(t.service.checkout(userA, body(), KEY));
+    expect(e).toMatchObject({ status: 409, code: 'NOT_SERVICEABLE' });
+    expect(e.details).toMatchObject({ reason: 'outside_radius' });
+    expect(t.orders).toHaveLength(0);
+    expect(p.stock).toBe(10);
+  });
+
   it('lets exactly one of two patients buy the last unit', async () => {
     const t = setup();
     const p = newProduct('Last one', 1);
@@ -633,5 +709,99 @@ describe('PharmacyOrdersService status changes (for PH-44 to PH-46, PH-50)', () 
     expect(otp).toMatch(/^\d{6}$/);
     expect(t.service.verifyDeliveryOtp(order, otp!)).toBe(true);
     expect(t.service.verifyDeliveryOtp(order, otp === '000000' ? '111111' : '000000')).toBe(false);
+  });
+});
+
+describe('PharmacyOrdersService cash on delivery checkout (PH-101)', () => {
+  const cod = (extra: Record<string, unknown> = {}) => body({ paymentMethod: 'cod', ...extra });
+
+  it('places a COD order straight into placed with no gateway order, and takes the stock', async () => {
+    const t = setup({ shop: { codEnabled: true } });
+    const p = newProduct('Vitamin C', 10);
+    t.products.push(p);
+    t.cartFor(userA, [[p, 2]]);
+
+    const res = CreatePharmacyOrderResponseSchema.parse(
+      await t.service.checkout(userA, cod(), KEY),
+    );
+    expect(res.payment).toBeNull();
+    expect(res.order).toMatchObject({
+      status: 'placed',
+      payment: { method: 'cod', status: 'pending', paidAt: null },
+      cod: {
+        amountDuePaise: 11000,
+        cashStatus: 'pending',
+        cashCollectedPaise: 0,
+        collectedAt: null,
+        depositedAt: null,
+      },
+    });
+    expect(res.order.statusHistory.map((h) => h.status)).toEqual(['payment_pending', 'placed']);
+    expect(JSON.stringify(res.order)).not.toMatch(/collectedBy|depositId|staff/i);
+    expect(p.stock).toBe(8);
+    // A replay is the same order and takes nothing more.
+    const again = await t.service.checkout(userA, cod(), KEY);
+    expect(again.order.id).toBe(res.order.id);
+    expect(p.stock).toBe(8);
+  });
+
+  it('refuses COD for pickup, when the shop opted out, and above the limit', async () => {
+    const t = setup({ shop: { codEnabled: true } });
+    const p = newProduct('Vitamin C', 10);
+    t.products.push(p);
+    t.cartFor(userA, [[p, 2]]);
+    const pickup = await reject(
+      t.service.checkout(
+        userA,
+        {
+          fulfilment: 'pickup',
+          phone: '+919876543210',
+          paymentMethod: 'cod',
+          expectedTotalPaise: 8000,
+        },
+        KEY,
+      ),
+    );
+    expect(pickup).toMatchObject({ status: 400, code: 'VALIDATION_FAILED' });
+    expect(JSON.stringify(pickup.details)).toMatch(/paid online|only for delivery/);
+
+    const off = setup({ shop: { codEnabled: false } });
+    const q = newProduct('Vitamin C', 10);
+    off.products.push(q);
+    off.cartFor(userA, [[q, 2]]);
+    expect(await reject(off.service.checkout(userA, cod(), KEY))).toMatchObject({
+      code: 'VALIDATION_FAILED',
+    });
+
+    const big = setup({ shop: { codEnabled: true } });
+    const r = newProduct('Costly', 10, { pricePaise: 150000, mrpPaise: 160000 });
+    big.products.push(r);
+    big.cartFor(userA, [[r, 2]]);
+    const over = await reject(
+      big.service.checkout(userA, cod({ expectedTotalPaise: 303000 }), KEY),
+    );
+    expect(over).toMatchObject({ status: 400, code: 'VALIDATION_FAILED' });
+    expect(JSON.stringify(over.details)).toMatch(/up to Rs 2000/);
+    expect(r.stock).toBe(10);
+    expect(p.stock).toBe(10);
+  });
+
+  it('a COD order cancelled before delivery gives the stock back and starts no refund', async () => {
+    const t = setup({ shop: { codEnabled: true } });
+    const p = newProduct('Vitamin C', 10);
+    t.products.push(p);
+    t.cartFor(userA, [[p, 2]]);
+    const res = await t.service.checkout(userA, cod(), KEY);
+    const mine = await t.service.release(
+      await t.service.byId(res.order.id),
+      'cancelled',
+      'patient',
+      'changed my mind',
+    );
+    expect(mine).toMatchObject({
+      status: 'cancelled',
+      payment: { method: 'cod', status: 'pending' },
+    });
+    expect(p.stock).toBe(10);
   });
 });

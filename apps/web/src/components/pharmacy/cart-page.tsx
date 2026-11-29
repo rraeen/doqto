@@ -192,9 +192,14 @@ export function CartPage() {
         <Row
           label={t('pharmacy.cart.delivery')}
           value={
-            bill.deliveryFeePaise === 0 ? t('pharmacy.cart.free') : money(bill.deliveryFeePaise)
+            bill.freeDeliveryApplied
+              ? t('pharmacy.cart.free')
+              : t('pharmacy.cart.deliveryAtCheckout')
           }
         />
+        {!bill.freeDeliveryApplied && (
+          <p className="text-ink-muted">{t('pharmacy.cart.deliveryFeeNote')}</p>
+        )}
         <p className="text-ink-muted">
           {t('pharmacy.cart.gstIncluded', { amount: money(bill.gstIncludedPaise) })}
         </p>
@@ -217,8 +222,12 @@ export function CartPage() {
           </p>
         )}
         <div className="flex items-baseline justify-between border-t border-line pt-2 text-base font-bold text-ink">
-          <span>{t('pharmacy.cart.total')}</span>
-          <span>{money(bill.totalPaise)}</span>
+          <span>
+            {bill.freeDeliveryApplied
+              ? t('pharmacy.cart.total')
+              : t('pharmacy.cart.totalBeforeDelivery')}
+          </span>
+          <span>{money(bill.freeDeliveryApplied ? bill.totalPaise : bill.itemsPaise)}</span>
         </div>
       </section>
 

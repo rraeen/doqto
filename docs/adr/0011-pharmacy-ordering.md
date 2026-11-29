@@ -58,7 +58,7 @@ Selling medicines online in India involves drug licensing, registered-pharmacist
 | D5 | Commission | Per-shop percentage set by admin, default 0%; flat partner fee not used for now |
 | D6 | Launch scope | Pilot city, 2 to 3 shops; more cities later |
 
-Open: cash on delivery, shop pickup and who sets the delivery fee are not decided (see the plan, section 4). The decisions are the owner's; the legal review of this ADR is still required before live.
+Round 2 (2026-11-29): cash on delivery is ON and collected by Doqto delivery staff (delivery orders only; reconciled per staff member per day; settlement-eligible after the cash is confirmed deposited); shop pickup is built (online payment only, pickup code, no delivery fee, uncollected pickups auto-cancel and refund); the delivery fee is set by Doqto admin by distance slabs, platform-wide. Counsel and the accountant must confirm the cash-handling duties (staff cash custody, receipts, tax treatment of COD) before live.
 
 ## Consequences
 

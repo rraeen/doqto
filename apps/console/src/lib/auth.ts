@@ -467,6 +467,20 @@ export const applyForServices = (
     schema: z.array(WorkspaceSchema),
   });
 
+/** Demo mode only: every service with dummy data, already approved. */
+export const seedDemoServices = (): Promise<Workspace[]> =>
+  apiRequest(ENDPOINTS.consoleDevSeedServices, {
+    method: 'POST',
+    schema: z.array(WorkspaceSchema),
+  });
+
+/** The owner deletes a service that is not live (saved, sent back or rejected). */
+export const deleteWorkspace = (id: string): Promise<unknown> =>
+  apiRequest(ENDPOINTS.consoleWorkspace(id), {
+    method: 'DELETE',
+    schema: z.object({ deleted: z.literal(true) }),
+  });
+
 /** One service with the answers already given (to fix an application sent back for changes). */
 export const getWorkspace = (id: string): Promise<WorkspaceDetail> =>
   apiRequest(ENDPOINTS.consoleWorkspace(id), { schema: WorkspaceDetailSchema });

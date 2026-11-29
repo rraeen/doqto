@@ -9,8 +9,10 @@
  * - D4 Doqto collects all money: the payment method is `online`. `cod` is reserved in the type
  *   and checkout refuses it (`VALIDATION_FAILED`) until the owner decides.
  *
- * PENDING OWNER DECISION: shop pickup (`fulfilment: 'pickup'`, `ready_for_pickup`, `picked_up`).
- * Everything pickup-only is marked below and kept apart so it can be deleted in one go.
+ * Shop pickup (PH-102, owner decision): `fulfilment: 'pickup'`, `ready_for_pickup`, `picked_up`.
+ * Pickup is paid online only, has no address and no delivery fee. The shop marks the order ready,
+ * the patient shows the pickup code, the shop enters it and marks it picked up. An order not
+ * collected within `PHARMACY_PICKUP_WINDOW_HOURS` is cancelled by the system with a full refund.
  *
  * Money is integer paise. Prices include GST (see `pharmacy-public.ts`).
  */
@@ -45,6 +47,11 @@ export const PHARMACY_PAYMENT_WINDOW_MINUTES = 15;
 export const PHARMACY_DELIVERY_OTP_LENGTH = 6;
 /** Wrong OTP entries allowed before the order is locked for Doqto support (`OTP_LOCKED`). */
 export const PHARMACY_DELIVERY_OTP_ATTEMPTS = 5;
+/** The pickup code is 6 digits too, with the same wrong-entry limit. */
+export const PHARMACY_PICKUP_CODE_LENGTH = PHARMACY_DELIVERY_OTP_LENGTH;
+export const PHARMACY_PICKUP_CODE_ATTEMPTS = PHARMACY_DELIVERY_OTP_ATTEMPTS;
+/** A ready pickup order not collected within this long is cancelled and refunded. A placeholder until the owner confirms it. */
+export const PHARMACY_PICKUP_WINDOW_HOURS = 48;
 
 // ---- Addresses (`/me/addresses`) ------------------------------------------------------------
 
@@ -144,14 +151,14 @@ export const PHARMACY_ORDER_STATUSES = [
   'cancelled',
   /** No payment, or no answer from the shop, in time. */
   'expired',
-  // PENDING OWNER DECISION (pickup): drop these two and the pickup rows of the table if pickup goes.
+  /** Pickup orders: packed and waiting for the patient to collect with the pickup code. */
   'ready_for_pickup',
   'picked_up',
 ] as const;
 export const PharmacyOrderStatusSchema = z.enum(PHARMACY_ORDER_STATUSES);
 export type PharmacyOrderStatus = z.infer<typeof PharmacyOrderStatusSchema>;
 
-/** PENDING OWNER DECISION: the statuses that exist only for shop pickup. */
+/** The statuses that exist only for shop pickup. */
 export const PHARMACY_PICKUP_STATUSES = ['ready_for_pickup', 'picked_up'] as const;
 
 /**
@@ -189,7 +196,7 @@ export const PHARMACY_ORDER_TRANSITIONS: Transitions = {
   },
   packed: {
     dispatched: ['shop'],
-    // PENDING OWNER DECISION (pickup)
+    // Pickup orders only (a delivery order is dispatched instead).
     ready_for_pickup: ['shop'],
     cancelled: ['doqto_delivery'],
   },
@@ -202,10 +209,11 @@ export const PHARMACY_ORDER_TRANSITIONS: Transitions = {
     delivered: ['doqto_delivery'],
     cancelled: ['doqto_delivery'],
   },
-  // PENDING OWNER DECISION (pickup)
   ready_for_pickup: {
+    // The pickup code is checked by the server before this move.
     picked_up: ['shop'],
-    cancelled: ['shop', 'doqto_delivery'],
+    // `system`: the pickup window ran out.
+    cancelled: ['shop', 'doqto_delivery', 'system'],
   },
 };
 
@@ -237,12 +245,9 @@ export function pharmacyStatusReleasesOrder(status: PharmacyOrderStatus): boolea
   return (PHARMACY_REFUND_STATUSES as readonly string[]).includes(status);
 }
 
-/**
- * Only a delivered order counts for the shop's settlement. (PENDING OWNER DECISION: if pickup
- * stays, `picked_up` would count too; today it does not.)
- */
+/** A delivered order or a picked-up order counts for the shop's settlement. */
 export function isPharmacySettlementEligible(status: PharmacyOrderStatus): boolean {
-  return status === 'delivered';
+  return status === 'delivered' || status === 'picked_up';
 }
 
 // ---- Payment ---------------------------------------------------------------------------------
@@ -251,8 +256,36 @@ export function isPharmacySettlementEligible(status: PharmacyOrderStatus): boole
 export const PHARMACY_PAYMENT_METHODS = ['online', 'cod'] as const;
 export const PharmacyPaymentMethodSchema = z.enum(PHARMACY_PAYMENT_METHODS);
 export type PharmacyPaymentMethod = z.infer<typeof PharmacyPaymentMethodSchema>;
-/** What checkout accepts today. */
-export const PHARMACY_ENABLED_PAYMENT_METHODS: readonly PharmacyPaymentMethod[] = ['online'];
+/**
+ * What checkout accepts. `cod` (PH-101, owner decision) is cash paid to the Doqto delivery person
+ * at the door: delivery orders only, within `PHARMACY_COD_MAX_PAISE`, and only where the shop has
+ * `codEnabled`. A COD order has `payment.method = 'cod'` and `payment.status = 'pending'` until
+ * Doqto staff record the cash at delivery; then the status becomes `paid`.
+ */
+export const PHARMACY_ENABLED_PAYMENT_METHODS: readonly PharmacyPaymentMethod[] = ['online', 'cod'];
+
+/**
+ * The most a cash on delivery order may cost, in paise (placeholder Rs 2,000: the owner will set
+ * the real figure).
+ */
+export const PHARMACY_COD_MAX_PAISE = 200000;
+
+export const PHARMACY_COD_CASH_STATUSES = ['pending', 'collected', 'deposited'] as const;
+export const PharmacyCodCashStatusSchema = z.enum(PHARMACY_COD_CASH_STATUSES);
+export type PharmacyCodCashStatus = z.infer<typeof PharmacyCodCashStatusSchema>;
+
+/**
+ * The cash side of a COD order. `pending` until staff record the cash at the door (`collected`),
+ * then `deposited` once an admin confirms the staff member handed it in. No staff ids are shown.
+ */
+export const PharmacyOrderCodSchema = z.object({
+  amountDuePaise: PaiseSchema,
+  cashStatus: PharmacyCodCashStatusSchema,
+  cashCollectedPaise: PaiseSchema,
+  collectedAt: IsoDateTimeSchema.nullable(),
+  depositedAt: IsoDateTimeSchema.nullable(),
+});
+export type PharmacyOrderCod = z.infer<typeof PharmacyOrderCodSchema>;
 
 export const PHARMACY_PAYMENT_STATUSES = [
   'pending',
@@ -277,7 +310,6 @@ export type PharmacyOrderPayment = z.infer<typeof PharmacyOrderPaymentSchema>;
 // ---- Order shapes -----------------------------------------------------------------------------
 
 export const PHARMACY_FULFILMENTS = ['delivery', 'pickup'] as const;
-/** PENDING OWNER DECISION: `pickup` goes if shop pickup is dropped. */
 export const PharmacyFulfilmentSchema = z.enum(PHARMACY_FULFILMENTS);
 export type PharmacyFulfilment = z.infer<typeof PharmacyFulfilmentSchema>;
 
@@ -405,6 +437,8 @@ const orderCore = {
   /** The server's bill at checkout; reused from the cart (`pharmacy-public.ts`). */
   bill: PharmacyBillSchema,
   payment: PharmacyOrderPaymentSchema,
+  /** Cash on delivery only (PH-101); absent for online orders. */
+  cod: PharmacyOrderCodSchema.nullable().optional(),
   /** The patient's note to the shop. */
   note: z.string().nullable(),
   /** Why the shop rejected or someone cancelled. */
@@ -430,10 +464,18 @@ export const PharmacyOrderSchema = z.object({
   address: PharmacyAddressSnapshotSchema.nullable(),
   phone: PhoneSchema,
   deliveryOtp: z.string().length(PHARMACY_DELIVERY_OTP_LENGTH).nullable(),
-  /** PENDING OWNER DECISION (pickup): shown while `ready_for_pickup`. */
-  pickupCode: z.string().nullable(),
+  /** The code the patient shows at the shop. Set only while `ready_for_pickup`, else `null`. */
+  pickupCode: z.string().length(PHARMACY_PICKUP_CODE_LENGTH).nullable(),
+  /** When a ready pickup order is cancelled if nobody collects it (`ready_for_pickup` only). */
+  pickupBy: IsoDateTimeSchema.nullable().optional(),
   /** What the patient may do now (computed from the table): cancel is allowed before packing. */
   canCancel: z.boolean(),
+  /**
+   * Who took the parcel (DL-03). Name only. Relation is set only for neighbour or security.
+   * The handover note is never on this shape.
+   */
+  receivedBy: z.string().nullable().optional(),
+  receivedByRelation: z.enum(['neighbour', 'security']).nullable().optional(),
 });
 export type PharmacyOrder = z.infer<typeof PharmacyOrderSchema>;
 
@@ -481,7 +523,7 @@ export const CreatePharmacyOrderRequestSchema = z
     /** Who to call about this order. */
     phone: PhoneSchema,
     note: z.string().trim().max(PHARMACY_ORDER_NOTE_MAX).optional(),
-    /** `online` only for now; `cod` is reserved and answered with `VALIDATION_FAILED`. */
+    /** `online`, or `cod` (delivery only, within `PHARMACY_COD_MAX_PAISE`, shop opted in; else `VALIDATION_FAILED`). */
     paymentMethod: PharmacyPaymentMethodSchema.default('online'),
     /** The total the patient was shown, in paise. */
     expectedTotalPaise: PaiseSchema,
@@ -498,6 +540,13 @@ export const CreatePharmacyOrderRequestSchema = z
     if (v.fulfilment === 'pickup' && v.addressId) {
       ctx.addIssue({ code: 'custom', path: ['addressId'], message: 'Pickup has no address' });
     }
+    if (v.fulfilment === 'pickup' && v.paymentMethod !== 'online') {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['paymentMethod'],
+        message: 'Pickup is paid online',
+      });
+    }
   });
 export type CreatePharmacyOrderRequest = z.infer<typeof CreatePharmacyOrderRequestSchema>;
 
@@ -506,10 +555,13 @@ export function isPharmacyPaymentMethodEnabled(method: PharmacyPaymentMethod): b
   return PHARMACY_ENABLED_PAYMENT_METHODS.includes(method);
 }
 
-/** The order (`payment_pending`) and the gateway order to pay (Razorpay, or demo). */
+/**
+ * The order (`payment_pending`) and the gateway order to pay (Razorpay, or demo). A cash on
+ * delivery order is already `placed` and has no gateway order: `payment` is `null`.
+ */
 export const CreatePharmacyOrderResponseSchema = z.object({
   order: PharmacyOrderSchema,
-  payment: PaymentOrderSchema,
+  payment: PaymentOrderSchema.nullable(),
 });
 export type CreatePharmacyOrderResponse = z.infer<typeof CreatePharmacyOrderResponseSchema>;
 
@@ -601,8 +653,14 @@ export const PharmacyShopOrderSchema = z.object({
   respondBy: IsoDateTimeSchema.nullable(),
   /** The next moves the shop may make (from the table). */
   actions: z.array(PharmacyOrderStatusSchema),
-  /** Counts for the settlement ledger: `true` only once `delivered`. */
+  /** Counts for the settlement ledger: `true` only once `delivered` or `picked_up`. */
   settlementEligible: z.boolean(),
+  /** Wrong pickup codes left before the order locks (`ready_for_pickup` only), else `null`. */
+  pickupAttemptsLeft: z.number().int().min(0).nullable().optional(),
+  /** The pickup code is locked after too many wrong entries (the shop cancels or Doqto helps). */
+  pickupLocked: z.boolean().optional(),
+  /** When a ready pickup order is cancelled if nobody collects it, else `null`. */
+  pickupBy: IsoDateTimeSchema.nullable().optional(),
 });
 export type PharmacyShopOrder = z.infer<typeof PharmacyShopOrderSchema>;
 
@@ -610,6 +668,8 @@ export const PharmacyShopOrderRowSchema = z.object({
   id: ObjectIdSchema,
   number: z.string(),
   status: PharmacyOrderStatusSchema,
+  /** `pickup` orders get a Pickup badge and no dispatch (PH-102); absent counts as `delivery`. */
+  fulfilment: PharmacyFulfilmentSchema.optional(),
   patientName: z.string(),
   itemCount: z.number().int().nonnegative(),
   totalPaise: PaiseSchema,
@@ -660,6 +720,31 @@ export const PharmacyAdminSupportSchema = z.object({
 });
 export type PharmacyAdminSupport = z.infer<typeof PharmacyAdminSupportSchema>;
 
+/** Who received a delivered order (DL-01). Optional free text; never a phone number. */
+export const PHARMACY_RECEIVER_RELATIONS = [
+  'patient',
+  'family',
+  'neighbour',
+  'security',
+  'other',
+] as const;
+export type PharmacyReceiverRelation = (typeof PHARMACY_RECEIVER_RELATIONS)[number];
+
+function noPhoneText(max: number) {
+  return z
+    .string()
+    .trim()
+    .max(max)
+    .refine((v) => !/\d{7,}/.test(v.replace(/[\s-]/g, '')), 'Do not enter a phone number');
+}
+
+export const PharmacyDeliveredToSchema = z.object({
+  receivedBy: z.string().optional(),
+  relation: z.enum(PHARMACY_RECEIVER_RELATIONS).optional(),
+  note: z.string().optional(),
+});
+export type PharmacyDeliveredTo = z.infer<typeof PharmacyDeliveredToSchema>;
+
 /** What Doqto delivery needs: where to collect, where to deliver, whom to call. */
 export const PharmacyAdminOrderSchema = z.object({
   ...orderCore,
@@ -674,6 +759,10 @@ export const PharmacyAdminOrderSchema = z.object({
   deliveredAt: IsoDateTimeSchema.nullable().optional(),
   /** The delivery OTP is locked after too many wrong codes and needs an admin unlock. */
   otpLocked: z.boolean().optional(),
+  /** Who received it, if the delivery person recorded it (DL-01). */
+  deliveredTo: PharmacyDeliveredToSchema.nullable().optional(),
+  /** First name of the Doqto person who marked it delivered (DL-02). */
+  deliveredByName: z.string().nullable().optional(),
   /** Refunds, ledger and invoice for support (PH-55). */
   support: PharmacyAdminSupportSchema.optional(),
   actions: z.array(PharmacyOrderStatusSchema),
@@ -701,8 +790,24 @@ export const PharmacyAdminOrderPageSchema = pageSchema(PharmacyAdminOrderRowSche
 });
 export type PharmacyAdminOrderPage = z.infer<typeof PharmacyAdminOrderPageSchema>;
 
-/** `POST /platform/pharmacy-orders/:id/deliver`: the code the patient reads out. */
+/** `POST .../pharmacy/orders/:orderId/picked-up`: the code the patient shows at the shop. */
+export const PickedUpPharmacyOrderRequestSchema = z
+  .object({ code: z.string().regex(/^\d{6}$/, 'Expected the 6-digit pickup code') })
+  .strict();
+export type PickedUpPharmacyOrderRequest = z.infer<typeof PickedUpPharmacyOrderRequestSchema>;
+
+/**
+ * `POST /platform/pharmacy-orders/:id/deliver`: the code the patient reads out. For a cash on
+ * delivery order `cashCollectedPaise` is required and must equal `cod.amountDuePaise` (else
+ * `VALIDATION_FAILED`); for an online order it must be left out.
+ */
 export const DeliverPharmacyOrderRequestSchema = z
-  .object({ otp: z.string().regex(/^\d{6}$/, 'Expected the 6-digit delivery code') })
+  .object({
+    otp: z.string().regex(/^\d{6}$/, 'Expected the 6-digit delivery code'),
+    cashCollectedPaise: PaiseSchema.optional(),
+    receivedBy: noPhoneText(80).optional(),
+    relation: z.enum(PHARMACY_RECEIVER_RELATIONS).optional(),
+    note: noPhoneText(140).optional(),
+  })
   .strict();
 export type DeliverPharmacyOrderRequest = z.infer<typeof DeliverPharmacyOrderRequestSchema>;
