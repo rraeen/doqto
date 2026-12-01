@@ -6,12 +6,14 @@ import {
   type PutPharmacyShopRequest,
   type Workspace,
 } from '@doqto/shared';
-import { Injectable } from '@nestjs/common';
+import { Injectable, Optional } from '@nestjs/common';
 import { InjectModel } from '@nestjs/mongoose';
 import { Model, Types } from 'mongoose';
 import { AppException } from '../common/http/app-exception';
 import { zodCheck } from '../common/http/zod-check';
+import { zoneIdForPincode } from '../console-auth/platform-scope';
 import { Unit } from '../console-auth/organization.schema';
+import { Zone } from '../zones/zone.schema';
 import { WorkspacesService } from '../console-auth/workspaces.service';
 import { PharmacyShop, type PharmacyShopDocument } from './pharmacy.schema';
 import { PHARMACY_NEED, pharmacyScope, type PharmacyNeed } from './pharmacy-scope';
@@ -101,6 +103,7 @@ export class PharmacyShopService {
     @InjectModel(PharmacyShop.name) private readonly shops: Model<PharmacyShop>,
     private readonly workspaces: WorkspacesService,
     @InjectModel(Unit.name) private readonly units: Model<Unit>,
+    @Optional() @InjectModel(Zone.name) private readonly zones?: Model<Zone>,
   ) {}
 
   private scope(accountId: string, unitId: string, need: PharmacyNeed): Promise<Workspace> {
@@ -151,7 +154,20 @@ export class PharmacyShopService {
     if (shop.name !== current.name) {
       await this.units.updateOne({ _id: shop.unitId }, { $set: { name: shop.name } }).exec();
     }
+    if (this.zones && !current.zoneLocked && input.pincode !== current.pincode) {
+      const zoneId = await this.zoneFor(input.pincode);
+      await this.shops.updateOne({ _id: shop._id }, { $set: { zoneId } }).exec();
+    }
     return toShopDto(shop);
+  }
+
+  private async zoneFor(pin: string): Promise<string | null> {
+    if (!pin || !this.zones) return null;
+    const rows = await this.zones.find({ pincodes: pin }).select('_id pincodes').lean().exec();
+    return zoneIdForPincode(
+      pin,
+      rows.map((r) => ({ id: String(r._id), pincodes: r.pincodes ?? [] })),
+    );
   }
 
   async setOpen(accountId: string, unitId: string, body: unknown): Promise<PharmacyShopDto> {

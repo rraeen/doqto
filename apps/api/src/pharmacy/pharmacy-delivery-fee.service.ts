@@ -71,7 +71,7 @@ export class PharmacyDeliveryFeeService {
   }
 
   async set(admin: PlatformUser, body: unknown): Promise<PharmacyDeliveryFees> {
-    const { slabs } = zodCheck(SetPharmacyDeliveryFeesRequestSchema, body);
+    const { slabs, reason } = zodCheck(SetPharmacyDeliveryFeesRequestSchema, body);
     const before = await this.get();
     await this.config
       .updateOne(
@@ -86,7 +86,7 @@ export class PharmacyDeliveryFeeService {
       entity: 'pharmacyPlatformConfig',
       entityId: new Types.ObjectId(AUDIT_ENTITY_ID),
       before: { slabs: before.slabs },
-      after: { slabs },
+      after: { slabs, reason },
     });
     return this.get();
   }

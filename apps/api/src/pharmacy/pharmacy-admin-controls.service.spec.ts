@@ -102,16 +102,26 @@ describe('PharmacyAdminService commission and suspension (PH-64)', () => {
     for (const percent of [-1, 100.5, 2.555, 'x']) {
       await expect(service.setCommission(admin, uid(), { percent })).rejects.toBeDefined();
     }
-    await expect(service.setCommission(admin, uid(), { percent: 7.25 })).resolves.toMatchObject({
-      percent: 7.25,
+    await expect(service.setCommission(admin, uid(), { percent: 7.25 })).rejects.toMatchObject({
+      status: 400,
     });
+    await expect(
+      service.setCommission(admin, uid(), { percent: 7.25, reason: 'no' }),
+    ).rejects.toMatchObject({ status: 400 });
+    await expect(
+      service.setCommission(admin, uid(), { percent: 7.25, reason: 'Opening rate' }),
+    ).resolves.toMatchObject({ percent: 7.25 });
   });
 
   it('records history, audits, and does not rewrite earlier ledger entries', async () => {
     const ledger = conn.collection('pharmacyLedgerEntries');
     await ledger.insertOne({ unitId: unit._id, commissionPercent: 0, commissionPaise: 0 });
-    await service.setCommission(admin, uid(), { percent: 10, note: 'new deal' });
-    const res = await service.setCommission(admin, uid(), { percent: 12 });
+    await service.setCommission(admin, uid(), {
+      percent: 10,
+      reason: 'New shop deal',
+      note: 'new deal',
+    });
+    const res = await service.setCommission(admin, uid(), { percent: 12, reason: 'Winter rate' });
     expect(res.percent).toBe(12);
     expect(res.items.map((i) => [i.previousPercent, i.percent])).toEqual([
       [10, 12],
@@ -119,7 +129,11 @@ describe('PharmacyAdminService commission and suspension (PH-64)', () => {
     ]);
     expect(res.items[1]!.note).toBe('new deal');
     expect(record).toHaveBeenCalledTimes(2);
-    expect(record.mock.calls[0]![0]).toMatchObject({ action: 'pharmacy.commission_set' });
+    expect(record.mock.calls[0]![0]).toMatchObject({
+      action: 'pharmacy.commission_set',
+      before: { percent: 0 },
+      after: { percent: 10, reason: 'New shop deal' },
+    });
     expect(await ledger.findOne({ unitId: unit._id })).toMatchObject({ commissionPercent: 0 });
     expect((await service.detail(uid())).commissionPercent).toBe(12);
   });
@@ -131,8 +145,8 @@ describe('PharmacyAdminService commission and suspension (PH-64)', () => {
       { _id: unit._id },
       { $set: { organizationId: org.insertedId } },
     );
-    await service.setCommission(admin, uid(), { percent: 5 });
-    await service.setCommission(admin, uid(), { percent: 5 });
+    await service.setCommission(admin, uid(), { percent: 5, reason: 'Opening rate' });
+    await service.setCommission(admin, uid(), { percent: 5, reason: 'Opening rate' });
     expect((await service.commissionHistory(uid())).items).toHaveLength(1);
     expect(send).toHaveBeenCalledTimes(1);
     expect(send.mock.calls[0]![0]).toMatchObject({

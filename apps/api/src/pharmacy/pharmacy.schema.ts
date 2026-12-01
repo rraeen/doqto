@@ -66,6 +66,10 @@ export class PharmacyShop {
   @Prop({ required: true }) city: string;
   @Prop({ type: String, default: '' }) state: string;
   @Prop({ type: String, default: '' }) pincode: string;
+  /** The zone this PIN code belongs to. Null when no zone covers it (ZN-02). */
+  @Prop({ type: String, default: null }) zoneId: string | null;
+  /** Set when a super admin chose the zone, so a later PIN edit does not overwrite it. */
+  @Prop({ default: false }) zoneLocked: boolean;
   @Prop({ type: GeoPointSchema, default: undefined }) location?: GeoPoint;
   @Prop({ type: String, default: null }) gstNumber: string | null;
   @Prop({ type: LicenceSchema, required: true }) licence: Licence;

@@ -395,6 +395,7 @@ const en = {
       reorderViewCart: 'View cart',
       reorderFailed: 'We could not fill your cart. Please try again.',
       doqtoDelivery: 'The Doqto delivery team has your order and will bring it to you.',
+      deliveryPerson: '{name} is on the way with your order.',
       otpTitle: 'Your delivery code',
       otpNote: 'Tell this code to the Doqto delivery person only when they are at your door with your order. Do not share it any other way.',
       otpCopy: 'Copy code',

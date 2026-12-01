@@ -309,7 +309,23 @@ Need a console session with the platform `admin` role (checked in the database o
 | Method | Path | Request | Response | Errors |
 | --- | --- | --- | --- | --- |
 | GET | `/platform/pharmacy-orders?status=&q=&cursor=&limit=` | `PharmacyAdminOrderListQuery` (`q`: number or phone) | `PharmacyAdminOrderPage` (`total`; rows carry `shopName`, `pincode`) | `VALIDATION_FAILED`, `FORBIDDEN` |
-| GET | `/platform/pharmacy-orders/:id` | | `PharmacyAdminOrder` (shop address to collect from, patient address and phone, `otpAttemptsLeft`) | `NOT_FOUND`, `FORBIDDEN` |
+| GET | `/platform/pharmacy-orders/:id` | Query `reveal=phone` or `reveal=address` (optional) | `PharmacyAdminOrder`. Phone and street are masked until `reveal`, and only when the caller has `pii.phone` or `pii.address`. A successful reveal writes one `adminViewLogs` row (`accountId`, `orderId`, `field`, `at`). The timeline is `statusHistory` (status, time, actor) plus `deliveredTo`. | `NOT_FOUND`, `FORBIDDEN`, `VALIDATION_FAILED` |
+| GET | `/platform/pharmacy-orders/riders` | `orderNumber` | Delivery people in that order's zone, each with `openOrders`. | `FORBIDDEN`, `NOT_FOUND` |
+| POST | `/platform/pharmacy-orders/assignments` | `orderNumbers`, `accountId`, optional `reason` | Assigns those orders when they share a zone and the run is within the setting (default 8). A move of an order that already has a person needs `reason`. The person is emailed or texted. | `VALIDATION_FAILED`, `CONFLICT`, `FORBIDDEN` |
+| POST | `/platform/pharmacy-orders/assignments/release` | `orderNumber`, `reason` | Sends the order back to the queue. The previous person no longer sees it. | `VALIDATION_FAILED`, `CONFLICT`, `FORBIDDEN` |
+| POST | `/platform/pharmacy-orders/claim` | `orderNumber` | A delivery person takes an unassigned order when claiming is on (default off). The second person gets `CONFLICT` `already_taken`. | `CONFLICT`, `FORBIDDEN` |
+| GET | `/platform/pharmacy-orders/mine` | | The caller's orders, area first. Shop name and phone, area, PIN, cash to collect. | `FORBIDDEN` |
+| GET | `/platform/pharmacy-orders/my-day` | | Today's delivered count, cash collected, and cash still held. | `FORBIDDEN` |
+| POST | `/platform/pharmacy-orders/:id/fail` | `reason` (`nobody_home`, `wrong_address`, `patient_refused`, `other`) | Returns the order to the dispatcher. Cash is unchanged. | `CONFLICT`, `FORBIDDEN` |
+| POST | `/platform/pharmacy-cash/close` | `date`, optional `note` | Closes the cash day. A difference needs a note of at least 5 characters. | `VALIDATION_FAILED`, `CONFLICT`, `FORBIDDEN` |
+| POST | `/platform/me/totp/setup` | | `otpauthUrl`, `secret`, and 8 `recoveryCodes`, shown once. Super admin and finance only. | `FORBIDDEN`, `CONFLICT` (already on) |
+| POST | `/platform/me/totp/confirm` | `code` | Turns the authenticator on. | `TOTP_REQUIRED`, `FORBIDDEN` |
+| POST | `/platform/team/:id/totp/reset` | | Another super admin clears the authenticator. Audited. | `FORBIDDEN`, `CONFLICT` |
+| GET | `/platform/audit/views` | `accountId`, `day` (both optional) | Who viewed a phone or address: person, order, field, time. | `FORBIDDEN`, `VALIDATION_FAILED` |
+| GET | `/platform/security-settings` | | Idle minutes (default 30) and the patient-detail window in hours (default 2). | `FORBIDDEN` |
+| PUT | `/platform/security-settings` | `idleMinutes`, `piiWindowHours` | Saves those two settings. | `VALIDATION_FAILED`, `FORBIDDEN` |
+| GET | `/platform/reports/totals` | | `PlatformTotals`. One row per IST day: `orderCount`, `revenuePaise`, `averageDeliveryMinutes`, `averageApprovalMinutes`. No name, phone, address, or order id. | `FORBIDDEN` |
+| PUT | `/platform/pharmacy-delivery-fees` | `SetPharmacyDeliveryFeesRequest` (`slabs`, `reason` of at least 5 characters) | `PharmacyDeliveryFees`. Audited with the slabs before and after. Orders already placed keep the fee stored on them. | `VALIDATION_FAILED`, `FORBIDDEN` |
 | POST | `/platform/pharmacy-orders/:id/out-for-delivery` | `{}` | `PharmacyAdminOrder` | `NOT_FOUND`, `CONFLICT` (not `dispatched`), `FORBIDDEN` |
 | POST | `/platform/pharmacy-orders/:id/deliver` | `DeliverPharmacyOrderRequest` (`otp`) | `PharmacyAdminOrder` (`delivered`, settlement-eligible) | `VALIDATION_FAILED`, `OTP_INVALID`, `OTP_LOCKED`, `NOT_FOUND`, `CONFLICT` (not `out_for_delivery`), `FORBIDDEN` |
 | POST | `/platform/pharmacy-orders/:id/cancel` | `PharmacyReasonRequest` | `PharmacyAdminOrder` (failed delivery or support force-cancel; a paid order is refunded) | `VALIDATION_FAILED`, `NOT_FOUND`, `CONFLICT`, `FORBIDDEN` |
@@ -410,7 +426,7 @@ Schemas: `pharmacy-admin-controls.ts`; paths: `ENDPOINTS.platform.pharmacyCommis
 
 | Method | Path | Request | Response | Errors |
 | --- | --- | --- | --- | --- |
-| PUT | `/platform/pharmacies/:unitId/commission` | `SetPharmacyCommissionRequest` (`percent`, optional `note`) | `PharmacyCommissionHistory` (the same value again changes nothing) | `VALIDATION_FAILED` (above 100, below 0, more than 2 decimals), `NOT_FOUND` (no published shop), `FORBIDDEN` |
+| PUT | `/platform/pharmacies/:unitId/commission` | `SetPharmacyCommissionRequest` (`percent`, `reason` of at least 5 characters, optional `note`) | `PharmacyCommissionHistory` (the same value again changes nothing). The audit stores the percent before and after and the reason. | `VALIDATION_FAILED` (above 100, below 0, more than 2 decimals, missing reason), `NOT_FOUND` (no published shop), `FORBIDDEN` |
 | GET | `/platform/pharmacies/:unitId/commission-history` | | `PharmacyCommissionHistory` (newest first) | `NOT_FOUND`, `FORBIDDEN` |
 | POST | `/platform/pharmacies/:unitId/suspend` | `SuspendPharmacyRequest` (`reason`, 5 to 300 characters) | `AdminPharmacyDetail` | `VALIDATION_FAILED`, `NOT_FOUND`, `CONFLICT` (already suspended), `FORBIDDEN` |
 | POST | `/platform/pharmacies/:unitId/reinstate` | `{}` | `AdminPharmacyDetail` | `NOT_FOUND`, `CONFLICT` (not suspended), `FORBIDDEN` |
@@ -448,7 +464,7 @@ A daily job (about 08:00 IST) emails the owner and staff with `products` the two
 The delivery fee is set by Doqto admin, by distance. One platform-wide list of slabs replaces each shop's own fee. Assumptions (to confirm): Doqto keeps the fee; free-delivery-above and minimum order stay per shop; pickup has no fee.
 
 - `PharmacyDeliveryFeeSlab {upToKm, feePaise}`: integer paise, a slab includes its `upToKm`. `PharmacyDeliveryFeeSlabsSchema`: 1 to 20 slabs, `upToKm` strictly ascending, max 100 km. The last slab is the maximum delivery distance: beyond it `NOT_SERVICEABLE` with `reason: outside_radius`.
-- `GET/PUT /platform/pharmacy-delivery-fees` (admin only, PUT audit-logged as `pharmacy.delivery_fees_set`). Body `SetPharmacyDeliveryFeesRequest {slabs}`; answer `PharmacyDeliveryFees {slabs, updatedAt, updatedBy}`. Before an admin saves, one default slab applies (`DEFAULT_PHARMACY_DELIVERY_SLABS`). There is no public read; the bill carries the resolved fee.
+- `GET/PUT /platform/pharmacy-delivery-fees` (admin only, PUT audit-logged as `pharmacy.delivery_fees_set`). Body `SetPharmacyDeliveryFeesRequest {slabs, reason}` where `reason` is at least 5 characters; answer `PharmacyDeliveryFees {slabs, updatedAt, updatedBy}`. The audit stores the slabs before and after plus the reason. Orders already placed keep the fee stored on them. Before an admin saves, one default slab applies (`DEFAULT_PHARMACY_DELIVERY_SLABS`). There is no public read; the bill carries the resolved fee.
 - `resolvePharmacyDeliveryFee(slabs, distanceKm)` returns `{feePaise, slabIndex, distanceKnown}` or `null` (too far). A `null` distance uses the first slab with `distanceKnown: false`.
 - Distance is the straight line (haversine) from the shop `location` to the address `location`. An address saved without `location` is geocoded server-side (short timeout); if still unknown, the first slab is used.
 - `GET /me/pharmacy-cart?addressId=` (additive): the server resolves the fee for that saved address. `PharmacyCart.delivery` (`PharmacyCartDelivery {distanceKm, distanceKnown, deliverable}`) is `null` without an address; with a too-far address `deliverable` is false and `blockers` has `outside_radius`. Without `addressId` the delivery fee in the bill is the first-slab ("from") fee. Checkout resolves the fee from the order's `addressId`; the client total is only compared (`PRICE_CHANGED`).
@@ -508,3 +524,20 @@ The delivery fee is set by Doqto admin, by distance. One platform-wide list of s
 - **1.0.0** (2026-10-10, BE-05): contract v1. Doctor onboarding, private and public profiles, uploads, clinics and staff, geocode, admin verification queue and decision, search query, `SPECIALTIES`, `LatLngSchema`, `ClinicPrivate`. `DoctorListItem`/`DoctorProfile` specialties are now `SpecialtyKey`s.
 - **0.2.0** (2026-10-10, BE-04, RD BE-02 should-fix): tokens appear in JSON only for `X-Doqto-Client: mobile` (`CLIENT_HEADER`, `MOBILE_CLIENT`); `accessToken`/`refreshToken` now optional in `TokenPair`; `AccessTokenClaims.roles` uses `RoleSchema`; `WHATSAPP_CONSENT_VERSION`; package `source` export condition; verify rate limit documented.
 - **0.1.0** (2026-10-10, BE-02): first contract. Auth, `/me`, health, error envelope, pagination, enums, placeholder read shapes.
+
+## Platform team
+
+Schemas live in `platform-team.ts`. Manage routes require `team.manage`. Preview and accept are public.
+
+| Method | Path |
+| --- | --- |
+| `GET` | `/platform/team` (`role`, `zoneId`, `permission`; any filter returns active accounts only) |
+| `PUT` | `/platform/team/:id` |
+| `POST` | `/platform/team/:id/disable` |
+| `POST` | `/platform/team/invites` |
+| `POST` | `/platform/team/invites/:id` (resend) |
+| `DELETE` | `/platform/team/invites/:id` |
+| `GET` | `/platform/team/invites/preview?token=` |
+| `POST` | `/platform/team/invites/accept` |
+
+A refused invite, role change, or disable is `409 CONFLICT`. Branch on `details.reason`: `INVITE_USED`, `INVITE_EXPIRED`, `INVITE_CANCELLED`, `INVITE_PENDING`, `IDENTIFIER_TAKEN`, `LAST_SUPER_ADMIN`, `OPEN_DELIVERIES`, `NOT_A_DELIVERY_PERSON`, `SAME_PERSON`, `ALREADY_DISABLED`, `ORDER_CHANGED`. `OPEN_DELIVERIES` also sends `details.orders` (`{ id, number }[]`) and nothing else about the order. An unknown token or member is `404 NOT_FOUND`. Disable with no open delivery rejects `release` and `reassignTo` as `400 VALIDATION_FAILED`. Sending both is the same `400`.

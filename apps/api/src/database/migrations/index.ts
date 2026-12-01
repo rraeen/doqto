@@ -2,6 +2,7 @@ import { AuditLog } from '../../audit/audit-log.schema';
 import { Otp } from '../../auth/otp.schema';
 import { RefreshToken } from '../../auth/refresh-token.schema';
 import { Account, AccountCode, AccountRefreshToken } from '../../console-auth/account.schema';
+import { TeamInvite } from '../../console-auth/team-invite.schema';
 import { Membership, Organization, Unit } from '../../console-auth/organization.schema';
 import { Clinic } from '../../clinics/clinic.schema';
 import { Doctor } from '../../doctors/doctor.schema';
@@ -231,4 +232,5 @@ export const MIGRATIONS: Migration[] = [
   indexMigration('0019-affiliation-indexes', [AffiliationDoc.name]),
   // Doctors a patient saved.
   indexMigration('0020-favourite-indexes', [Favourite.name]),
+  indexMigration('0021-team-invite-indexes', [TeamInvite.name]),
 ];

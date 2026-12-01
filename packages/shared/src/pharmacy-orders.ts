@@ -207,6 +207,8 @@ export const PHARMACY_ORDER_TRANSITIONS: Transitions = {
   out_for_delivery: {
     // The delivery OTP is checked by the server before this move.
     delivered: ['doqto_delivery'],
+    // Offboarding returns the parcel to the zone queue (TM-04).
+    dispatched: ['doqto_delivery'],
     cancelled: ['doqto_delivery'],
   },
   ready_for_pickup: {
@@ -476,6 +478,8 @@ export const PharmacyOrderSchema = z.object({
    */
   receivedBy: z.string().nullable().optional(),
   receivedByRelation: z.enum(['neighbour', 'security']).nullable().optional(),
+  /** First name of the person bringing the order, once it is out for delivery (DL-05). */
+  deliveryPersonName: z.string().nullable().optional(),
 });
 export type PharmacyOrder = z.infer<typeof PharmacyOrderSchema>;
 
@@ -745,13 +749,35 @@ export const PharmacyDeliveredToSchema = z.object({
 });
 export type PharmacyDeliveredTo = z.infer<typeof PharmacyDeliveredToSchema>;
 
+/** Last four digits of an Indian mobile, with the rest hidden (`+91******3210`). */
+export const MASKED_PHONE_REGEX = /^\+91\*{6}\d{4}$/;
+export const PharmacyAdminPhoneSchema = z.union([
+  PhoneSchema,
+  z.string().regex(MASKED_PHONE_REGEX, 'Expected a masked Indian mobile'),
+]);
+
+/** The address on an admin order. The phone may be masked until it is revealed. */
+export const PharmacyAdminAddressSchema = PharmacyAddressSnapshotSchema.extend({
+  phone: PharmacyAdminPhoneSchema,
+});
+
+/** `GET /platform/pharmacy-orders/:id?reveal=phone` (or `address`). One or both. */
+export const PharmacyAdminRevealQuerySchema = z
+  .object({
+    reveal: z
+      .union([z.enum(['phone', 'address']), z.array(z.enum(['phone', 'address'])).max(2)])
+      .optional(),
+  })
+  .strict();
+export type PharmacyAdminRevealQuery = z.infer<typeof PharmacyAdminRevealQuerySchema>;
+
 /** What Doqto delivery needs: where to collect, where to deliver, whom to call. */
 export const PharmacyAdminOrderSchema = z.object({
   ...orderCore,
   shop: PharmacyOrderShopSchema,
   patientName: z.string(),
-  patientPhone: PhoneSchema,
-  address: PharmacyAddressSnapshotSchema.nullable(),
+  patientPhone: PharmacyAdminPhoneSchema,
+  address: PharmacyAdminAddressSchema.nullable(),
   /** Wrong OTP entries left before the order locks (`out_for_delivery` only), else `null`. */
   otpAttemptsLeft: z.number().int().min(0).nullable(),
   /** When the shop handed it over (`dispatched`) and when Doqto delivered it; `null` until then (PH-52). */
@@ -763,6 +789,19 @@ export const PharmacyAdminOrderSchema = z.object({
   deliveredTo: PharmacyDeliveredToSchema.nullable().optional(),
   /** First name of the Doqto person who marked it delivered (DL-02). */
   deliveredByName: z.string().nullable().optional(),
+  /** Every assign, claim, reassign and release (DP-03). */
+  assignments: z
+    .array(
+      z.object({
+        action: z.enum(['assigned', 'reassigned', 'released', 'claimed']),
+        accountId: z.string().nullable(),
+        name: z.string(),
+        at: IsoDateTimeSchema,
+        byAccountId: z.string(),
+        reason: z.string().nullable(),
+      }),
+    )
+    .optional(),
   /** Refunds, ledger and invoice for support (PH-55). */
   support: PharmacyAdminSupportSchema.optional(),
   actions: z.array(PharmacyOrderStatusSchema),
@@ -789,6 +828,26 @@ export const PharmacyAdminOrderPageSchema = pageSchema(PharmacyAdminOrderRowSche
   total: z.number().int().nonnegative(),
 });
 export type PharmacyAdminOrderPage = z.infer<typeof PharmacyAdminOrderPageSchema>;
+
+/**
+ * `GET /platform/pharmacy-orders/queue`. Dispatched orders in the caller's zones, oldest first.
+ * No phone, address line, or order id (ZN-07).
+ */
+export const PharmacyZoneQueueRowSchema = z
+  .object({
+    orderNumber: z.string(),
+    shopName: z.string(),
+    area: z.string(),
+    pincode: z.string(),
+    ageMinutes: z.number().int().nonnegative(),
+    payMode: z.enum(['cash', 'online']),
+    overdue: z.boolean(),
+  })
+  .strict();
+export type PharmacyZoneQueueRow = z.infer<typeof PharmacyZoneQueueRowSchema>;
+
+export const PharmacyZoneQueueSchema = z.object({ items: z.array(PharmacyZoneQueueRowSchema) }).strict();
+export type PharmacyZoneQueue = z.infer<typeof PharmacyZoneQueueSchema>;
 
 /** `POST .../pharmacy/orders/:orderId/picked-up`: the code the patient shows at the shop. */
 export const PickedUpPharmacyOrderRequestSchema = z

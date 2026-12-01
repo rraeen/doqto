@@ -1,6 +1,7 @@
 import { ApiError } from '@doqto/api-client';
 import {
   ENDPOINTS,
+  ClosePharmacyCashDayRequestSchema,
   PharmacyCashDaySchema,
   RecordPharmacyCashDepositRequestSchema,
   type PharmacyCashDay,
@@ -13,6 +14,7 @@ import { apiRequest } from '../api';
 export interface PharmacyCashClient {
   day(date: string): Promise<PharmacyCashDay>;
   deposit(body: RecordPharmacyCashDepositRequest): Promise<PharmacyCashDay>;
+  close(date: string, note?: string): Promise<PharmacyCashDay>;
 }
 
 export const pharmacyCashKey = ['console', 'admin', 'pharmacy-cash'] as const;
@@ -26,6 +28,12 @@ export const realPharmacyCashClient: PharmacyCashClient = {
     apiRequest(ENDPOINTS.platform.pharmacyCashDeposits, {
       method: 'POST',
       body: RecordPharmacyCashDepositRequestSchema.parse(body),
+      schema: PharmacyCashDaySchema,
+    }),
+  close: (date, note) =>
+    apiRequest(ENDPOINTS.platform.pharmacyCashClose, {
+      method: 'POST',
+      body: ClosePharmacyCashDayRequestSchema.parse({ date, ...(note ? { note } : {}) }),
       schema: PharmacyCashDaySchema,
     }),
 };
@@ -77,6 +85,8 @@ export function createMockPharmacyCashClient(
         depositedPaise: sum((r) => r.depositedPaise),
         outstandingPaise: sum((r) => r.outstandingPaise),
       },
+      closed: false,
+      closeNote: null,
     };
   };
   return {
@@ -102,6 +112,18 @@ export function createMockPharmacyCashClient(
       found.depositReference = parsed.reference;
       found.depositedAt = new Date().toISOString();
       return build(parsed.date);
+    },
+    async close(date, note) {
+      await wait();
+      const day = build(date);
+      if (day.totals.outstandingPaise > 0 && (!note || note.trim().length < 5)) {
+        throw new ApiError(400, 'VALIDATION_FAILED', 'A difference needs a note', {
+          issues: [{ path: 'note', message: 'Write at least 5 characters' }],
+        });
+      }
+      day.closed = true;
+      day.closeNote = note ?? null;
+      return day;
     },
   };
 }

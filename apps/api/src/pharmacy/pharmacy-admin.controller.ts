@@ -25,6 +25,7 @@ import {
   PlatformAuthGuard,
   type PlatformUser,
 } from '../console-auth/platform-auth.guard';
+import { RequirePlatformPermission } from '../console-auth/platform-permission';
 import { PharmacyAdminService } from './pharmacy-admin.service';
 import { PharmacyEnabledGuard } from './pharmacy-enabled.guard';
 
@@ -40,28 +41,39 @@ export class PharmacyAdminController {
   constructor(private readonly pharmacies: PharmacyAdminService) {}
 
   @Get()
+  @RequirePlatformPermission('providers.read')
   @ApiOkResponse({ description: 'AdminPharmacyList. Query ?status= (a unit status).' })
-  list(@Query('status') status?: string): Promise<AdminPharmacyList> {
-    return this.pharmacies.list(status);
+  list(
+    @CurrentPlatformUser() user: PlatformUser,
+    @Query('status') status?: string,
+  ): Promise<AdminPharmacyList> {
+    return this.pharmacies.list(status, user);
   }
 
   @Get(':unitId')
+  @RequirePlatformPermission('providers.read')
   @ApiOkResponse({ description: 'AdminPharmacyDetail' })
-  one(@Param('unitId') unitId: string): Promise<AdminPharmacyDetail> {
-    return this.pharmacies.detail(unitId);
+  one(
+    @CurrentPlatformUser() user: PlatformUser,
+    @Param('unitId') unitId: string,
+  ): Promise<AdminPharmacyDetail> {
+    return this.pharmacies.detail(unitId, user);
   }
 
   @Get(':unitId/products')
+  @RequirePlatformPermission('providers.read')
   @ApiOkResponse({ description: 'AdminPharmacyProductPage, hidden products included.' })
   products(
+    @CurrentPlatformUser() user: PlatformUser,
     @Param('unitId') unitId: string,
     @Query() query: Record<string, unknown>,
   ): Promise<AdminPharmacyProductPage> {
-    return this.pharmacies.productPage(unitId, query);
+    return this.pharmacies.productPage(unitId, query, user);
   }
 
   @Post(':unitId/products/:productId/hide')
   @HttpCode(HttpStatus.OK)
+  @RequirePlatformPermission('providers.suspend')
   @ApiOkResponse({
     description: 'AdminPharmacyProduct. Body HidePharmacyProductRequest (reason required).',
   })
@@ -75,6 +87,7 @@ export class PharmacyAdminController {
   }
 
   @Delete(':unitId/products/:productId/hide')
+  @RequirePlatformPermission('providers.suspend')
   @ApiOkResponse({ description: 'AdminPharmacyProduct, restored. Safe to repeat.' })
   restore(
     @CurrentPlatformUser() admin: PlatformUser,
@@ -85,12 +98,17 @@ export class PharmacyAdminController {
   }
 
   @Get(':unitId/commission-history')
+  @RequirePlatformPermission('providers.read')
   @ApiOkResponse({ description: 'PharmacyCommissionHistory, newest first.' })
-  commissionHistory(@Param('unitId') unitId: string): Promise<PharmacyCommissionHistory> {
-    return this.pharmacies.commissionHistory(unitId);
+  commissionHistory(
+    @CurrentPlatformUser() user: PlatformUser,
+    @Param('unitId') unitId: string,
+  ): Promise<PharmacyCommissionHistory> {
+    return this.pharmacies.commissionHistory(unitId, user);
   }
 
   @Put(':unitId/commission')
+  @RequirePlatformPermission('fees.manage')
   @ApiOkResponse({
     description:
       'PharmacyCommissionHistory. Body SetPharmacyCommissionRequest. Applies to orders delivered afterwards.',
@@ -105,6 +123,7 @@ export class PharmacyAdminController {
 
   @Post(':unitId/suspend')
   @HttpCode(HttpStatus.OK)
+  @RequirePlatformPermission('providers.suspend')
   @ApiOkResponse({
     description: 'AdminPharmacyDetail. Body SuspendPharmacyRequest (reason required).',
   })
@@ -118,6 +137,7 @@ export class PharmacyAdminController {
 
   @Post(':unitId/reinstate')
   @HttpCode(HttpStatus.OK)
+  @RequirePlatformPermission('providers.suspend')
   @ApiOkResponse({ description: 'AdminPharmacyDetail. Safe to repeat.' })
   reinstate(
     @CurrentPlatformUser() admin: PlatformUser,

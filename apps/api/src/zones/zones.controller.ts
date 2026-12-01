@@ -18,12 +18,14 @@ import {
   PlatformAuthGuard,
   type PlatformUser,
 } from '../console-auth/platform-auth.guard';
+import { RequirePlatformPermission } from '../console-auth/platform-permission';
 import { ZonesService } from './zones.service';
 
 /** The Doqto team manages service zones (admin role). */
 @ApiTags('platform-zones')
 @Public()
 @UseGuards(PlatformAuthGuard)
+@RequirePlatformPermission('zones.manage')
 @Controller('platform/zones')
 export class ZonesController {
   constructor(private readonly zones: ZonesService) {}
@@ -31,6 +33,20 @@ export class ZonesController {
   @Get()
   list(): Promise<ZoneList> {
     return this.zones.list();
+  }
+
+  @Get('unassigned')
+  unassigned() {
+    return this.zones.unassigned();
+  }
+
+  @Put('shops/:unitId')
+  assignShop(
+    @CurrentPlatformUser() admin: PlatformUser,
+    @Param('unitId') unitId: string,
+    @Body() body: unknown,
+  ) {
+    return this.zones.assignShop(admin, unitId, body);
   }
 
   @Post()

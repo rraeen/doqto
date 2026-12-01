@@ -41,7 +41,7 @@ describe('pharmacy partial fill and disputes', () => {
     if (admin) {
       await db
         .collection('accounts')
-        .updateOne({ email: identifier }, { $set: { platformRole: 'admin' } });
+        .updateOne({ email: identifier }, { $set: { platformRole: 'admin', totpConfirmedAt: new Date() } });
     }
     return cookieJar(
       await post('console/auth/login', { identifier, password: PASSWORD }).expect(200),

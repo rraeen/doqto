@@ -1,12 +1,14 @@
 # Admin team, roles, areas and delivery handover: plan
 
-Status: proposal, 2026-11-29. Nothing here is built yet. Decisions needed are in section 8.
+Status: proposal, 2026-11-29. What is built is listed under Progress. Decisions needed are in section 8.
 
 ## Progress (2026-11-29)
 
-- Built and tested: DL-01, DL-02 and DL-03 (handover stored, shown to support with time and rider name, and the patient sees the name only). ZN-01 zones. TM-01 roles foundation (8 roles, 22 permissions, guard, `GET /platform/me`).
-- Next: TM-02 to TM-06 (team page, invites), ZN-02 (shop to zone link).
-- Also next: migrate existing /platform routes to the permission decorators (none migrated yet).
+- Built and tested: DL-01, DL-02 and DL-03 (handover stored, phone numbers rejected, shown to support with time and rider name, and the patient sees the name only).
+- Phase 2 built: TM-01 to TM-06 (eight roles open the admin area, invite link, role and scope edits, disable with hand-over of open work, the who-can-do-what matrix, and one named permission on every /platform route).
+- Phase 3 built: ZN-01 to ZN-08 and AN-02. Zones, shop-to-zone link, scope on a person, and scoped requests, reviews, orders, money and the zone queue.
+- Phase 3 closing fixes (same day): order actions (cancel, deliver, out for delivery, unlock, COD refund), disputes, statement generation and the admin pharmacy routes were not checking scope, so a person limited to one zone could act on another zone's records by id. They now return the same 404 as a missing record. A limited person is also never widened to everyone when the scope service is missing (it fails closed). Tests: `pharmacy-scope-isolation.spec.ts` (20 cases).
+- Not done: a manual click-through of a zone-limited login in a real browser, and running the API e2e suite.
 
 ## 1. The problem in one paragraph
 
@@ -36,8 +38,8 @@ When the delivery person marks an order delivered, they can optionally record:
 - **Relation**: a short list: patient, family, neighbour, security or reception, other.
 - **Note**: one line (for example "left with the guard, flat 4B").
 
-Rules: all optional, the OTP stays the real proof of delivery, text length limited, no phone numbers or
-medicine names. Shown on the order timeline for support and finance; the patient sees "Delivered, received by
+Rules: all optional, the OTP stays the real proof of delivery, text length limited, no phone numbers.
+Medicine names are not rejected (that would need a medicine list). Shown on the order timeline for support and finance; the patient sees "Delivered, received by
 Ramesh". Stored on the order next to `deliveredAt`. Later, optionally, a photo.
 
 ### B. Admin team and roles

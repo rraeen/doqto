@@ -37,7 +37,12 @@ export function OrderLiveInfo({ order }: { order: PharmacyOrder }) {
       {(order.status === 'dispatched' || order.status === 'out_for_delivery') && (
         <p className="neu-card flex items-start gap-3 rounded-3xl p-4 text-sm text-ink">
           <Truck className="mt-0.5 size-5 shrink-0 text-brand-700" aria-hidden />
-          {t('pharmacy.order.doqtoDelivery')}
+          <span>
+            {t('pharmacy.order.doqtoDelivery')}
+            {order.status === 'out_for_delivery' && order.deliveryPersonName
+              ? ` ${t('pharmacy.order.deliveryPerson', { name: order.deliveryPersonName })}`
+              : ''}
+          </span>
         </p>
       )}
       {order.status === 'out_for_delivery' && order.deliveryOtp && (

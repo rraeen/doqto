@@ -25,7 +25,7 @@
 - Reviews and applications are scoped by the provider's PIN, else city, matched to a zone. There is no separate list of clinics.
 - Authenticator codes are Phase 5. Do not block invites on them.
 - Money writes (fee, commission, settlement, cash deposit) require a reason and an audit row with before and after.
-- Phone numbers and medicine names are rejected in handover text (already true for DL-01). Do not put medicine names, delivery codes or full phones in notifications.
+- Phone numbers are rejected in handover text (`noPhoneText` in DL-01). Medicine names are not rejected. Do not put medicine names, delivery codes or full phones in notifications.
 - English and Hindi strings for every new screen (`apps/console/src/i18n/admin`, `apps/web/src/i18n/messages`).
 - Do not add a library. TOTP in Phase 5 uses Node `crypto` only.
 - Each task ends with the touched package's tests and `pnpm --filter <pkg> exec tsc --noEmit` clean.
@@ -46,9 +46,9 @@ These were unset in the stories. They are the calls this plan builds. Change the
 
 ## Already built — do not rebuild
 
-- **DL-01.** `orders.deliveredTo` is stored on deliver and returned by `pharmacy-admin-order-presenters.ts`. OTP still required. Phone and medicine text rejected.
-- **TM-01.** Eight roles, 22 permissions, `PlatformAuthGuard`, `GET /platform/me`. Routes without `@RequirePlatformPermission` still allow only `super_admin` (and legacy `admin`).
-- **ZN-01.** Create, edit, delete zones. A PIN cannot sit in two zones. Delete is refused while shops use those PINs. Still missing on the list: people count and open-order count (Task 14).
+- **DL-01.** `orders.deliveredTo` is stored on deliver and returned by `pharmacy-admin-order-presenters.ts`. OTP still required. Phone numbers are rejected. Medicine names are not.
+- **TM-01, TM-02 and TM-03** are implemented by `docs/superpowers/plans/2026-11-29-admin-team-phase-2-start.md`. Routes without `@RequirePlatformPermission` still allow only `super_admin` (and legacy `admin`). Per-route permissions remain Task 8. Do not treat Phase 2 as finished.
+- **ZN-01 is partial.** Create, edit, delete zones. A PIN cannot sit in two zones. Delete is refused while shops use those PINs. Still missing: people count, open-order count, and naming people in the delete message (Task 14). Phase 3 is not done.
 
 ## Permission on each existing route
 
@@ -142,6 +142,8 @@ expect(patientView(emptyHandover).receivedBy).toBeNull();
 
 ### Task 3: Team contract
 
+> Superseded for implementation by `docs/superpowers/plans/2026-11-29-admin-team-phase-2-start.md` (TM-01 close, TM-02, TM-03). Do not implement Tasks 3–6 from this file.
+
 **Files:**
 - Modify: `packages/shared/src/platform-roles.ts`, `packages/shared/src/endpoints.ts`, `packages/shared/CONTRACT.md`
 - Test: `packages/shared/src/platform-roles.spec.ts`
@@ -232,6 +234,8 @@ it('refuses to remove the last super admin', async () => {
 
 ### Task 7: Disable and offboard (TM-04)
 
+> Superseded by `docs/superpowers/plans/2026-11-29-admin-team-phase-2-finish.md`. Do not implement this task from this file.
+
 **Files:**
 - Modify: `team.service.ts`, `team.controller.ts`, `team.tsx`
 - Test: `team.service.spec.ts`
@@ -246,6 +250,8 @@ it('refuses to remove the last super admin', async () => {
 - [ ] **Step 5: Commit** `feat: disable an admin team member`
 
 ### Task 8: Permission on every admin route (TM-06)
+
+> Superseded by `docs/superpowers/plans/2026-11-29-admin-team-phase-2-finish.md`. Do not implement this task from this file.
 
 **Files:**
 - Modify: every controller in the permission table above (`platform.controller.ts`, `zones.controller.ts`, pharmacy platform controllers).
@@ -284,6 +290,8 @@ These screens are built for the single admin. This task only closes the acceptan
 - [ ] **Step 5: Commit** `feat: close the verifier, moderator and support gaps`
 
 ### Task 10: Who can do what (TM-05)
+
+> Superseded by `docs/superpowers/plans/2026-11-29-admin-team-phase-2-finish.md`. Do not implement this task from this file.
 
 **Files:**
 - Modify: `team.service.ts` (`list({ role?, zoneId?, permission? })` returns name, roles, scope, lastSignInAt), `team.tsx` (a read-only matrix tab)

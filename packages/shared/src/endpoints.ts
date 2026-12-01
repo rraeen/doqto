@@ -31,6 +31,10 @@ export const ENDPOINTS = {
   /** The Doqto team's review of provider applications (needs the admin role). */
   platform: {
     me: '/platform/me',
+    /** `GET`: order totals by day. Counts and money only. */
+    reportsTotals: '/platform/reports/totals',
+    /** `GET`: the same totals, one row per zone. */
+    reportsZones: '/platform/reports/zones',
     applications: '/platform/applications',
     application: (id: string) => `/platform/applications/${id}`,
     decision: (id: string) => `/platform/applications/${id}/decision`,
@@ -41,6 +45,10 @@ export const ENDPOINTS = {
     /** `GET`: reviews waiting for approval (`?state=held_for_review|reported`). */
     zones: '/platform/zones',
     zone: (id: string) => `/platform/zones/${id}`,
+    /** `GET`: shops whose PIN code is not in a zone. Super admin only. */
+    zonesUnassigned: '/platform/zones/unassigned',
+    /** `PUT`: a super admin sets or clears a shop's zone. */
+    zoneShop: (unitId: string) => `/platform/zones/shops/${unitId}`,
     reviews: '/platform/reviews',
     reviewApprove: (id: string) => `/platform/reviews/${id}/approve`,
     reviewReject: (id: string) => `/platform/reviews/${id}/reject`,
@@ -48,6 +56,22 @@ export const ENDPOINTS = {
     pharmacyDeliveryFees: '/platform/pharmacy-delivery-fees',
     /** `GET`: pharmacy orders for Doqto delivery and support (`?status=&q=&cursor=&limit=`). */
     pharmacyOrders: '/platform/pharmacy-orders',
+    /** `GET`: dispatched orders in the caller's zones, oldest first. */
+    pharmacyOrderQueue: '/platform/pharmacy-orders/queue',
+    /** `GET ?orderNumber=`: delivery people in that order's zone, with their open-order count. */
+    pharmacyOrderRiders: '/platform/pharmacy-orders/riders',
+    /** `POST`: assign one or more orders that share a zone to one delivery person. */
+    pharmacyOrderAssignments: '/platform/pharmacy-orders/assignments',
+    /** `POST`: send an assigned order back to the queue. Body needs a reason. */
+    pharmacyOrderRelease: '/platform/pharmacy-orders/assignments/release',
+    /** `POST`: a delivery person claims a waiting order when claiming is turned on. */
+    pharmacyOrderClaim: '/platform/pharmacy-orders/claim',
+    /** `GET`: the signed-in delivery person's orders, sorted by area. */
+    pharmacyOrderMine: '/platform/pharmacy-orders/mine',
+    /** `GET`: today's delivered count and the cash still with this person. */
+    pharmacyOrderMyDay: '/platform/pharmacy-orders/my-day',
+    /** `GET/PUT`: run size (default 8) and whether riders may claim (default off). */
+    pharmacyDispatchSettings: '/platform/pharmacy-orders/dispatch-settings',
     pharmacyOrder: (id: string) => `/platform/pharmacy-orders/${id}`,
     /** `POST`: Doqto delivery picked it up and is on the way (`dispatched` to `out_for_delivery`). */
     pharmacyOrderOutForDelivery: (id: string) => `/platform/pharmacy-orders/${id}/out-for-delivery`,
@@ -57,6 +81,8 @@ export const ENDPOINTS = {
     pharmacyOrderCancel: (id: string) => `/platform/pharmacy-orders/${id}/cancel`,
     /** `POST`: a supervisor unlocks the delivery OTP after too many wrong codes (with a reason). */
     pharmacyOrderUnlockOtp: (id: string) => `/platform/pharmacy-orders/${id}/unlock-otp`,
+    /** `POST`: could not deliver. The order returns to the dispatcher; cash is unchanged. */
+    pharmacyOrderFail: (id: string) => `/platform/pharmacy-orders/${id}/fail`,
     /** `GET`: problem reports on delivered orders (`?status=&cursor=&limit=`). */
     pharmacyDisputes: '/platform/pharmacy-disputes',
     pharmacyDispute: (id: string) => `/platform/pharmacy-disputes/${id}`,
@@ -77,6 +103,8 @@ export const ENDPOINTS = {
     pharmacyCash: '/platform/pharmacy-cash',
     /** `POST`: record the cash a staff member handed in for a day. */
     pharmacyCashDeposits: '/platform/pharmacy-cash/deposits',
+    /** `POST`: close the cash day. A difference needs a note. */
+    pharmacyCashClose: '/platform/pharmacy-cash/close',
     /** `POST`: a manual refund of cash already collected on a COD order. */
     pharmacyOrderCodRefund: (id: string) => `/platform/pharmacy-orders/${id}/cod-refund`,
     /** `GET`: the pharmacies with their status (`?status=`). */
@@ -97,6 +125,25 @@ export const ENDPOINTS = {
     pharmacySuspend: (unitId: string) => `/platform/pharmacies/${unitId}/suspend`,
     /** `POST`: lift the suspension. */
     pharmacyReinstate: (unitId: string) => `/platform/pharmacies/${unitId}/reinstate`,
+    /** `GET`: team members and pending invites. */
+    team: '/platform/team',
+    teamMember: (id: string) => `/platform/team/${id}`,
+    /** `POST`: disable the person. Open deliveries must be released or re-assigned in the same call. */
+    teamMemberDisable: (id: string) => `/platform/team/${id}/disable`,
+    teamInvites: '/platform/team/invites',
+    teamInvite: (id: string) => `/platform/team/invites/${id}`,
+    teamInvitePreview: '/platform/team/invites/preview',
+    teamInviteAccept: '/platform/team/invites/accept',
+    /** `POST`: start authenticator setup. Returns the secret and recovery codes once. */
+    totpSetup: '/platform/me/totp/setup',
+    /** `POST`: confirm the authenticator with a current code. */
+    totpConfirm: '/platform/me/totp/confirm',
+    /** `POST`: another super admin clears this person's authenticator. */
+    teamMemberTotpReset: (id: string) => `/platform/team/${id}/totp/reset`,
+    /** `GET`: who viewed a phone or address. Filter by `accountId` and `day`. */
+    viewLog: '/platform/audit/views',
+    /** `GET`/`PUT`: idle minutes (default 30) and how long a rider keeps patient details (default 2 hours). */
+    securitySettings: '/platform/security-settings',
   },
   /** The services (clinic, lab, pharmacy) an account applied for, with their approval status. */
   consoleWorkspaces: '/console/workspaces',

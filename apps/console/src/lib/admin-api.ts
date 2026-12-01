@@ -7,8 +7,23 @@ import {
   ApplicationListSchema,
   ProfileChangeDetailSchema,
   ProfileChangeListSchema,
+  AssignPharmacyOrdersRequestSchema,
+  PharmacyAssignmentBatchSchema,
+  PharmacyRiderListSchema,
+  PharmacyZoneQueueSchema,
+  UnassignedShopListSchema,
   ZoneListSchema,
   ZoneSchema,
+  TeamInviteCreatedSchema,
+  TeamInvitePreviewSchema,
+  TeamListSchema,
+  TeamMemberSchema,
+  TotpSetupSchema,
+  ViewLogListSchema,
+  type TeamDisable,
+  type TeamInviteAccept,
+  type TeamInviteRequest,
+  type TeamMemberUpdate,
   ENDPOINTS,
   type CreateZoneRequest,
   type UpdateZoneRequest,
@@ -73,10 +88,96 @@ export const decideProfileChange = (
     schema: ProfileChangeListSchema,
   });
 
+export const teamKey = ['admin', 'team'] as const;
+
+export const listTeam = (query?: { role?: string; zoneId?: string; permission?: string }) =>
+  apiRequest(paths.team, { query, schema: TeamListSchema });
+
+export const inviteTeamMember = (input: TeamInviteRequest) =>
+  apiRequest(paths.teamInvites, { method: 'POST', body: input, schema: TeamInviteCreatedSchema });
+
+export const resendTeamInvite = (id: string) =>
+  apiRequest(paths.teamInvite(id), { method: 'POST', schema: TeamInviteCreatedSchema });
+
+export const cancelTeamInvite = (id: string) =>
+  apiRequest(paths.teamInvite(id), {
+    method: 'DELETE',
+    schema: z.object({ cancelled: z.literal(true) }),
+  });
+
+export const updateTeamMember = (id: string, input: TeamMemberUpdate) =>
+  apiRequest(paths.teamMember(id), { method: 'PUT', body: input, schema: TeamMemberSchema });
+
+export const disableTeamMember = (id: string, input: TeamDisable) =>
+  apiRequest(paths.teamMemberDisable(id), { method: 'POST', body: input, schema: TeamMemberSchema });
+
+export const resetTeamTotp = (id: string) =>
+  apiRequest(paths.teamMemberTotpReset(id), {
+    method: 'POST',
+    schema: z.object({ reset: z.literal(true) }),
+  });
+
+export const viewLogKey = ['admin', 'view-log'] as const;
+
+export const listViewLog = (query: { accountId?: string; day?: string }) =>
+  apiRequest(paths.viewLog, { query, schema: ViewLogListSchema });
+
+export const setupTotp = () => apiRequest(paths.totpSetup, { method: 'POST', schema: TotpSetupSchema });
+
+export const confirmTotp = (code: string) =>
+  apiRequest(paths.totpConfirm, {
+    method: 'POST',
+    body: { code },
+    schema: z.object({ totpEnabled: z.literal(true) }),
+  });
+
+export const previewTeamInvite = (token: string) =>
+  apiRequest(paths.teamInvitePreview, { query: { token }, schema: TeamInvitePreviewSchema });
+
+export const acceptTeamInvite = (input: TeamInviteAccept) =>
+  apiRequest(paths.teamInviteAccept, {
+    method: 'POST',
+    body: input,
+    schema: z.object({ id: z.string() }),
+  });
+
 export const zonesKey = ['admin', 'zones'] as const;
 
 export const listZones = (): Promise<ZoneList> =>
   apiRequest(paths.zones, { schema: ZoneListSchema });
+
+export const unassignedShopsKey = ['admin', 'zones', 'unassigned'] as const;
+
+export const listUnassignedShops = () =>
+  apiRequest(paths.zonesUnassigned, { schema: UnassignedShopListSchema });
+
+export const zoneQueueKey = ['admin', 'dispatch'] as const;
+
+export const listZoneQueue = () =>
+  apiRequest(paths.pharmacyOrderQueue, { schema: PharmacyZoneQueueSchema });
+
+export const listRiders = (orderNumber: string) =>
+  apiRequest(`${paths.pharmacyOrderRiders}?orderNumber=${encodeURIComponent(orderNumber)}`, {
+    schema: PharmacyRiderListSchema,
+  });
+
+export const assignOrders = (orderNumbers: string[], accountId: string, reason?: string) =>
+  apiRequest(paths.pharmacyOrderAssignments, {
+    method: 'POST',
+    body: AssignPharmacyOrdersRequestSchema.parse({
+      orderNumbers,
+      accountId,
+      ...(reason ? { reason } : {}),
+    }),
+    schema: PharmacyAssignmentBatchSchema,
+  });
+
+export const releaseOrder = (orderNumber: string, reason: string) =>
+  apiRequest(paths.pharmacyOrderRelease, {
+    method: 'POST',
+    body: { orderNumber, reason },
+    schema: PharmacyAssignmentBatchSchema,
+  });
 
 export const createZone = (input: CreateZoneRequest): Promise<Zone> =>
   apiRequest(paths.zones, { method: 'POST', body: input, schema: ZoneSchema });

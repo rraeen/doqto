@@ -23,6 +23,8 @@ export const PharmacyCommissionPercentSchema = z
 export const SetPharmacyCommissionRequestSchema = z
   .object({
     percent: PharmacyCommissionPercentSchema,
+    /** Why the rate changed. At least 5 characters. */
+    reason: z.string().trim().min(PHARMACY_SUSPEND_REASON_MIN).max(PHARMACY_SUSPEND_REASON_MAX),
     note: z.string().trim().min(3).max(PHARMACY_COMMISSION_NOTE_MAX).optional(),
   })
   .strict();

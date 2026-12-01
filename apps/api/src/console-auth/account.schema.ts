@@ -23,10 +23,24 @@ export class Account {
   @Prop() lockedUntil?: Date;
   @Prop() passwordChangedAt?: Date;
   @Prop() lastLoginAt?: Date;
+  /** Sliding idle clock for team sessions. A fresh sign-in sets it. */
+  @Prop() lastPlatformRequestAt?: Date;
+  /** Base32 authenticator secret. Never returned after setup. */
+  @Prop() totpSecret?: string;
+  /** SHA-256 of unused recovery codes. A used code is removed. */
+  @Prop({ type: [String], default: undefined }) totpRecoveryHashes?: string[];
+  /** Set once the person confirms a code from the app. Login then requires a code. */
+  @Prop() totpConfirmedAt?: Date;
   /** Set by hand for members of the Doqto team (`admin:create`). Never settable through sign-up. */
   @Prop({ type: String, enum: ['admin'] }) platformRole?: 'admin';
   /** Team roles (see PLATFORM_ROLES). The legacy platformRole 'admin' counts as super_admin. */
   @Prop({ type: [String], enum: PLATFORM_ROLES, default: undefined }) platformRoles?: string[];
+  /** What this team member may see. Super admin is always everything. */
+  @Prop({ type: Object }) platformScope?: {
+    mode: 'all' | 'scoped';
+    zoneIds: string[];
+    shopUnitIds: string[];
+  };
   /** Staff only: lower-cased login name the owner chose. Owners sign in with a phone or email. */
   @Prop() username?: string;
   /** Staff only: the owner set a temporary password, so the person must pick their own first. */

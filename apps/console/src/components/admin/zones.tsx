@@ -13,7 +13,9 @@ import {
   authErrorKey,
   createZone,
   deleteZone,
+  listUnassignedShops,
   listZones,
+  unassignedShopsKey,
   updateZone,
   zonesKey,
 } from '@/lib/admin-api';
@@ -37,6 +39,7 @@ export function ZonesManager() {
   const t = useT();
   const queryClient = useQueryClient();
   const q = useQuery({ queryKey: zonesKey, queryFn: listZones });
+  const unassigned = useQuery({ queryKey: unassignedShopsKey, queryFn: listUnassignedShops });
   const [draft, setDraft] = useState<Draft | null>(null);
   const [error, setError] = useState<string>();
 
@@ -190,6 +193,8 @@ export function ZonesManager() {
                   <th className="px-4 py-2 font-semibold">{t('zones.city')}</th>
                   <th className="px-4 py-2 font-semibold">{t('zones.pincodes')}</th>
                   <th className="px-4 py-2 font-semibold">{t('zones.shops')}</th>
+                  <th className="px-4 py-2 font-semibold">{t('zones.people')}</th>
+                  <th className="px-4 py-2 font-semibold">{t('zones.openOrders')}</th>
                   <th className="px-4 py-2 font-semibold">{t('zones.active')}</th>
                   <th className="px-4 py-2" />
                 </tr>
@@ -201,6 +206,8 @@ export function ZonesManager() {
                     <td className="px-4 py-3 text-ink-muted">{z.city}</td>
                     <td className="max-w-xs px-4 py-3 text-ink-muted">{z.pincodes.join(', ')}</td>
                     <td className="px-4 py-3 text-ink-muted">{z.shopCount}</td>
+                    <td className="px-4 py-3 text-ink-muted">{z.peopleCount}</td>
+                    <td className="px-4 py-3 text-ink-muted">{z.openOrderCount}</td>
                     <td className="px-4 py-3 text-ink-muted">
                       {z.active ? t('zones.yes') : t('zones.no')}
                     </td>
@@ -236,6 +243,17 @@ export function ZonesManager() {
           </div>
         )}
       </Panel>
+      {unassigned.data && unassigned.data.items.length > 0 ? (
+        <Panel title={t('zones.noZoneShops')} className="mt-6">
+          <ul className="divide-y divide-line text-sm">
+            {unassigned.data.items.map((shop) => (
+              <li key={shop.unitId} className="px-4 py-3 text-ink">
+                {shop.name} <span className="text-ink-muted">{shop.pincode || t('dashboard.noZone')}</span>
+              </li>
+            ))}
+          </ul>
+        </Panel>
+      ) : null}
     </>
   );
 }

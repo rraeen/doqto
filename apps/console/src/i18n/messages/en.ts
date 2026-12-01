@@ -351,6 +351,7 @@ const en = {
     submit: 'Sign in',
     forgot: 'Forgot your password?',
     errPassword: 'Enter your password.',
+    totp: 'Authenticator code',
     registerHint: 'New to Doqto?',
     registerLink: 'Register your practice',
     patientHint: 'Looking to book a visit?',
@@ -858,6 +859,7 @@ const en = {
     otpExpired: 'This code has expired. Ask for a new one.',
     otpLocked: 'Too many wrong codes. Ask for a new one.',
     suspended: 'This account is not active. Contact Doqto support.',
+    totpRequired: 'Enter the code from your authenticator app.',
     network: 'Could not reach Doqto. Check your internet and try again.',
     generic: 'Something went wrong. Please try again.',
     codeFormat: 'Enter the 6 digits.',
@@ -907,6 +909,14 @@ const en = {
     patientHint: 'Looking for a doctor?',
     patientLink: 'Go to the patient site',
     privacy: 'Privacy',
+  },
+  teamJoin: {
+    roles: 'You are invited as {roles}.',
+    expired: 'This invite has expired.',
+    used: 'This invite has already been used.',
+    name: 'Your name',
+    password: 'Password',
+    submit: 'Set password',
   },
 };
 

@@ -48,7 +48,7 @@ describe('lab reports in the patient’s Records', () => {
     await post('console/auth/verify', { identifier: admin, code: DEMO_CODE }).expect(200);
     await db
       .collection('accounts')
-      .updateOne({ email: admin }, { $set: { platformRole: 'admin' } });
+      .updateOne({ email: admin }, { $set: { platformRole: 'admin', totpConfirmedAt: new Date() } });
     const adminJar = cookieJar(
       await post('console/auth/login', { identifier: admin, password: PASSWORD }).expect(200),
     );

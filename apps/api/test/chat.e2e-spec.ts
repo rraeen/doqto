@@ -73,7 +73,7 @@ describe('chat between a patient and the doctor of a booking', () => {
     const adm = await provider('Admin Person');
     await db
       .collection('accounts')
-      .updateOne({ email: adm.identifier }, { $set: { platformRole: 'admin' } });
+      .updateOne({ email: adm.identifier }, { $set: { platformRole: 'admin', totpConfirmedAt: new Date() } });
     const adminJar = cookieJar(
       await post('console/auth/login', { identifier: adm.identifier, password: PASSWORD }).expect(
         200,

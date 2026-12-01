@@ -102,7 +102,13 @@ function stored(status: PharmacyOrderStatus = 'out_for_delivery'): Row {
   };
 }
 
-function setup(status: PharmacyOrderStatus = 'out_for_delivery') {
+function setup(
+  status: PharmacyOrderStatus = 'out_for_delivery',
+  extras: {
+    accounts?: { findById: (id: unknown) => { exec: () => Promise<unknown> } };
+    email?: { send: jest.Mock };
+  } = {},
+) {
   const row = stored(status);
   const audits: Record<string, unknown>[] = [];
   const get = (id: unknown) => (String(id) === String(row._id) ? row : null);
@@ -160,6 +166,13 @@ function setup(status: PharmacyOrderStatus = 'out_for_delivery') {
       Promise.resolve([{ type: 'sale', amountPaise: 4000, at: new Date(), key: 'SECRET_KEY' }]),
   };
   const invoices = { findOne: () => ({ lean: () => q({ number: 'INV-1' }) }) };
+  const viewLogs: Record<string, unknown>[] = [];
+  const viewLogModel = {
+    create: (row: Record<string, unknown>) => {
+      viewLogs.push(row);
+      return Promise.resolve(row);
+    },
+  };
   const service = new PharmacyAdminOrdersService(
     orderModel as never,
     users as never,
@@ -167,8 +180,12 @@ function setup(status: PharmacyOrderStatus = 'out_for_delivery') {
     audit as never,
     ledger as never,
     invoices as never,
+    viewLogModel as never,
+    undefined,
+    extras.accounts as never,
+    extras.email as never,
   );
-  return { service, row, audits, id: row._id.toHexString() };
+  return { service, row, audits, viewLogs, id: row._id.toHexString() };
 }
 
 const code = async (p: Promise<unknown>) =>
@@ -183,6 +200,7 @@ describe('PharmacyAdminOrdersService delivery (PH-50)', () => {
     const out = await t.service.outForDelivery(admin, t.id);
     expect(out.status).toBe('out_for_delivery');
     expect(String(t.row['deliveryStaffId'])).toBe(admin.id);
+    expect(out.deliveredByName).toBe('Dev');
     expect(t.audits).toHaveLength(1);
     expect(t.audits[0]).toMatchObject({
       actorUserId: admin.id,
@@ -328,6 +346,29 @@ describe('PharmacyAdminOrdersService delivery (PH-50)', () => {
     expect((await t.service.deliver(admin, t.id, { otp: OTP })).status).toBe('delivered');
   });
 
+  it('tells the delivery person when a locked order is unlocked (SP-01)', async () => {
+    const send = jest.fn().mockResolvedValue(undefined);
+    const staffId = new Types.ObjectId();
+    const t = setup('out_for_delivery', {
+      email: { send },
+      accounts: {
+        findById: () => ({
+          exec: async () => ({ email: 'rider@example.com', language: 'en', phone: undefined }),
+        }),
+      },
+    });
+    t.row.deliveryStaffId = staffId;
+    t.row.otpLockedAt = new Date();
+    t.row.otpAttempts = PHARMACY_DELIVERY_OTP_ATTEMPTS;
+    await t.service.unlockOtp(admin, t.id, { reason: 'Patient confirmed by phone' });
+    expect(send).toHaveBeenCalledWith(
+      expect.objectContaining({
+        to: 'rider@example.com',
+        templateKey: 'pharmacy_delivery_unlocked',
+      }),
+    );
+  });
+
   it('refuses a code that is not 6 digits and an order that is not out for delivery', async () => {
     const t = setup();
     for (const otp of ['12345', '1234567', 'abcdef', '']) {
@@ -417,6 +458,70 @@ describe('PharmacyAdminOrdersService delivery (PH-50)', () => {
   });
 });
 
+describe('support opens an order (SP-02)', () => {
+  const support: PlatformUser = {
+    id: new Types.ObjectId().toHexString(),
+    name: 'Support',
+    roles: ['support'],
+    permissions: ['orders.read', 'orders.cancel', 'pii.phone', 'pii.address'],
+  };
+  const noPii: PlatformUser = {
+    id: new Types.ObjectId().toHexString(),
+    name: 'Verifier',
+    roles: ['verifier'],
+    permissions: ['applications.read'],
+  };
+
+  it('masks the phone until reveal, and logs only when the caller may see it (SP-02)', async () => {
+    const t = setup('delivered');
+    t.row.statusHistory = [
+      {
+        status: 'delivered',
+        at: new Date('2026-11-28T08:00:00.000Z'),
+        actor: 'doqto_delivery',
+        note: null,
+      },
+    ] as never;
+    (t.row as { deliveredTo?: unknown }).deliveredTo = {
+      receivedBy: 'Meena',
+      relation: 'family',
+      note: 'At the door',
+    };
+
+    const hidden = await t.service.one(t.id, support, {});
+    expect(hidden.patientPhone).toBe('+91******3210');
+    expect(hidden.address?.line1).toBe('***');
+    expect(hidden.address?.city).toBe('Lucknow');
+    expect(hidden.address?.pincode).toBe('226001');
+    expect(hidden.statusHistory).toEqual([
+      expect.objectContaining({
+        status: 'delivered',
+        at: '2026-11-28T08:00:00.000Z',
+        actor: 'doqto_delivery',
+      }),
+    ]);
+    expect(hidden.deliveredTo).toMatchObject({ receivedBy: 'Meena', relation: 'family' });
+    expect(t.viewLogs).toEqual([]);
+
+    const shown = await t.service.one(t.id, support, { reveal: 'phone' });
+    expect(shown.patientPhone).toBe('+919876543210');
+    expect(shown.address?.line1).toBe('***');
+    expect(t.viewLogs).toEqual([
+      expect.objectContaining({ accountId: support.id, orderId: t.id, field: 'phone' }),
+    ]);
+
+    const place = await t.service.one(t.id, support, { reveal: 'address' });
+    expect(place.address?.line1).toBe('12 Lake Road');
+    expect(place.patientPhone).toBe('+91******3210');
+    expect(t.viewLogs).toHaveLength(2);
+    expect(t.viewLogs[1]).toMatchObject({ field: 'address' });
+
+    const denied = await t.service.one(t.id, noPii, { reveal: 'phone' });
+    expect(denied.patientPhone).toBe('+91******3210');
+    expect(t.viewLogs).toHaveLength(2);
+  });
+});
+
 describe('what Doqto staff see of an order (PH-50)', () => {
   const doc = () => stored() as unknown as PharmacyOrderDocument;
 
@@ -426,6 +531,7 @@ describe('what Doqto staff see of an order (PH-50)', () => {
     expect(Object.keys(out).sort()).toEqual(
       [
         'actions',
+        'assignments',
         'dispute',
         'partialFill',
         'address',

@@ -10,6 +10,8 @@ import {
   AccountRefreshTokenSchema,
   AccountSchema,
 } from '../console-auth/account.schema';
+import { AdminViewLog, AdminViewLogSchema } from '../console-auth/admin-view-log.schema';
+import { TeamInvite, TeamInviteSchema } from '../console-auth/team-invite.schema';
 import {
   Membership,
   MembershipSchema,
@@ -54,6 +56,7 @@ import {
   PharmacyCashDeposit,
   PharmacyCashDepositSchema,
 } from '../pharmacy/pharmacy-cash-deposit.schema';
+import { PharmacyCashClose, PharmacyCashCloseSchema } from '../pharmacy/pharmacy-cash-close.schema';
 import {
   PharmacyCategory,
   PharmacyCategorySchema,
@@ -129,5 +132,8 @@ export const MODELS: ModelDefinition[] = [
   { name: PharmacyDispute.name, schema: PharmacyDisputeSchema },
   { name: PharmacyStockAlertRun.name, schema: PharmacyStockAlertRunSchema },
   { name: PharmacyCashDeposit.name, schema: PharmacyCashDepositSchema },
+  { name: PharmacyCashClose.name, schema: PharmacyCashCloseSchema },
   { name: Zone.name, schema: ZoneSchema },
+  { name: TeamInvite.name, schema: TeamInviteSchema },
+  { name: AdminViewLog.name, schema: AdminViewLogSchema },
 ];

@@ -23,7 +23,7 @@ p{margin:8px 0}.muted{color:var(--muted)}
 .note{background:var(--warn-bg);border:1px solid #f3d9a4;border-radius:10px;padding:12px 16px;margin:12px 0}
 .chip{display:inline-block;padding:1px 9px;border-radius:999px;font-size:12px;font-weight:600;color:#fff;background:var(--c,#475569);white-space:nowrap}
 .tag{display:inline-block;padding:1px 8px;border-radius:6px;font-size:12px;background:#eef2ef;color:var(--muted);margin-right:4px}
-.tag.built{background:#e7f3ea;color:#0b5d1e}.tag.must{background:#fde8e8;color:#9b1c1c}.tag.should{background:#fff4e0;color:#92400e}.tag.could{background:#e8f0fe;color:#1e40af}
+.tag.built{background:#e7f3ea;color:#0b5d1e}.tag.part{background:#fff4e0;color:#92400e}.tag.must{background:#fde8e8;color:#9b1c1c}.tag.should{background:#fff4e0;color:#92400e}.tag.could{background:#e8f0fe;color:#1e40af}
 table{border-collapse:collapse;width:100%;font-size:13.5px;background:#fff}
 th,td{border:1px solid var(--line);padding:6px 8px;text-align:left;vertical-align:top}
 th{background:#f0f5f2;position:sticky;top:0}
@@ -46,7 +46,7 @@ code{background:#eef2ef;padding:1px 5px;border-radius:4px;font-size:12.5px}
 </style></head><body>
 <header class="top"><h1>Doqto admin team: roles, scope and stories</h1>
 <p>One page for the whole plan: who the admin team members are, what each role can do, how people and areas are assigned,
-and every user story with its acceptance criteria. Status: proposal, 2026-11-29. Stories marked Built are implemented and tested (2026-11-29); all others are not built yet.</p></header>
+and every user story with its acceptance criteria. Status: proposal, 2026-11-29. Built means every acceptance line is in the code and tested. Partial means some of them are. Anything with neither tag is not built yet.</p></header>
 <div class="layout"><nav class="side">
 <h4>Overview</h4><a href="#problem">The problem</a><a href="#principles">Principles</a><a href="#assign">How everything is assigned</a><a href="#matrix">Permission matrix</a>
 <h4>Roles</h4>
@@ -544,7 +544,7 @@ handover details, in 5 phases.</p></div></div></section>
 <h4><span class="id">DL-01</span>Record who received the order</h4>
 <div><span class="chip" style="--c:#0f766e">Delivery person</span> <span class="tag">P1</span><span class="tag built">Built</span><span class="tag must">Must</span></div>
 <p><b>As a</b> delivery person, <b>I want</b> to type who I handed the order to when I mark it delivered, <b>so that</b> support and the patient can see who took it.</p>
-<b>Acceptance criteria</b><ul><li>Optional field &#x27;Received by&#x27; (max 80 characters), not required to deliver.</li><li>Optional &#x27;Relation&#x27;: patient, family, neighbour, security or reception, other.</li><li>Optional one-line note (max 140 characters).</li><li>The OTP is still required; these fields never replace it.</li><li>Phone numbers and medicine names in the text are rejected.</li></ul></div>
+<b>Acceptance criteria</b><ul><li>Optional field &#x27;Received by&#x27; (max 80 characters), not required to deliver.</li><li>Optional &#x27;Relation&#x27;: patient, family, neighbour, security or reception, other.</li><li>Optional one-line note (max 140 characters).</li><li>The OTP is still required; these fields never replace it.</li><li>Phone numbers in the text are rejected. Medicine names are not checked: that would need a medicine list, or a match against that order&#x27;s own items, and neither is in this story.</li></ul></div>
 <div class="story" id="st-DL-02" style="--c:#be185d" data-r="support" data-p="P1" data-m="Must">
 <h4><span class="id">DL-02</span>See the handover on the order</h4>
 <div><span class="chip" style="--c:#be185d">Support</span> <span class="tag">P1</span><span class="tag built">Built</span><span class="tag must">Must</span></div>
@@ -559,202 +559,202 @@ handover details, in 5 phases.</p></div></div></section>
 <h4><span class="id">TM-01</span>Roles replace the single admin role</h4>
 <div><span class="chip" style="--c:#0b5d1e">Super admin</span> <span class="tag">P2</span><span class="tag built">Built</span><span class="tag must">Must</span></div>
 <p><b>As a</b> super admin, <b>I want</b> every account to have one or more of the 8 roles, <b>so that</b> people only get what they need.</p>
-<b>Acceptance criteria</b><ul><li>Existing `admin` accounts become super admin without any action.</li><li>A person can hold several roles; their access is the union.</li><li>An account with no role cannot open any admin page (403).</li></ul><p><b>Built so far:</b> only the foundation (8 roles, 22 permissions, guard, GET /platform/me). The Team page, invites and migrating existing routes to permissions remain.</p></div>
+<b>Acceptance criteria</b><ul><li>Existing `admin` accounts become super admin without any action.</li><li>A person can hold several roles; their access is the union.</li><li>An account with no role cannot open any admin page (403).</li></ul><p><b>In the code:</b> the three acceptance lines are in the guard tests, and the console opens /admin for any of the eight roles. A permission on every admin route is TM-06. Phase 2 is not complete.</p></div>
 <div class="story" id="st-TM-02" style="--c:#0b5d1e" data-r="super_admin" data-p="P2" data-m="Must">
 <h4><span class="id">TM-02</span>Invite a team member</h4>
-<div><span class="chip" style="--c:#0b5d1e">Super admin</span> <span class="tag">P2</span><span class="tag must">Must</span></div>
+<div><span class="chip" style="--c:#0b5d1e">Super admin</span> <span class="tag">P2</span><span class="tag built">Built</span><span class="tag must">Must</span></div>
 <p><b>As a</b> super admin, <b>I want</b> to enter an email or phone, choose roles and scope, and send an invite, <b>so that</b> employees can sign in without me sharing a password.</p>
-<b>Acceptance criteria</b><ul><li>Invite link works once and expires in 7 days.</li><li>The invitee sets their own password; the invite shows the roles they were given.</li><li>A pending invite can be resent or cancelled.</li></ul></div>
+<b>Acceptance criteria</b><ul><li>Invite link works once and expires in 7 days.</li><li>The invitee sets their own password; the invite shows the roles they were given.</li><li>A pending invite can be resent or cancelled.</li></ul><p><b>In the code:</b> Admin, Team: a super admin enters an email or phone, roles and scope, and gets a one-time link (only a hash is stored). The invitee opens /join-team, sees the roles, and sets a name and password. Resend gives a new link and a new 7 days; cancel ends it. If the account cannot be created, the link is given back and still works. Not done: the link is shown to copy and share, and is not sent by email or SMS.</p></div>
 <div class="story" id="st-TM-03" style="--c:#0b5d1e" data-r="super_admin" data-p="P2" data-m="Must">
 <h4><span class="id">TM-03</span>Change a person&#x27;s role or scope</h4>
-<div><span class="chip" style="--c:#0b5d1e">Super admin</span> <span class="tag">P2</span><span class="tag must">Must</span></div>
+<div><span class="chip" style="--c:#0b5d1e">Super admin</span> <span class="tag">P2</span><span class="tag built">Built</span><span class="tag must">Must</span></div>
 <p><b>As a</b> super admin, <b>I want</b> to edit roles and scope at any time, <b>so that</b> people can move between jobs.</p>
-<b>Acceptance criteria</b><ul><li>Change takes effect on their next request, no re-login needed.</li><li>Every change is in the audit log with before and after.</li><li>I cannot remove the last super admin.</li></ul></div>
+<b>Acceptance criteria</b><ul><li>Change takes effect on their next request, no re-login needed.</li><li>Every change is in the audit log with before and after.</li><li>I cannot remove the last super admin.</li></ul><p><b>In the code:</b> the Team page edits roles and scope; the guard reads roles from the database on every request; each change writes before and after to the audit log; the last super admin is refused. Lists of requests, reviews, orders, settlements and cash follow that scope. Two super admins demoting each other at the same instant is not guarded.</p></div>
 <div class="story" id="st-TM-04" style="--c:#0b5d1e" data-r="super_admin" data-p="P2" data-m="Must">
 <h4><span class="id">TM-04</span>Disable and offboard a person</h4>
-<div><span class="chip" style="--c:#0b5d1e">Super admin</span> <span class="tag">P2</span><span class="tag must">Must</span></div>
+<div><span class="chip" style="--c:#0b5d1e">Super admin</span> <span class="tag">P2</span><span class="tag built">Built</span><span class="tag must">Must</span></div>
 <p><b>As a</b> super admin, <b>I want</b> to disable an account and re-assign their open work in one step, <b>so that</b> nothing is lost when someone leaves.</p>
-<b>Acceptance criteria</b><ul><li>Disabled people are signed out on their next request.</li><li>Open assigned deliveries are listed and must be re-assigned (or returned to the queue) before disabling is final.</li><li>Disabled accounts stay in history; their past actions keep their name.</li></ul></div>
+<b>Acceptance criteria</b><ul><li>Disabled people are signed out on their next request.</li><li>Open assigned deliveries are listed and must be re-assigned (or returned to the queue) before disabling is final.</li><li>Disabled accounts stay in history; their past actions keep their name.</li></ul><p><b>In the code:</b> Admin, Team: Disable sets status suspended and revokes console sessions, so the next request is signed out. An order out for delivery must be re-assigned or returned to the queue in the same step. The account and its name stay. A delivered order does not block this.</p></div>
 <div class="story" id="st-TM-05" style="--c:#0b5d1e" data-r="super_admin" data-p="P2" data-m="Should">
 <h4><span class="id">TM-05</span>See who can do what</h4>
-<div><span class="chip" style="--c:#0b5d1e">Super admin</span> <span class="tag">P2</span><span class="tag should">Should</span></div>
+<div><span class="chip" style="--c:#0b5d1e">Super admin</span> <span class="tag">P2</span><span class="tag built">Built</span><span class="tag should">Should</span></div>
 <p><b>As a</b> super admin, <b>I want</b> a read-only matrix of people by role and scope, <b>so that</b> I can answer &#x27;who can see payments?&#x27; quickly.</p>
-<b>Acceptance criteria</b><ul><li>Filter by role, zone or permission.</li><li>Shows last sign-in per person.</li></ul></div>
+<b>Acceptance criteria</b><ul><li>Filter by role, zone or permission.</li><li>Shows last sign-in per person.</li></ul><p><b>In the code:</b> Team, Who can do what: filter by role, zone or permission. A filter counts active people only. Last sign-in is the existing last login time. Scope all shows as all areas.</p></div>
 <div class="story" id="st-TM-06" style="--c:#0b5d1e" data-r="super_admin" data-p="P2" data-m="Must">
 <h4><span class="id">TM-06</span>Permission checks on every admin route</h4>
-<div><span class="chip" style="--c:#0b5d1e">Super admin</span> <span class="tag">P2</span><span class="tag must">Must</span></div>
+<div><span class="chip" style="--c:#0b5d1e">Super admin</span> <span class="tag">P2</span><span class="tag built">Built</span><span class="tag must">Must</span></div>
 <p><b>As a</b> super admin, <b>I want</b> each /platform route to require one named permission, <b>so that</b> a hidden button is never the only protection.</p>
-<b>Acceptance criteria</b><ul><li>Every route has a permission test: allowed role passes, others get 403.</li><li>The sidebar only shows pages the person may open.</li><li>A direct URL to a forbidden page shows &#x27;Not allowed&#x27;, not a blank page.</li></ul></div>
+<b>Acceptance criteria</b><ul><li>Every route has a permission test: allowed role passes, others get 403.</li><li>The sidebar only shows pages the person may open.</li><li>A direct URL to a forbidden page shows &#x27;Not allowed&#x27;, not a blank page.</li></ul><p><b>In the code:</b> each platform route in the permission table has an allow and a deny in platform-routes.spec.ts. A direct URL the role cannot open stays on that URL and shows Not allowed. The sidebar hides the rest.</p></div>
 <div class="story" id="st-ZN-01" style="--c:#0b5d1e" data-r="super_admin" data-p="P3" data-m="Must">
 <h4><span class="id">ZN-01</span>Create zones</h4>
 <div><span class="chip" style="--c:#0b5d1e">Super admin</span> <span class="tag">P3</span><span class="tag built">Built</span><span class="tag must">Must</span></div>
 <p><b>As a</b> super admin, <b>I want</b> to create a zone with a name, city and list of PIN codes, <b>so that</b> I can split work by area.</p>
-<b>Acceptance criteria</b><ul><li>A PIN code belongs to one zone at most.</li><li>A zone cannot be deleted while people or shops use it (shows who).</li><li>Zone list shows shops, people and open orders per zone.</li></ul></div>
+<b>Acceptance criteria</b><ul><li>A PIN code belongs to one zone at most.</li><li>A zone cannot be deleted while people or shops use it (shows who).</li><li>Zone list shows shops, people and open orders per zone.</li></ul><p><b>In the code:</b> create, edit, and one PIN per zone. The list shows shop, people and open-order counts. Delete is refused while shops or people use the zone, and the message names whichever of those is in use.</p></div>
 <div class="story" id="st-ZN-02" style="--c:#0b5d1e" data-r="super_admin" data-p="P3" data-m="Must">
 <h4><span class="id">ZN-02</span>Link shops to zones</h4>
-<div><span class="chip" style="--c:#0b5d1e">Super admin</span> <span class="tag">P3</span><span class="tag must">Must</span></div>
+<div><span class="chip" style="--c:#0b5d1e">Super admin</span> <span class="tag">P3</span><span class="tag built">Built</span><span class="tag must">Must</span></div>
 <p><b>As a</b> super admin, <b>I want</b> a shop to join the zone of its PIN code automatically, and be changeable by me, <b>so that</b> orders and applications from that shop reach the right staff.</p>
-<b>Acceptance criteria</b><ul><li>New shops get the zone matching their pincode, or &#x27;No zone&#x27; if none matches.</li><li>&#x27;No zone&#x27; shops are visible only to super admin and flagged on the dashboard.</li></ul></div>
+<b>Acceptance criteria</b><ul><li>New shops get the zone matching their pincode, or &#x27;No zone&#x27; if none matches.</li><li>&#x27;No zone&#x27; shops are visible only to super admin and flagged on the dashboard.</li></ul><p><b>In the code:</b> publishing a pharmacy sets the zone of its PIN, or none. A PIN edit follows the new zone unless a super admin has chosen one. Shops with no zone are listed on the Zones page, which only a super admin can open, and the dashboard flags them for a super admin.</p></div>
 <div class="story" id="st-ZN-03" style="--c:#0b5d1e" data-r="super_admin" data-p="P3" data-m="Must">
 <h4><span class="id">ZN-03</span>Assign scope to a person</h4>
-<div><span class="chip" style="--c:#0b5d1e">Super admin</span> <span class="tag">P3</span><span class="tag must">Must</span></div>
+<div><span class="chip" style="--c:#0b5d1e">Super admin</span> <span class="tag">P3</span><span class="tag built">Built</span><span class="tag must">Must</span></div>
 <p><b>As a</b> super admin, <b>I want</b> to give a person all, a list of zones, or a list of shops, <b>so that</b> they only see their own area&#x27;s work.</p>
-<b>Acceptance criteria</b><ul><li>Scope can be combined (zones plus extra shops).</li><li>A person with a role but no scope sees nothing and is flagged on the Team page.</li></ul></div>
+<b>Acceptance criteria</b><ul><li>Scope can be combined (zones plus extra shops).</li><li>A person with a role but no scope sees nothing and is flagged on the Team page.</li></ul><p><b>In the code:</b> an invite or edit can name zones and extra shops together. A scoped person with neither sees empty lists, and the Team page marks them as having no area.</p></div>
 <div class="story" id="st-ZN-04" style="--c:#1d4ed8" data-r="verifier" data-p="P3" data-m="Must">
 <h4><span class="id">ZN-04</span>Only my area&#x27;s requests</h4>
-<div><span class="chip" style="--c:#1d4ed8">Verifier</span> <span class="tag">P3</span><span class="tag must">Must</span></div>
+<div><span class="chip" style="--c:#1d4ed8">Verifier</span> <span class="tag">P3</span><span class="tag built">Built</span><span class="tag must">Must</span></div>
 <p><b>As a</b> verifier, <b>I want</b> to see only registration requests of my zones, <b>so that</b> I do not wade through other cities.</p>
-<b>Acceptance criteria</b><ul><li>Request counts on the tabs only count my zones.</li><li>Opening a request outside my zones returns &#x27;not found&#x27;.</li><li>Applicant zone comes from the city or PIN code in the application.</li></ul></div>
+<b>Acceptance criteria</b><ul><li>Request counts on the tabs only count my zones.</li><li>Opening a request outside my zones returns &#x27;not found&#x27;.</li><li>Applicant zone comes from the city or PIN code in the application.</li></ul><p><b>In the code:</b> the request list and its tab counts keep applications whose PIN or city is in the caller’s zones, or whose shop was named on the scope. Opening one outside that is the same not-found as a missing id.</p></div>
 <div class="story" id="st-ZN-05" style="--c:#7c3aed" data-r="moderator" data-p="P3" data-m="Must">
 <h4><span class="id">ZN-05</span>Only my area&#x27;s reviews</h4>
-<div><span class="chip" style="--c:#7c3aed">Moderator</span> <span class="tag">P3</span><span class="tag must">Must</span></div>
+<div><span class="chip" style="--c:#7c3aed">Moderator</span> <span class="tag">P3</span><span class="tag built">Built</span><span class="tag must">Must</span></div>
 <p><b>As a</b> moderator, <b>I want</b> reviews for providers in my zones, <b>so that</b> I review only what I know.</p>
-<b>Acceptance criteria</b><ul><li>Queue and counts are scoped.</li><li>Reported reviews of out-of-scope providers are hidden.</li></ul></div>
+<b>Acceptance criteria</b><ul><li>Queue and counts are scoped.</li><li>Reported reviews of out-of-scope providers are hidden.</li></ul><p><b>In the code:</b> the waiting queue and the reported queue only include reviews whose doctor’s city is one of the caller’s zones. Approving or rejecting one outside that is not found, and the review is not changed.</p></div>
 <div class="story" id="st-ZN-06" style="--c:#be185d" data-r="support" data-p="P3" data-m="Must">
 <h4><span class="id">ZN-06</span>Orders scoped to my zones or shops</h4>
-<div><span class="chip" style="--c:#be185d">Support</span> <span class="tag">P3</span><span class="tag must">Must</span></div>
+<div><span class="chip" style="--c:#be185d">Support</span> <span class="tag">P3</span><span class="tag built">Built</span><span class="tag must">Must</span></div>
 <p><b>As a</b> support, <b>I want</b> search and lists to cover only my zones or shops, <b>so that</b> I never see unrelated customers.</p>
-<b>Acceptance criteria</b><ul><li>Search by order number or phone finds nothing outside my scope.</li><li>A leaked order link outside scope shows &#x27;not found&#x27;.</li></ul></div>
+<b>Acceptance criteria</b><ul><li>Search by order number or phone finds nothing outside my scope.</li><li>A leaked order link outside scope shows &#x27;not found&#x27;.</li></ul><p><b>In the code:</b> the order list adds the caller’s shops to the same query as the search, so an out-of-scope number or phone comes back empty. Opening that order is not found.</p></div>
 <div class="story" id="st-ZN-07" style="--c:#b45309" data-r="dispatcher" data-p="P3" data-m="Must">
 <h4><span class="id">ZN-07</span>Zone queue</h4>
-<div><span class="chip" style="--c:#b45309">Dispatcher</span> <span class="tag">P3</span><span class="tag must">Must</span></div>
+<div><span class="chip" style="--c:#b45309">Dispatcher</span> <span class="tag">P3</span><span class="tag built">Built</span><span class="tag must">Must</span></div>
 <p><b>As a</b> dispatcher, <b>I want</b> a queue of dispatched orders in my zones, oldest first, <b>so that</b> the oldest order is handled first.</p>
-<b>Acceptance criteria</b><ul><li>Shows order number, shop, area, PIN code, age and cash or online.</li><li>Orders waiting more than 30 minutes are highlighted.</li></ul></div>
+<b>Acceptance criteria</b><ul><li>Shows order number, shop, area, PIN code, age and cash or online.</li><li>Orders waiting more than 30 minutes are highlighted.</li></ul><p><b>In the code:</b> Admin, Zone queue lists dispatched orders oldest first, limited to the caller’s zones. A row shows the order number, shop, area, PIN, age in minutes, and cash or online. It does not show a phone. Waiting more than 30 minutes is highlighted.</p></div>
 <div class="story" id="st-ZN-08" style="--c:#a16207" data-r="finance" data-p="P3" data-m="Should">
 <h4><span class="id">ZN-08</span>Money scoped to shops</h4>
-<div><span class="chip" style="--c:#a16207">Finance</span> <span class="tag">P3</span><span class="tag should">Should</span></div>
+<div><span class="chip" style="--c:#a16207">Finance</span> <span class="tag">P3</span><span class="tag built">Built</span><span class="tag should">Should</span></div>
 <p><b>As a</b> finance, <b>I want</b> settlements and cash for my shops only when I am limited, <b>so that</b> regional finance staff see their own region.</p>
-<b>Acceptance criteria</b><ul><li>Totals and exports respect the scope.</li><li>Scope &#x27;all&#x27; is the default for finance.</li></ul></div>
+<b>Acceptance criteria</b><ul><li>Totals and exports respect the scope.</li><li>Scope &#x27;all&#x27; is the default for finance.</li></ul><p><b>In the code:</b> the settlement list, the statement, the payout export and the cash day only include the caller’s shops. A new invite starts on all areas, which is the finance default.</p></div>
 <div class="story" id="st-DP-01" style="--c:#b45309" data-r="dispatcher" data-p="P4" data-m="Must">
 <h4><span class="id">DP-01</span>Assign an order to a delivery person</h4>
-<div><span class="chip" style="--c:#b45309">Dispatcher</span> <span class="tag">P4</span><span class="tag must">Must</span></div>
+<div><span class="chip" style="--c:#b45309">Dispatcher</span> <span class="tag">P4</span><span class="tag built">Built</span><span class="tag must">Must</span></div>
 <p><b>As a</b> dispatcher, <b>I want</b> to pick a free delivery person and assign an order, <b>so that</b> each order has one clear owner.</p>
-<b>Acceptance criteria</b><ul><li>Only people with the delivery role in the order&#x27;s zone are offered.</li><li>Shows how many open orders each person already has.</li><li>Assigning is recorded with time and who assigned it.</li><li>The delivery person is notified.</li></ul></div>
+<b>Acceptance criteria</b><ul><li>Only people with the delivery role in the order&#x27;s zone are offered.</li><li>Shows how many open orders each person already has.</li><li>Assigning is recorded with time and who assigned it.</li><li>The delivery person is notified.</li></ul><p><b>In the code:</b> the zone queue offers delivery people whose area includes the order, with each person’s open-order count. Assigning stores who did it and when, and emails or texts that person.</p></div>
 <div class="story" id="st-DP-02" style="--c:#b45309" data-r="dispatcher" data-p="P4" data-m="Should">
 <h4><span class="id">DP-02</span>Assign several orders at once</h4>
-<div><span class="chip" style="--c:#b45309">Dispatcher</span> <span class="tag">P4</span><span class="tag should">Should</span></div>
+<div><span class="chip" style="--c:#b45309">Dispatcher</span> <span class="tag">P4</span><span class="tag built">Built</span><span class="tag should">Should</span></div>
 <p><b>As a</b> dispatcher, <b>I want</b> to tick several orders in one area and assign them to one person, <b>so that</b> one person can do a run.</p>
-<b>Acceptance criteria</b><ul><li>Orders must share a zone; otherwise a warning is shown.</li><li>Maximum run size is a setting (default 8).</li></ul></div>
+<b>Acceptance criteria</b><ul><li>Orders must share a zone; otherwise a warning is shown.</li><li>Maximum run size is a setting (default 8).</li></ul><p><b>In the code:</b> orders from different zones are refused, and the queue warns before sending. A run longer than the setting (8 unless changed) is refused.</p></div>
 <div class="story" id="st-DP-03" style="--c:#b45309" data-r="dispatcher" data-p="P4" data-m="Must">
 <h4><span class="id">DP-03</span>Re-assign or release an order</h4>
-<div><span class="chip" style="--c:#b45309">Dispatcher</span> <span class="tag">P4</span><span class="tag must">Must</span></div>
+<div><span class="chip" style="--c:#b45309">Dispatcher</span> <span class="tag">P4</span><span class="tag built">Built</span><span class="tag must">Must</span></div>
 <p><b>As a</b> dispatcher, <b>I want</b> to move an assigned order to another person or back to the queue, <b>so that</b> a sick or stuck rider does not block orders.</p>
-<b>Acceptance criteria</b><ul><li>Reason is required.</li><li>The first person loses access to the patient&#x27;s details at once.</li><li>History shows every assignment.</li></ul></div>
+<b>Acceptance criteria</b><ul><li>Reason is required.</li><li>The first person loses access to the patient&#x27;s details at once.</li><li>History shows every assignment.</li></ul><p><b>In the code:</b> moving or releasing an assigned order needs a reason. The first person’s list drops it immediately, and the history keeps every assignment.</p></div>
 <div class="story" id="st-DP-04" style="--c:#0f766e" data-r="delivery" data-p="P4" data-m="Could">
 <h4><span class="id">DP-04</span>Claim an order (optional mode)</h4>
-<div><span class="chip" style="--c:#0f766e">Delivery person</span> <span class="tag">P4</span><span class="tag could">Could</span></div>
+<div><span class="chip" style="--c:#0f766e">Delivery person</span> <span class="tag">P4</span><span class="tag built">Built</span><span class="tag could">Could</span></div>
 <p><b>As a</b> delivery person, <b>I want</b> to claim a waiting order from my zone queue, <b>so that</b> I can pick up work myself when nobody assigns it.</p>
-<b>Acceptance criteria</b><ul><li>Setting decides if claiming is allowed (default off).</li><li>Two people claiming the same order: one wins, the other sees &#x27;already taken&#x27;.</li></ul></div>
+<b>Acceptance criteria</b><ul><li>Setting decides if claiming is allowed (default off).</li><li>Two people claiming the same order: one wins, the other sees &#x27;already taken&#x27;.</li></ul><p><b>In the code:</b> claiming is off until the dispatch setting is turned on. Two claims of the same order: one is saved, the other is told it was already taken.</p></div>
 <div class="story" id="st-DL-04" style="--c:#0f766e" data-r="delivery" data-p="P4" data-m="Must">
 <h4><span class="id">DL-04</span>My deliveries</h4>
-<div><span class="chip" style="--c:#0f766e">Delivery person</span> <span class="tag">P4</span><span class="tag must">Must</span></div>
+<div><span class="chip" style="--c:#0f766e">Delivery person</span> <span class="tag">P4</span><span class="tag built">Built</span><span class="tag must">Must</span></div>
 <p><b>As a</b> delivery person, <b>I want</b> one mobile page with only my orders sorted by area, <b>so that</b> I can plan my run.</p>
-<b>Acceptance criteria</b><ul><li>Each card: order number, shop name and phone, area, PIN code, status, cash to collect.</li><li>Big buttons: Picked up, Navigate, Call patient, Delivered.</li><li>Works on a small phone; no horizontal scrolling.</li></ul></div>
+<b>Acceptance criteria</b><ul><li>Each card: order number, shop name and phone, area, PIN code, status, cash to collect.</li><li>Big buttons: Picked up, Navigate, Call patient, Delivered.</li><li>Works on a small phone; no horizontal scrolling.</li></ul><p><b>In the code:</b> My deliveries lists only that person’s orders, area first. Each card shows the order number, shop name and phone, area, PIN, and cash to collect, with large Picked up, Navigate, Call patient and Delivered actions, and no sideways table.</p></div>
 <div class="story" id="st-DL-05" style="--c:#0f766e" data-r="delivery" data-p="P4" data-m="Must">
 <h4><span class="id">DL-05</span>Mark picked up and out for delivery</h4>
-<div><span class="chip" style="--c:#0f766e">Delivery person</span> <span class="tag">P4</span><span class="tag must">Must</span></div>
+<div><span class="chip" style="--c:#0f766e">Delivery person</span> <span class="tag">P4</span><span class="tag built">Built</span><span class="tag must">Must</span></div>
 <p><b>As a</b> delivery person, <b>I want</b> to confirm I collected the order from the shop, <b>so that</b> the patient and support see it is on the way.</p>
-<b>Acceptance criteria</b><ul><li>One tap, time recorded.</li><li>The patient sees &#x27;Out for delivery&#x27; and the delivery person&#x27;s first name.</li></ul></div>
+<b>Acceptance criteria</b><ul><li>One tap, time recorded.</li><li>The patient sees &#x27;Out for delivery&#x27; and the delivery person&#x27;s first name.</li></ul><p><b>In the code:</b> Picked up records the time. The patient sees Out for delivery and that person’s first name.</p></div>
 <div class="story" id="st-DL-06" style="--c:#0f766e" data-r="delivery" data-p="P4" data-m="Must">
 <h4><span class="id">DL-06</span>Deliver with OTP and cash</h4>
-<div><span class="chip" style="--c:#0f766e">Delivery person</span> <span class="tag">P4</span><span class="tag must">Must</span></div>
+<div><span class="chip" style="--c:#0f766e">Delivery person</span> <span class="tag">P4</span><span class="tag built">Built</span><span class="tag must">Must</span></div>
 <p><b>As a</b> delivery person, <b>I want</b> to enter the patient&#x27;s OTP and the cash I collected, <b>so that</b> the order closes correctly.</p>
-<b>Acceptance criteria</b><ul><li>Cash orders need the exact amount; online orders do not ask for cash.</li><li>Five wrong OTP attempts lock the order (existing rule).</li><li>Handover fields from DL-01 are on the same screen.</li></ul></div>
+<b>Acceptance criteria</b><ul><li>Cash orders need the exact amount; online orders do not ask for cash.</li><li>Five wrong OTP attempts lock the order (existing rule).</li><li>Handover fields from DL-01 are on the same screen.</li></ul><p><b>In the code:</b> Delivered asks for the patient code, the exact cash when the order is cash, and who received it. Five wrong codes still lock the order. An online order does not ask for cash.</p></div>
 <div class="story" id="st-DL-07" style="--c:#0f766e" data-r="delivery" data-p="P4" data-m="Must">
 <h4><span class="id">DL-07</span>Failed delivery</h4>
-<div><span class="chip" style="--c:#0f766e">Delivery person</span> <span class="tag">P4</span><span class="tag must">Must</span></div>
+<div><span class="chip" style="--c:#0f766e">Delivery person</span> <span class="tag">P4</span><span class="tag built">Built</span><span class="tag must">Must</span></div>
 <p><b>As a</b> delivery person, <b>I want</b> to report that I could not deliver, with a reason, <b>so that</b> the order is not lost.</p>
-<b>Acceptance criteria</b><ul><li>Reasons: nobody home, wrong address, patient refused, other.</li><li>Order returns to the dispatcher with the reason; the cash stays unchanged.</li></ul></div>
+<b>Acceptance criteria</b><ul><li>Reasons: nobody home, wrong address, patient refused, other.</li><li>Order returns to the dispatcher with the reason; the cash stays unchanged.</li></ul><p><b>In the code:</b> a failed delivery uses one of those reasons, goes back to the dispatcher, and does not change the cash.</p></div>
 <div class="story" id="st-DL-08" style="--c:#0f766e" data-r="delivery" data-p="P4" data-m="Must">
 <h4><span class="id">DL-08</span>My day summary</h4>
-<div><span class="chip" style="--c:#0f766e">Delivery person</span> <span class="tag">P4</span><span class="tag must">Must</span></div>
+<div><span class="chip" style="--c:#0f766e">Delivery person</span> <span class="tag">P4</span><span class="tag built">Built</span><span class="tag must">Must</span></div>
 <p><b>As a</b> delivery person, <b>I want</b> a summary of orders delivered, cash collected and cash still with me, <b>so that</b> I know what to deposit.</p>
-<b>Acceptance criteria</b><ul><li>Counts update live.</li><li>Cash still with me clears when finance records my deposit.</li></ul></div>
+<b>Acceptance criteria</b><ul><li>Counts update live.</li><li>Cash still with me clears when finance records my deposit.</li></ul><p><b>In the code:</b> the same page shows today’s delivered count, cash collected, and cash still held. The held amount drops when finance records the deposit.</p></div>
 <div class="story" id="st-FN-01" style="--c:#a16207" data-r="finance" data-p="P4" data-m="Must">
 <h4><span class="id">FN-01</span>Cash per delivery person</h4>
-<div><span class="chip" style="--c:#a16207">Finance</span> <span class="tag">P4</span><span class="tag must">Must</span></div>
+<div><span class="chip" style="--c:#a16207">Finance</span> <span class="tag">P4</span><span class="tag built">Built</span><span class="tag must">Must</span></div>
 <p><b>As a</b> finance, <b>I want</b> to record a deposit from a specific delivery person against the day&#x27;s collections, <b>so that</b> differences are caught the same day.</p>
-<b>Acceptance criteria</b><ul><li>Shows collected, deposited and difference per person and day.</li><li>A difference needs a note before the day can be closed.</li></ul></div>
+<b>Acceptance criteria</b><ul><li>Shows collected, deposited and difference per person and day.</li><li>A difference needs a note before the day can be closed.</li></ul><p><b>In the code:</b> the cash day already shows collected, deposited and the difference per person. Closing a day that still has a difference needs a note.</p></div>
 <div class="story" id="st-SP-01" style="--c:#be185d" data-r="support" data-p="P4" data-m="Must">
 <h4><span class="id">SP-01</span>Unlock a locked delivery</h4>
-<div><span class="chip" style="--c:#be185d">Support</span> <span class="tag">P4</span><span class="tag must">Must</span></div>
+<div><span class="chip" style="--c:#be185d">Support</span> <span class="tag">P4</span><span class="tag built">Built</span><span class="tag must">Must</span></div>
 <p><b>As a</b> support, <b>I want</b> to unlock an OTP-locked order with a reason, <b>so that</b> the patient can still receive their medicine.</p>
-<b>Acceptance criteria</b><ul><li>Unlock is logged with who and why.</li><li>Delivery person is notified.</li></ul></div>
+<b>Acceptance criteria</b><ul><li>Unlock is logged with who and why.</li><li>Delivery person is notified.</li></ul><p><b>In the code:</b> unlocking writes an audit row with the person and the reason, and emails or texts the delivery person who has the order.</p></div>
 <div class="story" id="st-VF-01" style="--c:#1d4ed8" data-r="verifier" data-p="P2" data-m="Must">
 <h4><span class="id">VF-01</span>Decide requests</h4>
-<div><span class="chip" style="--c:#1d4ed8">Verifier</span> <span class="tag">P2</span><span class="tag must">Must</span></div>
+<div><span class="chip" style="--c:#1d4ed8">Verifier</span> <span class="tag">P2</span><span class="tag built">Built</span><span class="tag must">Must</span></div>
 <p><b>As a</b> verifier, <b>I want</b> to approve, ask for changes, reject, or delete a rejected request, <b>so that</b> providers only go live after a check.</p>
-<b>Acceptance criteria</b><ul><li>Existing decision rules stay (reject needs 5+ character reason).</li><li>Delete is possible only after rejection and only if nothing depends on it.</li></ul></div>
+<b>Acceptance criteria</b><ul><li>Existing decision rules stay (reject needs 5+ character reason).</li><li>Delete is possible only after rejection and only if nothing depends on it.</li></ul><p><b>In the code:</b> a reject or send-back with fewer than 5 characters is refused. Delete works only after rejection, and only when no orders or other records still depend on the service.</p></div>
 <div class="story" id="st-VF-02" style="--c:#1d4ed8" data-r="verifier" data-p="P2" data-m="Must">
 <h4><span class="id">VF-02</span>Profile changes of live providers</h4>
-<div><span class="chip" style="--c:#1d4ed8">Verifier</span> <span class="tag">P2</span><span class="tag must">Must</span></div>
+<div><span class="chip" style="--c:#1d4ed8">Verifier</span> <span class="tag">P2</span><span class="tag built">Built</span><span class="tag must">Must</span></div>
 <p><b>As a</b> verifier, <b>I want</b> a queue of profile changes with before and after, <b>so that</b> listings stay accurate.</p>
-<b>Acceptance criteria</b><ul><li>Request page links to this queue with a count (already built).</li><li>Approve puts the change on the site; reject tells the owner why.</li></ul></div>
+<b>Acceptance criteria</b><ul><li>Request page links to this queue with a count (already built).</li><li>Approve puts the change on the site; reject tells the owner why.</li></ul><p><b>In the code:</b> approve copies the change onto the live profile. Reject leaves the live profile as it was and stores the reason, which the owner can see.</p></div>
 <div class="story" id="st-MD-01" style="--c:#7c3aed" data-r="moderator" data-p="P2" data-m="Must">
 <h4><span class="id">MD-01</span>Review queue</h4>
-<div><span class="chip" style="--c:#7c3aed">Moderator</span> <span class="tag">P2</span><span class="tag must">Must</span></div>
+<div><span class="chip" style="--c:#7c3aed">Moderator</span> <span class="tag">P2</span><span class="tag built">Built</span><span class="tag must">Must</span></div>
 <p><b>As a</b> moderator, <b>I want</b> to approve, reject with a reason, or take down a reported review, <b>so that</b> only honest reviews appear.</p>
-<b>Acceptance criteria</b><ul><li>Rejection reasons come from a fixed list plus an optional note.</li><li>Each decision is audited.</li></ul></div>
+<b>Acceptance criteria</b><ul><li>Rejection reasons come from a fixed list plus an optional note.</li><li>Each decision is audited.</li></ul><p><b>In the code:</b> a reason that is not on the fixed list is refused, and an optional note can be stored with it. Approving or rejecting writes an audit row. Taking down a reported review uses the same reject path.</p></div>
 <div class="story" id="st-SP-02" style="--c:#be185d" data-r="support" data-p="P2" data-m="Must">
 <h4><span class="id">SP-02</span>Order search and timeline</h4>
-<div><span class="chip" style="--c:#be185d">Support</span> <span class="tag">P2</span><span class="tag must">Must</span></div>
+<div><span class="chip" style="--c:#be185d">Support</span> <span class="tag">P2</span><span class="tag built">Built</span><span class="tag must">Must</span></div>
 <p><b>As a</b> support, <b>I want</b> to search by order number or patient phone and open the full timeline, <b>so that</b> I can help on a call.</p>
-<b>Acceptance criteria</b><ul><li>Phone numbers are masked until I press &#x27;Show&#x27;, which is logged.</li><li>Timeline shows status, time, who acted and the handover details.</li></ul></div>
+<b>Acceptance criteria</b><ul><li>Phone numbers are masked until I press &#x27;Show&#x27;, which is logged.</li><li>Timeline shows status, time, who acted and the handover details.</li></ul><p><b>In the code:</b> search still uses the order list (order number or phone). On the order, the phone and the street stay hidden until Show. Show writes one view log, and only if that person may see the field. The timeline shows each status, the time, who acted, and who received a delivered order.</p></div>
 <div class="story" id="st-SP-03" style="--c:#be185d" data-r="support" data-p="P2" data-m="Must">
 <h4><span class="id">SP-03</span>Force-cancel with refund</h4>
-<div><span class="chip" style="--c:#be185d">Support</span> <span class="tag">P2</span><span class="tag must">Must</span></div>
+<div><span class="chip" style="--c:#be185d">Support</span> <span class="tag">P2</span><span class="tag built">Built</span><span class="tag must">Must</span></div>
 <p><b>As a</b> support, <b>I want</b> to cancel an order and refund with a reason, <b>so that</b> stuck orders can be closed.</p>
-<b>Acceptance criteria</b><ul><li>Reason required.</li><li>Refund and stock restore happen once only.</li></ul></div>
+<b>Acceptance criteria</b><ul><li>Reason required.</li><li>Refund and stock restore happen once only.</li></ul><p><b>In the code:</b> a cancel needs a reason. Stock is returned and a paid order is refunded once. A second cancel is refused and does not refund again.</p></div>
 <div class="story" id="st-SP-04" style="--c:#be185d" data-r="support" data-p="P2" data-m="Must">
 <h4><span class="id">SP-04</span>Resolve a dispute</h4>
-<div><span class="chip" style="--c:#be185d">Support</span> <span class="tag">P2</span><span class="tag must">Must</span></div>
+<div><span class="chip" style="--c:#be185d">Support</span> <span class="tag">P2</span><span class="tag built">Built</span><span class="tag must">Must</span></div>
 <p><b>As a</b> support, <b>I want</b> to resolve, refund or reject a patient report, <b>so that</b> problems have an owner.</p>
-<b>Acceptance criteria</b><ul><li>Decision reason is saved and the patient is notified.</li><li>Disputes older than 24 hours are highlighted.</li></ul></div>
+<b>Acceptance criteria</b><ul><li>Decision reason is saved and the patient is notified.</li><li>Disputes older than 24 hours are highlighted.</li></ul><p><b>In the code:</b> closing a dispute saves the reason and notifies the patient. A dispute open for more than 24 hours is marked on the list.</p></div>
 <div class="story" id="st-FN-02" style="--c:#a16207" data-r="finance" data-p="P2" data-m="Must">
 <h4><span class="id">FN-02</span>Settlements and payouts</h4>
-<div><span class="chip" style="--c:#a16207">Finance</span> <span class="tag">P2</span><span class="tag must">Must</span></div>
+<div><span class="chip" style="--c:#a16207">Finance</span> <span class="tag">P2</span><span class="tag built">Built</span><span class="tag must">Must</span></div>
 <p><b>As a</b> finance, <b>I want</b> to see what each shop is owed and mark a payout, <b>so that</b> shops are paid correctly.</p>
-<b>Acceptance criteria</b><ul><li>Existing settlement rules stay.</li><li>Finance cannot open patient addresses or order items.</li></ul></div>
+<b>Acceptance criteria</b><ul><li>Existing settlement rules stay.</li><li>Finance cannot open patient addresses or order items.</li></ul><p><b>In the code:</b> a statement shows the shop, the amounts and the order numbers. It has no address, phone or items.</p></div>
 <div class="story" id="st-FN-03" style="--c:#a16207" data-r="finance" data-p="P2" data-m="Should">
 <h4><span class="id">FN-03</span>Delivery fee and commission rules</h4>
-<div><span class="chip" style="--c:#a16207">Finance</span> <span class="tag">P2</span><span class="tag should">Should</span></div>
+<div><span class="chip" style="--c:#a16207">Finance</span> <span class="tag">P2</span><span class="tag built">Built</span><span class="tag should">Should</span></div>
 <p><b>As a</b> finance, <b>I want</b> to edit fee and commission rules, <b>so that</b> pricing can change without a deploy.</p>
-<b>Acceptance criteria</b><ul><li>Change needs a reason and is audited.</li><li>Past orders keep the fee they were charged.</li></ul></div>
+<b>Acceptance criteria</b><ul><li>Change needs a reason and is audited.</li><li>Past orders keep the fee they were charged.</li></ul><p><b>In the code:</b> a fee or commission change needs a reason of at least 5 characters and writes an audit row with the old and new values. An order already charged keeps its stored fee.</p></div>
 <div class="story" id="st-AN-01" style="--c:#475569" data-r="analyst" data-p="P2" data-m="Should">
 <h4><span class="id">AN-01</span>Totals dashboard</h4>
-<div><span class="chip" style="--c:#475569">Analyst</span> <span class="tag">P2</span><span class="tag should">Should</span></div>
+<div><span class="chip" style="--c:#475569">Analyst</span> <span class="tag">P2</span><span class="tag built">Built</span><span class="tag should">Should</span></div>
 <p><b>As a</b> analyst, <b>I want</b> a dashboard of totals by zone and day, <b>so that</b> I can see trends.</p>
-<b>Acceptance criteria</b><ul><li>No person-level data anywhere.</li><li>No link opens an individual order.</li></ul></div>
+<b>Acceptance criteria</b><ul><li>No person-level data anywhere.</li><li>No link opens an individual order.</li></ul><p><b>In the code:</b> the dashboard shows order count, revenue, and average delivery and approval minutes for each day. The totals have no name, phone, address, or order id, and no link opens an order. Zone comparison is a later story.</p></div>
 <div class="story" id="st-AN-02" style="--c:#475569" data-r="analyst" data-p="P3" data-m="Could">
 <h4><span class="id">AN-02</span>Zone comparison</h4>
-<div><span class="chip" style="--c:#475569">Analyst</span> <span class="tag">P3</span><span class="tag could">Could</span></div>
+<div><span class="chip" style="--c:#475569">Analyst</span> <span class="tag">P3</span><span class="tag built">Built</span><span class="tag could">Could</span></div>
 <p><b>As a</b> analyst, <b>I want</b> to compare zones side by side, <b>so that</b> management can decide where to grow.</p>
-<b>Acceptance criteria</b><ul><li>Orders, revenue, average delivery time and approval time per zone.</li></ul></div>
+<b>Acceptance criteria</b><ul><li>Orders, revenue, average delivery time and approval time per zone.</li></ul><p><b>In the code:</b> the dashboard adds a table, one row per zone, with order count, revenue, and average delivery and approval minutes. A row has the zone name and no link to an order. Shops with no zone are one row labelled No zone.</p></div>
 <div class="story" id="st-SC-01" style="--c:#0b5d1e" data-r="super_admin" data-p="P5" data-m="Must">
 <h4><span class="id">SC-01</span>Authenticator code</h4>
-<div><span class="chip" style="--c:#0b5d1e">Super admin</span> <span class="tag">P5</span><span class="tag must">Must</span></div>
+<div><span class="chip" style="--c:#0b5d1e">Super admin</span> <span class="tag">P5</span><span class="tag built">Built</span><span class="tag must">Must</span></div>
 <p><b>As a</b> super admin, <b>I want</b> authenticator codes required for super admin and finance, <b>so that</b> money and team controls are protected.</p>
-<b>Acceptance criteria</b><ul><li>Setup with a QR code; recovery codes shown once.</li><li>Lost device: another super admin can reset, and it is audited.</li></ul></div>
+<b>Acceptance criteria</b><ul><li>Setup with a QR code; recovery codes shown once.</li><li>Lost device: another super admin can reset, and it is audited.</li></ul><p><b>In the code:</b> setup shows a QR code, the secret, and eight recovery codes once. After it is confirmed, sign-in needs a current code. Another super admin can reset it, and that reset is audited. A person cannot reset their own.</p></div>
 <div class="story" id="st-SC-02" style="--c:#0b5d1e" data-r="super_admin" data-p="P5" data-m="Must">
 <h4><span class="id">SC-02</span>Log who viewed personal data</h4>
-<div><span class="chip" style="--c:#0b5d1e">Super admin</span> <span class="tag">P5</span><span class="tag must">Must</span></div>
+<div><span class="chip" style="--c:#0b5d1e">Super admin</span> <span class="tag">P5</span><span class="tag built">Built</span><span class="tag must">Must</span></div>
 <p><b>As a</b> super admin, <b>I want</b> every phone or address view to be logged, <b>so that</b> misuse can be traced.</p>
-<b>Acceptance criteria</b><ul><li>Log has who, which order, which field, when.</li><li>Super admin can filter by person and by day.</li></ul></div>
+<b>Acceptance criteria</b><ul><li>Log has who, which order, which field, when.</li><li>Super admin can filter by person and by day.</li></ul><p><b>In the code:</b> Audit log lists who, the order, the field and the time. It can be filtered by person and by day.</p></div>
 <div class="story" id="st-SC-03" style="--c:#0b5d1e" data-r="super_admin" data-p="P5" data-m="Must">
 <h4><span class="id">SC-03</span>Short sessions and forced sign-out</h4>
-<div><span class="chip" style="--c:#0b5d1e">Super admin</span> <span class="tag">P5</span><span class="tag must">Must</span></div>
+<div><span class="chip" style="--c:#0b5d1e">Super admin</span> <span class="tag">P5</span><span class="tag built">Built</span><span class="tag must">Must</span></div>
 <p><b>As a</b> super admin, <b>I want</b> admin sessions to be short and to end when a person is disabled, <b>so that</b> a lost phone is not a lasting risk.</p>
-<b>Acceptance criteria</b><ul><li>Idle timeout is a setting (default 30 minutes).</li><li>Disabling signs the person out on their next request (already true).</li></ul></div>
+<b>Acceptance criteria</b><ul><li>Idle timeout is a setting (default 30 minutes).</li><li>Disabling signs the person out on their next request (already true).</li></ul><p><b>In the code:</b> a team session with no request for longer than the idle setting (30 minutes unless changed) must sign in again. A disabled person is still refused on the next request.</p></div>
 <div class="story" id="st-SC-04" style="--c:#0f766e" data-r="delivery" data-p="P5" data-m="Must">
 <h4><span class="id">SC-04</span>Patient details expire</h4>
-<div><span class="chip" style="--c:#0f766e">Delivery person</span> <span class="tag">P5</span><span class="tag must">Must</span></div>
+<div><span class="chip" style="--c:#0f766e">Delivery person</span> <span class="tag">P5</span><span class="tag built">Built</span><span class="tag must">Must</span></div>
 <p><b>As a</b> delivery person, <b>I want</b> the patient&#x27;s phone and address to disappear from my page after delivery plus 2 hours, <b>so that</b> I cannot keep customer data.</p>
-<b>Acceptance criteria</b><ul><li>After the window the card shows area and PIN code only.</li><li>The window is a setting.</li></ul></div>
+<b>Acceptance criteria</b><ul><li>After the window the card shows area and PIN code only.</li><li>The window is a setting.</li></ul><p><b>In the code:</b> for two hours after delivery the card still has the phone and street. After that, and as soon as the order is given to someone else, only the area and PIN remain. The two hours is a setting.</p></div>
 <div class="story" id="st-SC-05" style="--c:#0b5d1e" data-r="super_admin" data-p="P5" data-m="Must">
 <h4><span class="id">SC-05</span>Isolation tests</h4>
-<div><span class="chip" style="--c:#0b5d1e">Super admin</span> <span class="tag">P5</span><span class="tag must">Must</span></div>
+<div><span class="chip" style="--c:#0b5d1e">Super admin</span> <span class="tag">P5</span><span class="tag built">Built</span><span class="tag must">Must</span></div>
 <p><b>As a</b> super admin, <b>I want</b> automated tests that prove each role is limited as designed, <b>so that</b> a future change cannot quietly widen access.</p>
-<b>Acceptance criteria</b><ul><li>For every role and every route: allowed or 403.</li><li>For every scope rule: a person in zone A cannot read zone B data.</li></ul></div>
+<b>Acceptance criteria</b><ul><li>For every role and every route: allowed or 403.</li><li>For every scope rule: a person in zone A cannot read zone B data.</li></ul><p><b>In the code:</b> one test walks every team role across every platform route and expects allowed or refused. Another checks that a person in zone A does not match zone B orders, reviews or cash.</p></div>
 </div></section>
 <section id="phases"><h2>Phases</h2><div class="scrollx"><table><tr><th>Phase</th><th>What is delivered</th><th>Stories</th><th>Why this order</th></tr>
 <tr><td><b>Phase 1: Delivery handover</b></td><td>3 stories</td><td><a href="#st-DL-01">DL-01</a>, <a href="#st-DL-02">DL-02</a>, <a href="#st-DL-03">DL-03</a></td><td>Small, no new roles, useful immediately.</td></tr>

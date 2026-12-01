@@ -2,6 +2,7 @@ import {
   PHARMACY_DELIVERY_OTP_ATTEMPTS,
   isPharmacySettlementEligible,
   nextPharmacyStatuses,
+  type PharmacyAddressSnapshot,
   type PharmacyAdminOrder,
   type PharmacyAdminOrderRow,
   type PharmacyAdminSupport,
@@ -11,6 +12,35 @@ import { toPatientOrder } from './pharmacy-orders.service';
 import { respondBy } from './pharmacy-order-presenters';
 
 type Stamped = { createdAt: Date };
+
+/** Which hidden fields this response may include. Both stay hidden unless the caller asked and may see them. */
+export interface AdminVisibility {
+  phone: boolean;
+  address: boolean;
+}
+
+const FULL: AdminVisibility = { phone: true, address: true };
+
+/** `+919876543210` becomes `+91******3210`. Anything else is left as it is. */
+export function maskIndianPhone(phone: string): string {
+  const match = /^\+91(\d{10})$/.exec(phone);
+  if (!match) return phone;
+  return `+91******${match[1]!.slice(-4)}`;
+}
+
+/** Area and PIN stay. The street, the name and the map pin do not. */
+export function maskAdminAddress(
+  address: PharmacyAddressSnapshot,
+): NonNullable<PharmacyAdminOrder['address']> {
+  return {
+    ...address,
+    name: '**',
+    phone: maskIndianPhone(address.phone),
+    line1: '***',
+    line2: null,
+    location: null,
+  };
+}
 
 /** When the shop handed the order over (the `dispatched` entry of its history), or `null`. */
 export function dispatchedAt(o: PharmacyOrderDocument): string | null {
@@ -72,8 +102,14 @@ export function toAdminOrder(
   o: PharmacyOrderDocument,
   patientName: string,
   extras?: SupportExtras,
+  visibility: AdminVisibility = FULL,
 ): PharmacyAdminOrder {
   const p = toPatientOrder(o, () => null);
+  const address = p.address
+    ? visibility.address
+      ? { ...p.address, phone: visibility.phone ? p.address.phone : maskIndianPhone(p.address.phone) }
+      : maskAdminAddress(p.address)
+    : null;
   return {
     id: p.id,
     number: p.number,
@@ -92,14 +128,22 @@ export function toAdminOrder(
     updatedAt: p.updatedAt,
     shop: p.shop,
     patientName,
-    patientPhone: p.phone,
-    address: p.address,
+    patientPhone: visibility.phone ? p.phone : maskIndianPhone(p.phone),
+    address,
     otpAttemptsLeft: otpAttemptsLeft(o),
     dispatchedAt: dispatchedAt(o),
     deliveredAt: deliveredAtOf(o),
     otpLocked: Boolean(o.otpLockedAt),
     deliveredTo: (o.deliveredTo as PharmacyAdminOrder['deliveredTo']) ?? null,
     deliveredByName: o.deliveredByName ?? null,
+    assignments: (o.assignmentHistory ?? []).map((h) => ({
+      action: h.action,
+      accountId: h.accountId,
+      name: h.name,
+      at: new Date(h.at).toISOString(),
+      byAccountId: h.byAccountId,
+      reason: h.reason,
+    })),
     support: toSupport(o, extras),
     actions: nextPharmacyStatuses(o.status, 'doqto_delivery').filter(
       // The pickup moves belong to the shop; Doqto may only cancel a pickup order.

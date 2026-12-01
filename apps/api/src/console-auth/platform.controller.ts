@@ -37,6 +37,7 @@ import { Type } from 'class-transformer';
 import { IsIn, IsInt, IsString, Length, Max, MaxLength, Min } from 'class-validator';
 import { PlatformReviewsService } from './platform-reviews.service';
 import { Public } from '../auth/decorators';
+import { RequirePlatformPermission } from './platform-permission';
 import { Optional } from '../common/http/optional';
 import { PlatformApplicationsService } from './platform-applications.service';
 import { PlatformProfileChangesService } from './platform-profile-changes.service';
@@ -81,17 +82,26 @@ export class PlatformApplicationsController {
   constructor(private readonly applications: PlatformApplicationsService) {}
 
   @Get()
-  list(@Query() query: ApplicationsQueryDto): Promise<ApplicationList> {
-    return this.applications.list(query);
+  @RequirePlatformPermission('applications.read')
+  list(
+    @CurrentPlatformUser() user: PlatformUser,
+    @Query() query: ApplicationsQueryDto,
+  ): Promise<ApplicationList> {
+    return this.applications.list(query, user);
   }
 
   @Get(':id')
-  one(@Param('id') id: string): Promise<ApplicationDetail> {
-    return this.applications.detail(id);
+  @RequirePlatformPermission('applications.read')
+  one(
+    @CurrentPlatformUser() user: PlatformUser,
+    @Param('id') id: string,
+  ): Promise<ApplicationDetail> {
+    return this.applications.detail(id, user);
   }
 
   @Post(':id/decision')
   @HttpCode(HttpStatus.OK)
+  @RequirePlatformPermission('applications.decide')
   decide(
     @CurrentPlatformUser() user: PlatformUser,
     @Param('id') id: string,
@@ -111,6 +121,7 @@ export class PlatformApplicationsController {
   }
 
   @Delete(':id')
+  @RequirePlatformPermission('applications.decide')
   remove(
     @CurrentPlatformUser() user: PlatformUser,
     @Param('id') id: string,
@@ -135,6 +146,7 @@ export class ProfileChangeDecisionDto {
 @ApiTags('platform-profile-changes')
 @Public()
 @UseGuards(PlatformAuthGuard)
+@RequirePlatformPermission('profilechanges.decide')
 @Controller('platform/profile-changes')
 export class PlatformProfileChangesController {
   constructor(private readonly changes: PlatformProfileChangesService) {}
@@ -203,13 +215,17 @@ export class RejectReviewDto {
 @ApiTags('platform-reviews')
 @Public()
 @UseGuards(PlatformAuthGuard)
+@RequirePlatformPermission('reviews.moderate')
 @Controller('platform/reviews')
 export class PlatformReviewsController {
   constructor(private readonly reviews: PlatformReviewsService) {}
 
   @Get()
-  list(@Query() q: ReviewQueueQueryDto): Promise<AdminReviewList> {
-    return this.reviews.list(q);
+  list(
+    @CurrentPlatformUser() user: PlatformUser,
+    @Query() q: ReviewQueueQueryDto,
+  ): Promise<AdminReviewList> {
+    return this.reviews.list(q, user);
   }
 
   @Post(':id/approve')

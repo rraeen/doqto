@@ -13,7 +13,7 @@ import {
   type AdminPharmacySummary,
   type UnitStatus,
 } from '@doqto/shared';
-import { HttpStatus, Inject, Injectable, Logger } from '@nestjs/common';
+import { HttpStatus, Inject, Injectable, Logger, Optional } from '@nestjs/common';
 import { InjectModel } from '@nestjs/mongoose';
 import { Model, Types, type FilterQuery } from 'mongoose';
 import { AuditService } from '../audit/audit.service';
@@ -24,6 +24,8 @@ import { Account } from '../console-auth/account.schema';
 import type { PlatformUser } from '../console-auth/platform-auth.guard';
 import { Organization, Unit } from '../console-auth/organization.schema';
 import { EMAIL_PROVIDER, type EmailProvider } from '../integrations';
+import { unrestricted } from '../console-auth/platform-scope';
+import { PlatformScopeService } from '../console-auth/platform-scope.service';
 import { stockStatusOf } from './pharmacy-public-products.service';
 import {
   PharmacyCommissionHistory,
@@ -64,11 +66,12 @@ export class PharmacyAdminService {
     private readonly commissions: Model<PharmacyCommissionHistory>,
     private readonly audit: AuditService,
     @Inject(EMAIL_PROVIDER) private readonly email: EmailProvider,
+    @Optional() private readonly scope?: PlatformScopeService,
   ) {}
 
   // ---- Reads -------------------------------------------------------------------------------
 
-  async list(rawStatus?: string): Promise<AdminPharmacyList> {
+  async list(rawStatus?: string, viewer?: PlatformUser): Promise<AdminPharmacyList> {
     const filter: FilterQuery<Unit> = { kind: 'pharmacy', status: { $ne: 'draft' } };
     if (rawStatus !== undefined) {
       if (!(UNIT_STATUSES as readonly string[]).includes(rawStatus)) {
@@ -83,6 +86,9 @@ export class PharmacyAdminService {
       }
       filter.status = rawStatus as UnitStatus;
     }
+    // A person limited to some zones or shops only lists those shops.
+    const visible = await this.visibleUnits(viewer);
+    if (visible) filter._id = { $in: visible };
     const units = await this.units
       .find(filter)
       .sort({ submittedAt: -1, createdAt: -1 })
@@ -91,8 +97,8 @@ export class PharmacyAdminService {
     return { items: await this.summaries(units) };
   }
 
-  async detail(unitId: string): Promise<AdminPharmacyDetail> {
-    const unit = await this.unit(unitId);
+  async detail(unitId: string, viewer?: PlatformUser): Promise<AdminPharmacyDetail> {
+    const unit = await this.unit(unitId, viewer);
     const [summary] = await this.summaries([unit]);
     const shop = await this.shops.findOne({ unitId: unit._id }).exec();
     const p = unit.profile ?? {};
@@ -113,9 +119,13 @@ export class PharmacyAdminService {
     };
   }
 
-  async productPage(unitId: string, raw: unknown): Promise<AdminPharmacyProductPage> {
+  async productPage(
+    unitId: string,
+    raw: unknown,
+    viewer?: PlatformUser,
+  ): Promise<AdminPharmacyProductPage> {
     const q = zodCheck(AdminPharmacyProductsQuerySchema, raw);
-    const unit = await this.unit(unitId);
+    const unit = await this.unit(unitId, viewer);
     const offset = decodeOffset(q.cursor);
     const filter: FilterQuery<PharmacyProduct> = { unitId: unit._id };
     if (q.hidden) filter.adminHiddenAt = { $exists: true };
@@ -150,7 +160,7 @@ export class PharmacyAdminService {
     body: unknown,
   ): Promise<AdminPharmacyProduct> {
     const { reason } = zodCheck(HidePharmacyProductRequestSchema, body);
-    const unit = await this.unit(unitId);
+    const unit = await this.unit(unitId, admin);
     const product = await this.product(unit, productId);
     const now = new Date();
     const saved = await this.products
@@ -189,7 +199,7 @@ export class PharmacyAdminService {
     unitId: string,
     productId: string,
   ): Promise<AdminPharmacyProduct> {
-    const unit = await this.unit(unitId);
+    const unit = await this.unit(unitId, admin);
     const product = await this.product(unit, productId);
     if (!product.adminHiddenAt) return toAdminProduct(product, new Map());
     const saved = await this.products
@@ -221,8 +231,8 @@ export class PharmacyAdminService {
 
   // ---- Commission and suspension (PH-64) -----------------------------------------------------
 
-  async commissionHistory(unitId: string): Promise<CommissionHistoryDto> {
-    const unit = await this.unit(unitId);
+  async commissionHistory(unitId: string, viewer?: PlatformUser): Promise<CommissionHistoryDto> {
+    const unit = await this.unit(unitId, viewer);
     const shop = await this.shops.findOne({ unitId: unit._id }).exec();
     if (!shop) throw AppException.notFound('Pharmacy not found');
     const rows = await this.commissions
@@ -257,8 +267,8 @@ export class PharmacyAdminService {
     unitId: string,
     body: unknown,
   ): Promise<CommissionHistoryDto> {
-    const { percent, note } = zodCheck(SetPharmacyCommissionRequestSchema, body);
-    const unit = await this.unit(unitId);
+    const { percent, note, reason } = zodCheck(SetPharmacyCommissionRequestSchema, body);
+    const unit = await this.unit(unitId, admin);
     const shop = await this.shops.findOne({ unitId: unit._id }).exec();
     if (!shop) throw AppException.notFound('Pharmacy not found');
     const previous = shop.commissionPercent;
@@ -271,7 +281,7 @@ export class PharmacyAdminService {
         percent,
         previousPercent: previous,
         changedBy: new Types.ObjectId(admin.id),
-        ...(note ? { note } : {}),
+        note: note ?? reason,
       });
       await this.audit.record({
         actorUserId: admin.id,
@@ -279,7 +289,7 @@ export class PharmacyAdminService {
         entity: 'pharmacyShop',
         entityId: shop._id,
         before: { percent: previous },
-        after: { percent, unitId, ...(note ? { note } : {}) },
+        after: { percent, unitId, reason, ...(note ? { note } : {}) },
       });
       await this.tellOwner(unit, COMMISSION_CHANGED_EMAIL, [String(percent)]);
     }
@@ -288,7 +298,7 @@ export class PharmacyAdminService {
 
   async suspend(admin: PlatformUser, unitId: string, body: unknown): Promise<AdminPharmacyDetail> {
     const { reason } = zodCheck(SuspendPharmacyRequestSchema, body);
-    const unit = await this.unit(unitId);
+    const unit = await this.unit(unitId, admin);
     const shop = await this.shops.findOne({ unitId: unit._id }).exec();
     if (!shop) throw AppException.notFound('Pharmacy not found');
     const now = new Date();
@@ -313,7 +323,7 @@ export class PharmacyAdminService {
   }
 
   async reinstate(admin: PlatformUser, unitId: string): Promise<AdminPharmacyDetail> {
-    const unit = await this.unit(unitId);
+    const unit = await this.unit(unitId, admin);
     const shop = await this.shops.findOne({ unitId: unit._id }).exec();
     if (!shop) throw AppException.notFound('Pharmacy not found');
     if (shop.suspendedAt) {
@@ -342,10 +352,27 @@ export class PharmacyAdminService {
 
   // ---- Helpers -----------------------------------------------------------------------------
 
-  private async unit(unitId: string): Promise<Unit & { _id: Types.ObjectId }> {
+  /** The shops this caller may see: `null` for all, else their unit ids. A limited caller is never widened. */
+  private async visibleUnits(viewer?: PlatformUser): Promise<Types.ObjectId[] | null> {
+    if (unrestricted(viewer)) return null;
+    if (!this.scope) return [];
+    const ids = await this.scope.visibleUnitIds(viewer);
+    if (ids === 'all') return null;
+    return ids.filter((id) => OBJECT_ID_REGEX.test(id)).map((id) => new Types.ObjectId(id));
+  }
+
+  /** A pharmacy the caller may see or change. Outside their shops it is the same 404 as a missing one. */
+  private async unit(
+    unitId: string,
+    viewer?: PlatformUser,
+  ): Promise<Unit & { _id: Types.ObjectId }> {
     if (!OBJECT_ID_REGEX.test(unitId)) throw AppException.notFound('Pharmacy not found');
     const unit = await this.units.findOne({ _id: unitId, kind: 'pharmacy' }).exec();
     if (!unit) throw AppException.notFound('Pharmacy not found');
+    const visible = await this.visibleUnits(viewer);
+    if (visible && !visible.some((id) => id.equals(unit._id))) {
+      throw AppException.notFound('Pharmacy not found');
+    }
     return unit;
   }
 

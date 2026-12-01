@@ -19,6 +19,13 @@ export class PharmacyPlatformConfig {
   @Prop({ type: String, required: true, unique: true }) key: string;
   @Prop({ type: [FeeSlabSchema], default: [] }) slabs: FeeSlab[];
   @Prop({ type: String, default: null }) updatedBy: string | null;
+  /** Dispatch settings (`key` `delivery_dispatch`). Absent means the defaults: run of 8, claim off. */
+  @Prop({ type: Number, default: null }) runSize: number | null;
+  @Prop({ type: Boolean, default: null }) claimEnabled: boolean | null;
+  /** Team session idle timeout in minutes (`key` `admin_security`). Absent means 30. */
+  @Prop({ type: Number, default: null }) idleMinutes: number | null;
+  /** Hours a rider still sees a patient's phone and street after delivery. Absent means 2. */
+  @Prop({ type: Number, default: null }) piiWindowHours: number | null;
 }
 export type PharmacyPlatformConfigDocument = HydratedDocument<PharmacyPlatformConfig>;
 export const PharmacyPlatformConfigSchema = SchemaFactory.createForClass(PharmacyPlatformConfig);

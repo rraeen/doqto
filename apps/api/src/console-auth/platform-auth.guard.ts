@@ -5,21 +5,25 @@ import {
   platformPermissionsFor,
   type PlatformPermission,
 } from '@doqto/shared';
-import { CanActivate, ExecutionContext, Injectable, createParamDecorator } from '@nestjs/common';
+import { CanActivate, ExecutionContext, Injectable, Optional, createParamDecorator } from '@nestjs/common';
 import { Reflector } from '@nestjs/core';
 import { JwtService } from '@nestjs/jwt';
 import { InjectModel } from '@nestjs/mongoose';
 import type { Request } from 'express';
 import { Model, Types } from 'mongoose';
 import { AppException } from '../common/http/app-exception';
+import { PharmacyPlatformConfig } from '../pharmacy/pharmacy-platform-config.schema';
 import { Account } from './account.schema';
-import { PLATFORM_ANY_ROLE_KEY, PLATFORM_PERMISSION_KEY } from './platform-permission';
+import { PLATFORM_ANY_ROLE_KEY, PLATFORM_PERMISSION_KEY, PLATFORM_SKIP_TOTP_KEY } from './platform-permission';
+import { needsAuthenticator } from './platform-totp';
 
 export interface PlatformUser {
   id: string;
   name: string;
   roles?: string[];
   permissions?: string[];
+  /** Set by the guard. Super admin is always `all`. A role with nothing assigned is an empty scope. */
+  scope?: { mode: 'all' | 'scoped'; zoneIds: string[]; shopUnitIds: string[] };
 }
 
 type PlatformRequest = Request & { platformUser?: PlatformUser };
@@ -43,6 +47,9 @@ export class PlatformAuthGuard implements CanActivate {
     private readonly jwt: JwtService,
     private readonly reflector: Reflector,
     @InjectModel(Account.name) private readonly accounts: Model<Account>,
+    @Optional()
+    @InjectModel(PharmacyPlatformConfig.name)
+    private readonly config?: Model<PharmacyPlatformConfig>,
   ) {}
 
   async canActivate(ctx: ExecutionContext): Promise<boolean> {
@@ -62,9 +69,21 @@ export class PlatformAuthGuard implements CanActivate {
       throw AppException.unauthenticated('Your session has expired. Please sign in again.');
     }
     const account = await this.accounts
-      .findById(sub, { name: 1, status: 1, platformRole: 1, platformRoles: 1 })
+      .findById(sub, {
+        name: 1,
+        status: 1,
+        platformRole: 1,
+        platformRoles: 1,
+        platformScope: 1,
+        totpConfirmedAt: 1,
+        lastPlatformRequestAt: 1,
+      })
       .exec();
     if (!account || account.status !== 'active') throw AppException.unauthenticated();
+    const last = account.lastPlatformRequestAt ? new Date(account.lastPlatformRequestAt).getTime() : null;
+    if (last != null && Date.now() - last > (await this.idleMs())) {
+      throw AppException.unauthenticated('Your session has expired.');
+    }
     // A signed-in provider is not an admin: say so plainly rather than pretend nobody is signed in.
     const roles = normalizePlatformRoles([
       ...(account.platformRole ? [account.platformRole] : []),
@@ -86,8 +105,39 @@ export class PlatformAuthGuard implements CanActivate {
     } else if (!anyRole && !roles.includes('super_admin')) {
       throw AppException.forbidden('This is for the Doqto team');
     }
-    req.platformUser = { id: sub, name: account.name, roles, permissions };
+    const stored = account.platformScope;
+    const scope = roles.includes('super_admin')
+      ? { mode: 'all' as const, zoneIds: [] as string[], shopUnitIds: [] as string[] }
+      : stored
+        ? {
+            mode: stored.mode,
+            zoneIds: [...(stored.zoneIds ?? [])],
+            shopUnitIds: [...(stored.shopUnitIds ?? [])],
+          }
+        : { mode: 'scoped' as const, zoneIds: [] as string[], shopUnitIds: [] as string[] };
+    const skipTotp = this.reflector.getAllAndOverride<boolean | undefined>(PLATFORM_SKIP_TOTP_KEY, [
+      ctx.getHandler(),
+      ctx.getClass(),
+    ]);
+    if (needsAuthenticator(roles) && !account.totpConfirmedAt && !skipTotp) {
+      throw AppException.forbidden('Set up your authenticator to continue.');
+    }
+    req.platformUser = { id: sub, name: account.name, roles, permissions, scope };
+    if (typeof this.accounts.updateOne === 'function') {
+      const pending = this.accounts.updateOne(
+        { _id: account._id },
+        { $set: { lastPlatformRequestAt: new Date() } },
+      );
+      if (pending && typeof pending.exec === 'function') await pending.exec();
+    }
     return true;
+  }
+
+  private async idleMs(): Promise<number> {
+    const doc = this.config ? await this.config.findOne({ key: 'admin_security' }).exec() : null;
+    const minutes = doc?.idleMinutes;
+    const n = typeof minutes === 'number' && minutes >= 5 && minutes <= 240 ? minutes : 30;
+    return n * 60_000;
   }
 }
 

@@ -23,7 +23,7 @@ import { SEED, seedDemo } from '../src/scripts/demo-seed';
 import { ScheduleEntity } from '../src/schedules/schedule.schema';
 import { User } from '../src/users/user.schema';
 import { createTestApp } from './app';
-import { PDF, PNG, login, nextIp, type Session } from './helpers';
+import { PDF, PNG, login, nextIp, slotOutsideCutoff, type Session } from './helpers';
 
 const API = '/api/v1';
 const code = (body: unknown) => ApiErrorSchema.parse(body).error.code;
@@ -107,7 +107,7 @@ describe('account: inbox, devices, records, export, deletion, transparency (spri
       .send({
         doctorId,
         clinicId,
-        slotStart: slots[0]!.start,
+        slotStart: slotOutsideCutoff(slots).start,
         patientName: 'Asha Devi',
         patientPhone: s.user.phone,
       })

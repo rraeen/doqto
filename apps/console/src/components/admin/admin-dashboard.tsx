@@ -7,7 +7,10 @@ import { useQuery } from '@tanstack/react-query';
 import Link from 'next/link';
 import { useT } from '@/i18n/admin';
 import { basePath, providerKinds } from '@/lib/admin-config';
-import { applicationsKey, listApplications } from '@/lib/admin-api';
+import { applicationsKey, listApplications, listUnassignedShops, unassignedShopsKey } from '@/lib/admin-api';
+import { getMe, meKey } from '@/lib/auth';
+import { AdminTotals } from './admin-totals';
+import { AdminZoneTotals } from './admin-zone-totals';
 import { KIND_ICON } from './provider-meta';
 
 const DASH = '—';
@@ -24,6 +27,16 @@ export function AdminDashboard() {
     queryFn: () => listApplications('pending'),
   });
   const waiting = pending.data?.counts.pending;
+  const me = useQuery({ queryKey: meKey, queryFn: getMe, staleTime: 60_000, retry: false });
+  const superAdmin =
+    me.data?.platformRole === 'admin' || (me.data?.platformRoles ?? []).includes('super_admin');
+  const unassigned = useQuery({
+    queryKey: unassignedShopsKey,
+    queryFn: listUnassignedShops,
+    enabled: superAdmin,
+    retry: false,
+  });
+  const noZone = unassigned.data?.items.length ?? 0;
   return (
     <>
       <PageHeader
@@ -87,6 +100,15 @@ export function AdminDashboard() {
         })}
       </div>
       <p className="mt-4 text-sm text-ink-muted">{t('dashboard.statNote')}</p>
+      {superAdmin && noZone > 0 ? (
+        <p className="mt-4 text-sm font-medium text-danger">
+          <Link href={basePath + '/zones'} className="underline">
+            {t('dashboard.noZoneFlag', { count: noZone })}
+          </Link>
+        </p>
+      ) : null}
+      <AdminTotals />
+      <AdminZoneTotals />
     </>
   );
 }

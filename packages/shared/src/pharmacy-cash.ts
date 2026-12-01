@@ -41,6 +41,9 @@ export const PharmacyCashDaySchema = z.object({
     depositedPaise: PaiseSchema,
     outstandingPaise: PaiseSchema,
   }),
+  /** Set once finance closes the day. A difference needs `closeNote`. */
+  closed: z.boolean(),
+  closeNote: z.string().nullable(),
 });
 export type PharmacyCashDay = z.infer<typeof PharmacyCashDaySchema>;
 
@@ -49,6 +52,15 @@ export type PharmacyCashDay = z.infer<typeof PharmacyCashDaySchema>;
  * must equal what is outstanding for that staff member and day (else `VALIDATION_FAILED`); their
  * collected orders become `deposited`. Audit-logged.
  */
+/** `POST /platform/pharmacy-cash/close`. A day with cash still out needs a note of at least 5 characters. */
+export const ClosePharmacyCashDayRequestSchema = z
+  .object({
+    date: istDate,
+    note: z.string().trim().min(5).max(300).optional(),
+  })
+  .strict();
+export type ClosePharmacyCashDayRequest = z.infer<typeof ClosePharmacyCashDayRequestSchema>;
+
 export const RecordPharmacyCashDepositRequestSchema = z
   .object({
     staffId: ObjectIdSchema,

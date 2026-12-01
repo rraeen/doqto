@@ -29,6 +29,13 @@ describe('PharmacyDeliveryFeeSlabsSchema', () => {
   it('accepts a free slab and rejects extra keys on the request', () => {
     expect(PharmacyDeliveryFeeSlabsSchema.safeParse([{ upToKm: 1, feePaise: 0 }]).success).toBe(true);
     expect(SetPharmacyDeliveryFeesRequestSchema.safeParse({ slabs, x: 1 }).success).toBe(false);
+    expect(SetPharmacyDeliveryFeesRequestSchema.safeParse({ slabs }).success).toBe(false);
+    expect(SetPharmacyDeliveryFeesRequestSchema.safeParse({ slabs, reason: 'no' }).success).toBe(
+      false,
+    );
+    expect(
+      SetPharmacyDeliveryFeesRequestSchema.safeParse({ slabs, reason: 'City rate change' }).success,
+    ).toBe(true);
   });
 });
 

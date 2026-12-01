@@ -16,6 +16,13 @@ describe('hoursState (IST)', () => {
     expect(hoursState(week, ist('2026-11-30T21:00:00')).withinHours).toBe(false);
   });
 
+  it('stays open through 23:59, the latest time a session can end', () => {
+    const allDay = [0, 1, 2, 3, 4, 5, 6].map((day) => ({ day, start: '00:00', end: '23:59' }));
+    const at = hoursState(allDay, ist('2026-11-30T23:59:30'));
+    expect(at.withinHours).toBe(true);
+    expect(at.closesAt).toBe('23:59');
+  });
+
   it('says when it closes', () => {
     expect(hoursState(week, ist('2026-11-30T12:00:00')).closesAt).toBe('21:00');
   });

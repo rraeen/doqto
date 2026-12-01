@@ -123,6 +123,28 @@ describe('PharmacySettlementsService (PH-62)', () => {
     });
   }
 
+  it('a finance statement has the shop, the amounts and order numbers, and no patient fields (FN-02)', async () => {
+    const u = await shop();
+    await sold(u, 8000, { fee: 1000, commission: 400 });
+    const made = await service.generate(
+      { ...admin, permissions: ['settlements.manage'] },
+      { unitId: u.toHexString(), periodTo: PERIOD },
+    );
+    const detail = await service.adminOne(made.settlement!.id);
+    expect(detail.shopName).toContain('Shop');
+    expect(detail.netPaise).toBe(7600);
+    expect(detail.lines.map((l) => l.orderNumber).some((n) => n.startsWith('PH-'))).toBe(true);
+    const payload = JSON.parse(JSON.stringify(detail)) as Record<string, unknown>;
+    expect(payload).not.toHaveProperty('address');
+    expect(payload).not.toHaveProperty('phone');
+    expect(payload).not.toHaveProperty('items');
+    for (const line of detail.lines) {
+      expect(line).not.toHaveProperty('address');
+      expect(line).not.toHaveProperty('phone');
+      expect(line).not.toHaveProperty('items');
+    }
+  });
+
   it('statement math equals the ledger sums; the delivery fee is shown, not in the net', async () => {
     const u = await shop();
     const o1 = await sold(u, 10000, { fee: 4000, commission: 1000 });

@@ -98,11 +98,18 @@ describe('DeliveryFeesScreen', () => {
     expect(save).not.toHaveBeenCalled();
     expect(screen.getByText('Change the delivery fees for every pharmacy?')).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: 'Yes, save' }));
+    expect(screen.getByText('Write at least 5 characters.')).toBeTruthy();
+    expect(save).not.toHaveBeenCalled();
+    fireEvent.change(screen.getByLabelText('Reason'), { target: { value: 'City rate change' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Yes, save' }));
     await waitFor(() =>
-      expect(save).toHaveBeenCalledWith([
-        { upToKm: 2, feePaise: 2500 },
-        { upToKm: 5, feePaise: 4000 },
-      ]),
+      expect(save).toHaveBeenCalledWith(
+        [
+          { upToKm: 2, feePaise: 2500 },
+          { upToKm: 5, feePaise: 4000 },
+        ],
+        'City rate change',
+      ),
     );
     expect(await screen.findByText(/Last updated .* by Doqto admin/)).toBeTruthy();
   });

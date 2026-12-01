@@ -1,9 +1,11 @@
 import { PHARMACY_DEFAULT_CATEGORIES, checkUnitProfile } from '@doqto/shared';
-import { Inject, Injectable, Logger } from '@nestjs/common';
+import { Inject, Injectable, Logger, Optional } from '@nestjs/common';
 import { InjectModel } from '@nestjs/mongoose';
 import { Model } from 'mongoose';
 import { Account } from '../console-auth/account.schema';
+import { zoneIdForPincode } from '../console-auth/platform-scope';
 import type { UnitDocument } from '../console-auth/organization.schema';
+import { Zone } from '../zones/zone.schema';
 import { AppConfig } from '../config/app-config.service';
 import { plainSlug, retryOnSlugConflict, uniqueSlug } from '../doctors/slug';
 import { GEOCODER_PROVIDER, type GeocoderProvider } from '../integrations';
@@ -34,6 +36,7 @@ export class PharmacyPublishingService {
     @InjectModel(Account.name) private readonly accounts: Model<Account>,
     private readonly config: AppConfig,
     @Inject(GEOCODER_PROVIDER) private readonly geocoder: GeocoderProvider,
+    @Optional() @InjectModel(Zone.name) private readonly zones?: Model<Zone>,
   ) {}
 
   async publish(unit: UnitDocument, ownerAccountId: UnitDocument['_id']): Promise<void> {
@@ -80,6 +83,7 @@ export class PharmacyPublishingService {
         isOpen: false,
         isListed: true,
         isDemo: this.config.isDemo,
+        zoneId: await this.zoneFor(pincode),
       };
       const created = await retryOnSlugConflict(async () => {
         const slug = await uniqueSlug(plainSlug(name, cityLabel, 'pharmacy'), async (s) =>
@@ -91,6 +95,15 @@ export class PharmacyPublishingService {
       await created.save();
     }
     this.logger.log(`Published pharmacy application ${unit._id.toHexString()} as a shop`);
+  }
+
+  private async zoneFor(pin: string): Promise<string | null> {
+    if (!pin || !this.zones) return null;
+    const rows = await this.zones.find({ pincodes: pin }).select('_id pincodes').lean().exec();
+    return zoneIdForPincode(
+      pin,
+      rows.map((r) => ({ id: String(r._id), pincodes: r.pincodes ?? [] })),
+    );
   }
 
   async unpublish(unit: UnitDocument): Promise<void> {

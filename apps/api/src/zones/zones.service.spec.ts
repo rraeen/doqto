@@ -30,9 +30,22 @@ function setup() {
     exists: jest.fn().mockResolvedValue(null),
     create: jest.fn(async (v) => zoneDoc(v)),
   };
-  const shops: any = { countDocuments: jest.fn(() => exec(0)) };
+  const shopChain = () => {
+    const c: any = {};
+    c.select = () => c;
+    c.limit = () => c;
+    c.lean = () => c;
+    c.exec = () => Promise.resolve([]);
+    return c;
+  };
+  const shops: any = {
+    countDocuments: jest.fn(() => exec(0)),
+    find: jest.fn(() => shopChain()),
+  };
+  const accounts: any = { countDocuments: jest.fn(() => exec(0)) };
+  const orders: any = { countDocuments: jest.fn(() => exec(0)) };
   const audit: any = { record: jest.fn().mockResolvedValue(undefined) };
-  return { zones, shops, audit, svc: new ZonesService(zones, shops, audit) };
+  return { zones, shops, accounts, orders, audit, svc: new ZonesService(zones, shops, audit, accounts, orders) };
 }
 
 describe('ZonesService', () => {
@@ -97,13 +110,28 @@ describe('ZonesService', () => {
     shops.countDocuments.mockReturnValue(exec(3));
     const err: any = await svc.remove(admin, doc._id.toHexString()).catch((e) => e);
     expect(err.code).toBe('CONFLICT');
-    expect(err.details).toEqual({ shopCount: 3 });
+    expect(err.details).toEqual({ shopCount: 3, peopleCount: 0 });
+    expect(err.message).toContain('3 pharmacy shops');
+    expect(err.message).not.toContain('people');
     expect(shops.countDocuments).toHaveBeenCalledWith({ pincode: { $in: doc.pincodes } });
     expect(doc.deleteOne).not.toHaveBeenCalled();
     expect(audit.record).not.toHaveBeenCalled();
   });
 
-  it('lists zones with shopCount', async () => {
+  it('refuses to delete a zone that people still use, and names them', async () => {
+    const { svc, zones, accounts, audit } = setup();
+    const doc = zoneDoc();
+    zones.findById.mockReturnValue(exec(doc));
+    accounts.countDocuments.mockReturnValue(exec(2));
+    const err: any = await svc.remove(admin, doc._id.toHexString()).catch((e) => e);
+    expect(err.code).toBe('CONFLICT');
+    expect(err.message).toContain('2 people');
+    expect(err.details).toEqual({ shopCount: 0, peopleCount: 2 });
+    expect(doc.deleteOne).not.toHaveBeenCalled();
+    expect(audit.record).not.toHaveBeenCalled();
+  });
+
+  it('lists zones with shop, people and open-order counts', async () => {
     const { svc, zones, shops } = setup();
     zones.find.mockReturnValue({ sort: () => exec([zoneDoc(), zoneDoc({ name: 'B' })]) });
     shops.countDocuments.mockReturnValue(exec(4));

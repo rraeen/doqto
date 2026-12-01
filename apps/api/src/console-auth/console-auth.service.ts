@@ -8,6 +8,7 @@ import {
   type ConsoleRegisterRequest,
   type ConsoleResetPasswordRequest,
   type Workspace,
+  normalizePlatformRoles,
 } from '@doqto/shared';
 import { HttpStatus, Injectable } from '@nestjs/common';
 import { InjectModel } from '@nestjs/mongoose';
@@ -20,6 +21,8 @@ import { AccountCodeService } from './account-code.service';
 import { AccountSessionService, type AccountTokens } from './account-session.service';
 import { Account, type AccountDocument } from './account.schema';
 import { PasswordService } from './password.service';
+import { needsAuthenticator } from './platform-totp';
+import { PlatformTotpService } from './platform-totp.service';
 import { WorkspacesService } from './workspaces.service';
 
 const WINDOW_MS = 10 * 60_000;
@@ -54,6 +57,18 @@ export function toConsoleAccount(a: AccountDocument, workspaces: Workspace[]): C
     language: a.language,
     status: a.status,
     platformRole: a.platformRole ?? null,
+    platformRoles: normalizePlatformRoles([
+      ...(a.platformRole ? [a.platformRole] : []),
+      ...(a.platformRoles ?? []),
+    ]),
+    totpEnabled: needsAuthenticator(
+      normalizePlatformRoles([
+        ...(a.platformRole ? [a.platformRole] : []),
+        ...(a.platformRoles ?? []),
+      ]),
+    )
+      ? Boolean(a.totpConfirmedAt)
+      : true,
     workspaces,
   };
 }
@@ -84,6 +99,7 @@ export class ConsoleAuthService {
     private readonly sessions: AccountSessionService,
     private readonly workspaces: WorkspacesService,
     private readonly config: AppConfig,
+    private readonly totp: PlatformTotpService,
   ) {}
 
   /** Limits code sends per phone or email and requests per IP. Keys hold no plain contact. */
@@ -178,7 +194,9 @@ export class ConsoleAuthService {
   }
 
   async login(input: ConsoleLoginRequest, ip: string): Promise<SignedIn> {
-    return this.signIn(await this.authenticate(input, ip));
+    const account = await this.authenticate(input, ip);
+    await this.totp.assertForLogin(account, input.totp);
+    return this.signIn(account);
   }
 
   /** Checks the phone or email and password (lock, wrong-password count, confirmed contact). */
@@ -222,7 +240,10 @@ export class ConsoleAuthService {
     await this.accounts
       .updateOne(
         { _id: account._id },
-        { $set: { failedLogins: 0, lastLoginAt: new Date() }, $unset: { lockedUntil: '' } },
+        {
+          $set: { failedLogins: 0, lastLoginAt: new Date(), lastPlatformRequestAt: new Date() },
+          $unset: { lockedUntil: '' },
+        },
       )
       .exec();
     return account;

@@ -44,7 +44,7 @@ export interface DeliveryPage extends Omit<PharmacyAdminOrderPage, 'items'> {
 /** What the delivery screens need from the server. Real and mock both implement it. */
 export interface PharmacyDeliveryClient {
   list(query: DeliveryListQuery): Promise<DeliveryPage>;
-  get(orderId: string): Promise<PharmacyAdminOrder>;
+  get(orderId: string, reveal?: { phone?: boolean; address?: boolean }): Promise<PharmacyAdminOrder>;
   /** `dispatched` to `out_for_delivery`. */
   start(orderId: string): Promise<PharmacyAdminOrder>;
   /**
@@ -78,7 +78,15 @@ export const realPharmacyDeliveryClient: PharmacyDeliveryClient = {
       schema: PharmacyAdminOrderPageSchema,
     });
   },
-  get: (id) => apiRequest(paths.pharmacyOrder(id), { schema: PharmacyAdminOrderSchema }),
+  get: (id, reveal) => {
+    const params = new URLSearchParams();
+    if (reveal?.phone) params.append('reveal', 'phone');
+    if (reveal?.address) params.append('reveal', 'address');
+    const query = params.toString();
+    return apiRequest(`${paths.pharmacyOrder(id)}${query ? `?${query}` : ''}`, {
+      schema: PharmacyAdminOrderSchema,
+    });
+  },
   start: (id) =>
     apiRequest(paths.pharmacyOrderOutForDelivery(id), {
       method: 'POST',

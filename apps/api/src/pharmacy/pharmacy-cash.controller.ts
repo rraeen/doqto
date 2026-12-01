@@ -16,6 +16,7 @@ import {
   PlatformAuthGuard,
   type PlatformUser,
 } from '../console-auth/platform-auth.guard';
+import { RequirePlatformPermission } from '../console-auth/platform-permission';
 import { PharmacyCashService } from './pharmacy-cash.service';
 import { PharmacyEnabledGuard } from './pharmacy-enabled.guard';
 
@@ -23,6 +24,7 @@ import { PharmacyEnabledGuard } from './pharmacy-enabled.guard';
 @ApiTags('platform-pharmacy-cash')
 @Public()
 @UseGuards(PharmacyEnabledGuard, PlatformAuthGuard)
+@RequirePlatformPermission('cash.manage')
 @Controller('platform/pharmacy-cash')
 export class PharmacyCashController {
   constructor(private readonly cash: PharmacyCashService) {}
@@ -32,8 +34,8 @@ export class PharmacyCashController {
     description:
       'PharmacyCashDay: per staff member, orders, collected, deposited, outstanding. Query: date (IST).',
   })
-  day(@Query() query: unknown): Promise<PharmacyCashDay> {
-    return this.cash.day(query);
+  day(@CurrentPlatformUser() user: PlatformUser, @Query() query: unknown): Promise<PharmacyCashDay> {
+    return this.cash.day(query, user);
   }
 
   @Post('deposits')
@@ -47,5 +49,15 @@ export class PharmacyCashController {
     @Body() body: unknown,
   ): Promise<PharmacyCashDay> {
     return this.cash.recordDeposit(admin, body);
+  }
+
+  @Post('close')
+  @HttpCode(HttpStatus.OK)
+  @ApiOkResponse({
+    description:
+      'PharmacyCashDay after the day is closed. A difference needs a note of at least 5 characters.',
+  })
+  close(@CurrentPlatformUser() admin: PlatformUser, @Body() body: unknown): Promise<PharmacyCashDay> {
+    return this.cash.close(admin, body);
   }
 }

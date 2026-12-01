@@ -7,6 +7,7 @@ import {
   PlatformAuthGuard,
   type PlatformUser,
 } from '../console-auth/platform-auth.guard';
+import { RequirePlatformPermission } from '../console-auth/platform-permission';
 import { PharmacyDeliveryFeeService } from './pharmacy-delivery-fee.service';
 import { PharmacyEnabledGuard } from './pharmacy-enabled.guard';
 
@@ -14,6 +15,7 @@ import { PharmacyEnabledGuard } from './pharmacy-enabled.guard';
 @ApiTags('platform-pharmacy-delivery-fees')
 @Public()
 @UseGuards(PharmacyEnabledGuard, PlatformAuthGuard)
+@RequirePlatformPermission('fees.manage')
 @Controller('platform/pharmacy-delivery-fees')
 export class PharmacyDeliveryFeeController {
   constructor(private readonly fees: PharmacyDeliveryFeeService) {}

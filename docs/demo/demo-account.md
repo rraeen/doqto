@@ -27,6 +27,10 @@ One login that opens every part of Doqto, with real data in the local demo datab
 - Patient app: http://localhost:3000
 - Console (doctor, clinic, lab, pharmacy): http://localhost:3010 (choose the service in the workspace switcher)
 - Admin: http://localhost:3010/admin (same console app, signed in with the account above)
+
+## One sign-in per role
+
+Sign in on the console as each team role and open only the screens that role is allowed to see. A delivery person should be checked at 360px width on My deliveries: cards stack, and there is no sideways table. Super admin and finance are asked for an authenticator code after they finish setup at `/admin/authenticator`. A lost device is reset from Team by a different super admin. Audit log filters phone and address views by person and by day. An idle team session of more than 30 minutes (unless the security setting says otherwise) must sign in again.
 - API: http://localhost:4000
 
 ## Switches to see real data instead of mocks

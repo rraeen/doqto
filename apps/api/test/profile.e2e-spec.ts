@@ -65,7 +65,7 @@ describe("the doctor's profile: edits wait for the Doqto team before patients se
     const a = await provider('Admin Person');
     await db
       .collection('accounts')
-      .updateOne({ email: a.identifier }, { $set: { platformRole: 'admin' } });
+      .updateOne({ email: a.identifier }, { $set: { platformRole: 'admin', totpConfirmedAt: new Date() } });
     return cookieJar(
       await post('console/auth/login', { identifier: a.identifier, password: PASSWORD }).expect(
         200,

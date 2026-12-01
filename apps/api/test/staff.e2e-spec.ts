@@ -68,7 +68,7 @@ describe('staff logins: the owner creates them and chooses what they can use', (
     await post('console/auth/verify', { identifier, code: DEMO_CODE }).expect(200);
     await db
       .collection('accounts')
-      .updateOne({ email: identifier }, { $set: { platformRole: 'admin' } });
+      .updateOne({ email: identifier }, { $set: { platformRole: 'admin', totpConfirmedAt: new Date() } });
     adminJar = cookieJar(
       await post('console/auth/login', { identifier, password: PASSWORD }).expect(200),
     );

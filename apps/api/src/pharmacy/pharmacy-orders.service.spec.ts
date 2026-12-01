@@ -128,6 +128,7 @@ function setup(opts: Options = {}) {
       return Promise.resolve(d);
     },
   };
+  const refundCalls: string[] = [];
   const stockService = new PharmacyStockService(
     productModel as never,
     movementModel as never,
@@ -233,7 +234,12 @@ function setup(opts: Options = {}) {
     config,
     addresses,
     stockService,
-    { refundWhole: () => Promise.resolve() } as never,
+    {
+      refundWhole: (order: { number: string }) => {
+        refundCalls.push(order.number);
+        return Promise.resolve();
+      },
+    } as never,
     undefined,
     undefined,
     (opts.fee === undefined
@@ -261,6 +267,7 @@ function setup(opts: Options = {}) {
     shop,
     cartFor,
     stockOf: (p: Product) => p.stock,
+    refundCalls,
   };
 }
 
@@ -679,10 +686,12 @@ describe('PharmacyOrdersService status changes (for PH-44 to PH-46, PH-50)', () 
     });
     expect(rejected.payment.status).toBe('refund_pending');
     expect(p.stock).toBe(10);
+    expect(t.refundCalls).toEqual([rejected.number]);
     await expect(t.service.release(rejected, 'cancelled', 'patient')).rejects.toMatchObject({
       status: 409,
     });
     expect(p.stock).toBe(10);
+    expect(t.refundCalls).toEqual([rejected.number]);
   });
 
   it('refuses a move the table does not allow, and a stale read', async () => {

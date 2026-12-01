@@ -177,6 +177,35 @@ describe('an order, for the delivery staff', () => {
     expect([...shown].sort()).toEqual([...expected].sort());
   });
 
+  it('keeps the phone hidden until Show, and the timeline names who received it (SP-02)', async () => {
+    const client = makeClient();
+    const base = await client.get(ID.deliveredToday);
+    const masked = {
+      ...base,
+      patientPhone: '+91******3210',
+      address: base.address ? { ...base.address, line1: '***', line2: null } : null,
+      deliveredTo: { receivedBy: 'Meena', relation: 'family' as const, note: 'At the door' },
+    };
+    const get = vi.fn(async (_id: string, reveal?: { phone?: boolean }) =>
+      reveal?.phone ? { ...masked, patientPhone: base.patientPhone } : masked,
+    );
+    client.get = get;
+    setup(detail(ID.deliveredToday), client);
+    expect(await screen.findByText('+91******3210')).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'pharmacyDelivery.showPhone' })).toBeTruthy();
+    expect(screen.getAllByText(/pharmacyDelivery\.handoverTitle/).length).toBeGreaterThan(0);
+    expect(screen.getAllByText(/Meena/).length).toBeGreaterThan(1);
+    fireEvent.click(screen.getByRole('button', { name: 'pharmacyDelivery.showPhone' }));
+    await waitFor(() =>
+      expect(get).toHaveBeenCalledWith(
+        ID.deliveredToday,
+        expect.objectContaining({ phone: true }),
+      ),
+    );
+    expect(await screen.findByText(base.patientPhone)).toBeTruthy();
+    expect(screen.queryByText('+91******3210')).toBeNull();
+  });
+
   it('shows where to collect, where to deliver, the phones, the items and the history; no code anywhere', async () => {
     setup(detail(ID.onway));
     await screen.findByText(/pharmacyDelivery\.detailTitle/);

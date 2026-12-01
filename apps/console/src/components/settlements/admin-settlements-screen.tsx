@@ -73,9 +73,11 @@ export function AdminSettlementsScreen({
       <Panel className="mb-4">
         <div className="flex flex-wrap items-end gap-3">
           <Field label={t('periodTo')}>
-            {(p) => (
+            {({ id, describedBy, invalid }) => (
               <Input
-                {...p}
+                id={id}
+                aria-describedby={describedBy}
+                aria-invalid={invalid || undefined}
                 type="date"
                 value={periodTo}
                 onChange={(e) => setPeriodTo(e.target.value)}
@@ -86,7 +88,15 @@ export function AdminSettlementsScreen({
             {t('generateAll')}
           </Button>
           <Field label={t('shopId')}>
-            {(p) => <Input {...p} value={unitId} onChange={(e) => setUnitId(e.target.value)} />}
+            {({ id, describedBy, invalid }) => (
+              <Input
+                id={id}
+                aria-describedby={describedBy}
+                aria-invalid={invalid || undefined}
+                value={unitId}
+                onChange={(e) => setUnitId(e.target.value)}
+              />
+            )}
           </Field>
           <Button
             variant="outline"
@@ -221,8 +231,14 @@ export function AdminSettlementDetail({
             hint={t('payHelp')}
             error={reference && !valid ? t('refInvalid') : undefined}
           >
-            {(p) => (
-              <Input {...p} value={reference} onChange={(e) => setReference(e.target.value)} />
+            {({ id, describedBy, invalid }) => (
+              <Input
+                id={id}
+                aria-describedby={describedBy}
+                aria-invalid={invalid || undefined}
+                value={reference}
+                onChange={(e) => setReference(e.target.value)}
+              />
             )}
           </Field>
           <Button className="mt-3" disabled={!valid || pay.isPending} onClick={() => pay.mutate()}>

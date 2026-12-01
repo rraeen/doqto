@@ -1,6 +1,7 @@
 /**
  * Is a shop open now (PH-31)? Opening hours are IST wall-clock (UTC+5:30, no daylight saving),
- * `day` 0 is Sunday. A session is open from its start up to, but not including, its end. Sessions
+ * `day` 0 is Sunday. A session is open from its start up to, but not including, its end. The
+ * latest end the clock allows is 23:59, and that minute stays open: there is no 24:00. Sessions
  * that touch (13:00 end, 13:00 start) are one stretch.
  */
 const IST_OFFSET_MIN = 330;
@@ -13,6 +14,9 @@ export interface HoursBlock {
 }
 
 const minutesOf = (t: string): number => Number(t.slice(0, 2)) * 60 + Number(t.slice(3, 5));
+/** 23:59 is the last representable end, so it includes that minute. Every earlier end is exclusive. */
+const exclusiveEnd = (endMinute: number): number =>
+  endMinute >= DAY_MIN - 1 ? DAY_MIN : endMinute;
 const timeOf = (m: number): string =>
   `${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`;
 
@@ -38,7 +42,7 @@ export function hoursState(hours: readonly HoursBlock[], now: Date): OpenState {
     .map((b) => ({ s: minutesOf(b.start), e: minutesOf(b.end) }))
     .sort((a, b) => a.s - b.s);
 
-  const current = today.find((b) => b.s <= minute && minute < b.e);
+  const current = today.find((b) => b.s <= minute && minute < exclusiveEnd(b.e));
   if (current) {
     let end = current.e;
     for (const b of today) if (b.s <= end && b.e > end) end = b.e;

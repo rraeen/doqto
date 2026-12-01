@@ -72,7 +72,7 @@ describe("the doctor's reply to an approved review, from the console", () => {
     const admin = await provider('Admin Person');
     await db
       .collection('accounts')
-      .updateOne({ email: admin.identifier }, { $set: { platformRole: 'admin' } });
+      .updateOne({ email: admin.identifier }, { $set: { platformRole: 'admin', totpConfirmedAt: new Date() } });
     const adminJar = cookieJar(
       await post('console/auth/login', { identifier: admin.identifier, password: PASSWORD }).expect(
         200,

@@ -17,6 +17,20 @@ import { PharmacyPublishingService } from '../pharmacy/pharmacy-publishing.servi
 import { PasswordService } from './password.service';
 import { StaffController } from './staff.controller';
 import { PlatformMeController } from './platform-me.controller';
+import {
+  PlatformSecurityController,
+  PlatformTotpController,
+  PlatformViewLogController,
+} from './platform-security.controller';
+import { PlatformSecurityService } from './platform-security.service';
+import { PlatformTotpService } from './platform-totp.service';
+import { PlatformViewLogService } from './platform-view-log.service';
+import { PlatformReportsController } from './platform-reports.controller';
+import { PlatformReportsService } from './platform-reports.service';
+import { PlatformScopeService } from './platform-scope.service';
+import { TeamController } from './team.controller';
+import { TeamInvitePublicController } from './team-invite-public.controller';
+import { TeamService } from './team.service';
 import { StaffService } from './staff.service';
 import { PlatformAdminSyncService } from './platform-admin-sync.service';
 import { PlatformProfileChangesService } from './platform-profile-changes.service';
@@ -68,6 +82,15 @@ import { WorkspacesService } from './workspaces.service';
     PlatformProfileChangesController,
     PlatformReviewsController,
     PlatformMeController,
+    PlatformTotpController,
+    PlatformViewLogController,
+    PlatformSecurityController,
+    PlatformReportsController,
+    // Preview and accept are literal paths. They must be registered before
+    // `POST /platform/team/invites/:id`, or Express treats "accept" as an invite id
+    // and asks the invitee to log in.
+    TeamInvitePublicController,
+    TeamController,
   ],
   providers: [
     ConsoleAuthService,
@@ -92,8 +115,15 @@ import { WorkspacesService } from './workspaces.service';
     UnitScheduleService,
     ConsoleAuthGuard,
     PlatformAuthGuard,
+    PlatformTotpService,
+    PlatformViewLogService,
+    PlatformSecurityService,
+    PlatformReportsService,
+    PlatformScopeService,
+    TeamService,
   ],
   exports: [
+    PlatformScopeService,
     ConsoleAuthGuard,
     JwtModule,
     WorkspacesService,

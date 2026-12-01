@@ -14,6 +14,7 @@ import {
   type ConsoleVerifyRequest,
 } from '@doqto/shared';
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
+import { Transform } from 'class-transformer';
 import { IsIn, IsString, Length, Matches, MaxLength, MinLength } from 'class-validator';
 import { Optional } from '../../common/http/optional';
 
@@ -75,6 +76,14 @@ export class ConsoleLoginDto implements ConsoleLoginRequest {
   @IsString()
   @Length(1, PASSWORD_MAX_LENGTH)
   password!: string;
+
+  /** Authenticator or recovery code. Required for super admin and finance once one is set up. */
+  @ApiPropertyOptional({ minLength: 6, maxLength: 32 })
+  @Optional()
+  @Transform(({ value }: { value: unknown }) => (typeof value === 'string' ? value.trim() : value))
+  @IsString()
+  @Length(6, 32)
+  totp?: string;
 }
 
 export class ConsoleChangePasswordDto implements ConsoleChangePasswordRequest {

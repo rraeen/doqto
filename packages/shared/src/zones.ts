@@ -35,6 +35,10 @@ export const ZoneSchema = z.object({
   active: z.boolean(),
   /** Pharmacy shops whose PIN code is in this zone. */
   shopCount: z.number().int().nonnegative(),
+  /** Team accounts whose scope includes this zone. */
+  peopleCount: z.number().int().nonnegative(),
+  /** Pharmacy orders in this zone that are not finished. */
+  openOrderCount: z.number().int().nonnegative(),
   createdAt: z.string(),
   updatedAt: z.string(),
 });
@@ -42,3 +46,22 @@ export type Zone = z.infer<typeof ZoneSchema>;
 
 export const ZoneListSchema = z.object({ items: z.array(ZoneSchema) });
 export type ZoneList = z.infer<typeof ZoneListSchema>;
+
+/** A pharmacy shop whose PIN code is not in any zone (ZN-02). Super admin only. */
+export const UnassignedShopSchema = z
+  .object({
+    unitId: z.string(),
+    name: z.string(),
+    pincode: z.string(),
+  })
+  .strict();
+export type UnassignedShop = z.infer<typeof UnassignedShopSchema>;
+
+export const UnassignedShopListSchema = z.object({ items: z.array(UnassignedShopSchema) }).strict();
+export type UnassignedShopList = z.infer<typeof UnassignedShopListSchema>;
+
+/** A super admin picks the zone, or clears it so the PIN code decides again. */
+export const AssignShopZoneRequestSchema = z
+  .object({ zoneId: z.string().nullable() })
+  .strict();
+export type AssignShopZoneRequest = z.infer<typeof AssignShopZoneRequestSchema>;

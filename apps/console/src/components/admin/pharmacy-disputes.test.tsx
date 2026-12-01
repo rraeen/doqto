@@ -33,6 +33,39 @@ const UNIT = '0'.repeat(23) + '1';
 afterEach(cleanup);
 
 describe('pharmacy disputes queue (PH-64)', () => {
+  it('marks a dispute that has been open for more than 24 hours (SP-04)', async () => {
+    const now = new Date('2026-11-29T12:00:00.000Z');
+    const row = (openedAt: string, orderNumber: string) => ({
+      id: orderNumber.replace(/\W/g, '').padEnd(24, '0').slice(0, 24),
+      orderId: 'b'.repeat(24),
+      orderNumber,
+      shopName: 'City Chemist',
+      kind: 'wrong_item' as const,
+      status: 'open' as const,
+      openedAt,
+      resolutionNote: null,
+      refundedPaise: 0,
+      resolvedAt: null,
+    });
+    const client = {
+      list: async () => ({
+        items: [
+          row('2026-11-28T10:00:00.000Z', 'PH-OLD'),
+          row('2026-11-29T11:00:00.000Z', 'PH-NEW'),
+        ],
+        nextCursor: null,
+        total: 2,
+      }),
+    };
+    wrap(
+      <PharmacyDisputeQueue client={client as never} now={now} />,
+    );
+    const oldRow = (await screen.findByText('PH-OLD')).closest('li');
+    const newRow = screen.getByText('PH-NEW').closest('li');
+    expect(oldRow?.textContent).toContain('pharmacyDisputes.aged');
+    expect(newRow?.textContent).not.toContain('pharmacyDisputes.aged');
+  });
+
   it('lists open disputes and filters by status', async () => {
     wrap(<PharmacyDisputeQueue client={createMockPharmacyDisputesClient()} />);
     expect(await screen.findByText('PH-20261127-1000')).toBeTruthy();
@@ -92,6 +125,11 @@ describe('commission and suspension on the pharmacy page (PH-64)', () => {
     fireEvent.click(screen.getByRole('button', { name: 'pharmacyControls.save' }));
     expect(await screen.findByText('pharmacyControls.percentInvalid')).toBeTruthy();
     fireEvent.change(input, { target: { value: '7.5' } });
+    fireEvent.click(screen.getByRole('button', { name: 'pharmacyControls.save' }));
+    expect(await screen.findByText('pharmacyControls.reasonShort')).toBeTruthy();
+    fireEvent.change(screen.getByLabelText('pharmacyControls.note'), {
+      target: { value: 'New shop deal' },
+    });
     fireEvent.click(screen.getByRole('button', { name: 'pharmacyControls.save' }));
     expect(await screen.findByText(/0% → 7.5%/)).toBeTruthy();
   });

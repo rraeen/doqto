@@ -57,7 +57,7 @@ describe('labs: listing, catalogue, booking requests, collection and reports', (
     const identifier = nextEmail('admin');
     await post('console/auth/register', { name: 'Admin', identifier, password: PASSWORD }).expect(201);
     await post('console/auth/verify', { identifier, code: DEMO_CODE }).expect(200);
-    await db.collection('accounts').updateOne({ email: identifier }, { $set: { platformRole: 'admin' } });
+    await db.collection('accounts').updateOne({ email: identifier }, { $set: { platformRole: 'admin', totpConfirmedAt: new Date() } });
     adminJar = cookieJar(await post('console/auth/login', { identifier, password: PASSWORD }).expect(200));
   });
   afterAll(async () => {

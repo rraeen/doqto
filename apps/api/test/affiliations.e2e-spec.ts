@@ -72,7 +72,7 @@ describe('doctors at a Hospital / Clinic: links, consent and what patients see',
     await post('console/auth/verify', { identifier: admin, code: DEMO_CODE }).expect(200);
     await db
       .collection('accounts')
-      .updateOne({ email: admin }, { $set: { platformRole: 'admin' } });
+      .updateOne({ email: admin }, { $set: { platformRole: 'admin', totpConfirmedAt: new Date() } });
     adminJar = cookieJar(
       await post('console/auth/login', { identifier: admin, password: PASSWORD }).expect(200),
     );

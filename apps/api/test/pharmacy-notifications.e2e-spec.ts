@@ -57,7 +57,7 @@ describe('pharmacy order notifications', () => {
     if (admin) {
       await db
         .collection('accounts')
-        .updateOne({ email: identifier }, { $set: { platformRole: 'admin' } });
+        .updateOne({ email: identifier }, { $set: { platformRole: 'admin', totpConfirmedAt: new Date() } });
     }
     const jar = cookieJar(
       await post('console/auth/login', { identifier, password: PASSWORD }).expect(200),

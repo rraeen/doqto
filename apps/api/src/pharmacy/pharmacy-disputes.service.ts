@@ -15,6 +15,8 @@ import { AppException } from '../common/http/app-exception';
 import { decodeOffset, encodeOffset } from '../common/http/offset-cursor';
 import { zodCheck } from '../common/http/zod-check';
 import type { PlatformUser } from '../console-auth/platform-auth.guard';
+import { unrestricted } from '../console-auth/platform-scope';
+import { PlatformScopeService } from '../console-auth/platform-scope.service';
 import { PharmacyDispute, type PharmacyDisputeDocument } from './pharmacy-dispute.schema';
 import { PharmacyOrder, type PharmacyOrderDocument } from './pharmacy-order.schema';
 import { PharmacyNotificationsService } from './pharmacy-notifications.service';
@@ -61,6 +63,7 @@ export class PharmacyDisputesService {
     private readonly refunds: PharmacyRefundService,
     private readonly audit: AuditService,
     @Optional() private readonly notifications?: PharmacyNotificationsService,
+    @Optional() private readonly scope?: PlatformScopeService,
   ) {}
 
   // ---- The patient reports -----------------------------------------------------------------------
@@ -115,10 +118,14 @@ export class PharmacyDisputesService {
 
   // ---- Doqto support -----------------------------------------------------------------------------
 
-  async list(rawQuery: unknown): Promise<PharmacyDisputePage> {
+  async list(rawQuery: unknown, viewer?: PlatformUser): Promise<PharmacyDisputePage> {
     const q = zodCheck(PharmacyDisputeListQuerySchema, rawQuery);
     const offset = decodeOffset(q.cursor);
     const filter: FilterQuery<PharmacyDispute> = q.status ? { status: q.status } : {};
+    // A person limited to some zones or shops sees only the disputes on those shops' orders.
+    const limited = await this.limitUnits(viewer);
+    if (limited === 'none') return { items: [], nextCursor: null, total: 0 };
+    if (limited) filter.unitId = { $in: limited };
     const [rows, total] = await Promise.all([
       this.disputes
         .find(filter)
@@ -136,8 +143,8 @@ export class PharmacyDisputesService {
     };
   }
 
-  async one(id: string): Promise<PharmacyDisputeDto> {
-    return toDisputeDto(await this.find(id));
+  async one(id: string, viewer?: PlatformUser): Promise<PharmacyDisputeDto> {
+    return toDisputeDto(await this.findFor(id, viewer));
   }
 
   /**
@@ -152,7 +159,7 @@ export class PharmacyDisputesService {
     now: Date = new Date(),
   ): Promise<PharmacyDisputeDto> {
     const input = zodCheck(ResolvePharmacyDisputeRequestSchema, body);
-    const before = await this.find(id);
+    const before = await this.findFor(id, admin);
     if (before.status !== 'open') throw conflict('This dispute is already closed');
     const claimed = await this.disputes
       .findOneAndUpdate(
@@ -219,6 +226,26 @@ export class PharmacyDisputesService {
     const order = await this.orders.findById(claimed.orderId).exec();
     if (order) await this.notifications?.onDisputeResolved(order, id);
     return toDisputeDto(claimed);
+  }
+
+  /** `null` means no limit; `'none'` matches nothing. A limited person is never widened to everyone. */
+  private async limitUnits(viewer?: PlatformUser): Promise<Types.ObjectId[] | null | 'none'> {
+    if (unrestricted(viewer)) return null;
+    if (!this.scope) return 'none';
+    const ids = await this.scope.visibleUnitIds(viewer);
+    if (ids === 'all') return null;
+    const valid = ids.filter((id) => isValidObjectId(id)).map((id) => new Types.ObjectId(id));
+    return valid.length === 0 ? 'none' : valid;
+  }
+
+  /** A dispute the caller may act on. Outside their shops it is the same 404 as a missing one. */
+  private async findFor(id: string, viewer?: PlatformUser): Promise<PharmacyDisputeDocument> {
+    const found = await this.find(id);
+    const limited = await this.limitUnits(viewer);
+    if (limited === 'none' || (limited && !limited.some((u) => u.equals(found.unitId)))) {
+      throw AppException.notFound('Dispute not found');
+    }
+    return found;
   }
 
   private async find(id: string): Promise<PharmacyDisputeDocument> {

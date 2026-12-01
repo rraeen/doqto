@@ -45,6 +45,10 @@ export const cashMessages = {
     saveFailed: 'We could not record the deposit. Check the amount and try again.',
     reference: 'Ref {ref}',
     orderNumbers: 'Waiting: {numbers}',
+    close: 'Close the day',
+    closeNote: 'Why the cash does not match',
+    closed: 'This day is closed.',
+    closeFailed: 'The day was not closed. A difference needs a note.',
   },
   hi: {
     collectTitle: 'नकद लें {amount}',
@@ -84,6 +88,10 @@ export const cashMessages = {
     saveFailed: 'जमा दर्ज नहीं हो सकी। रकम जाँचकर फिर कोशिश करें।',
     reference: 'संदर्भ {ref}',
     orderNumbers: 'बाकी: {numbers}',
+    close: 'दिन बंद करें',
+    closeNote: 'नकद क्यों नहीं मिल रही',
+    closed: 'यह दिन बंद हो गया।',
+    closeFailed: 'दिन बंद नहीं हुआ। फर्क होने पर नोट लिखें।',
   },
 } as const;
 

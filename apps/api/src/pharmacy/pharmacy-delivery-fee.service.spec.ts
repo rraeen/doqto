@@ -135,7 +135,7 @@ describe('PharmacyDeliveryFeeService and cart fee by distance (PH-100)', () => {
     const d = await fees.get();
     expect(d.slabs).toHaveLength(1);
     expect(d.updatedAt).toBeNull();
-    const saved = await fees.set(admin, { slabs: SLABS });
+    const saved = await fees.set(admin, { slabs: SLABS, reason: 'City rate change' });
     expect(saved.slabs).toEqual(SLABS);
     expect(saved.updatedBy).toBe('Admin');
     expect(saved.updatedAt).not.toBeNull();
@@ -146,6 +146,28 @@ describe('PharmacyDeliveryFeeService and cart fee by distance (PH-100)', () => {
       after: { slabs: SLABS },
     });
     expect(await fees.fromFeePaise()).toBe(2000);
+  });
+
+  it('refuses a fee change without a reason and leaves an order fee as it was (FN-03)', async () => {
+    const orders = conn.collection('pharmacyOrders');
+    await orders.insertOne({
+      number: 'PH-KEEP',
+      bill: { deliveryFeePaise: 3000 },
+      phone: '+919876543210',
+      address: { line1: '12 Lake Road' },
+    });
+    await expect(fees.set(admin, { slabs: SLABS })).rejects.toMatchObject({ status: 400 });
+    await expect(fees.set(admin, { slabs: SLABS, reason: 'no' })).rejects.toMatchObject({
+      status: 400,
+    });
+    await fees.set(admin, { slabs: [{ upToKm: 8, feePaise: 9000 }], reason: 'City rate change' });
+    expect(await orders.findOne({ number: 'PH-KEEP' })).toMatchObject({
+      bill: { deliveryFeePaise: 3000 },
+    });
+    expect(audits.at(-1)).toMatchObject({
+      before: { slabs: expect.any(Array) },
+      after: { reason: 'City rate change', slabs: [{ upToKm: 8, feePaise: 9000 }] },
+    });
   });
 
   it('refuses invalid slabs and saves nothing', async () => {
@@ -164,7 +186,7 @@ describe('PharmacyDeliveryFeeService and cart fee by distance (PH-100)', () => {
   });
 
   it('quotes by straight-line distance, with the unknown and too-far cases', async () => {
-    await fees.set(admin, { slabs: SLABS });
+    await fees.set(admin, { slabs: SLABS, reason: 'City rate change' });
     expect(await fees.quote({ location: SHOP_PIN as never }, { location: at(0.01) })).toMatchObject(
       {
         fee: { feePaise: 2000, distanceKnown: true },
@@ -201,7 +223,7 @@ describe('PharmacyDeliveryFeeService and cart fee by distance (PH-100)', () => {
   });
 
   it('cart: the fee follows the address distance, never the shop fee or the client', async () => {
-    await fees.set(admin, { slabs: SLABS });
+    await fees.set(admin, { slabs: SLABS, reason: 'City rate change' });
     await seedCart();
     // Without an address: the first slab ("from"), and no delivery block.
     let c = await cart.get(me, {}, NOW);
@@ -222,7 +244,7 @@ describe('PharmacyDeliveryFeeService and cart fee by distance (PH-100)', () => {
   });
 
   it('cart: free-above still waives it; unknown location uses the first slab; too far blocks', async () => {
-    await fees.set(admin, { slabs: SLABS });
+    await fees.set(admin, { slabs: SLABS, reason: 'City rate change' });
     await seedCart(4000);
     addressLocation = at(0.037);
     let c = await cart.get(me, { addressId: addr }, NOW);
@@ -240,7 +262,7 @@ describe('PharmacyDeliveryFeeService and cart fee by distance (PH-100)', () => {
   });
 
   it('shop pages show the first slab as the fee ("from"), not the shop fee', async () => {
-    await fees.set(admin, { slabs: SLABS });
+    await fees.set(admin, { slabs: SLABS, reason: 'City rate change' });
     await seedCart();
     const pub = new PharmacyPublicService(shops, products, categories, fees);
     expect((await pub.one('fee-shop')).deliveryFeePaise).toBe(2000);

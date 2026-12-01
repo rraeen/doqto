@@ -65,10 +65,11 @@ export function PharmacyDeliveryDetail({
   const cash = useCashText();
   const now = useNow(nowOverride);
   const queryClient = useQueryClient();
-  const key = [...pharmacyDeliveryKey, 'one', orderId];
+  const [shown, setShown] = useState({ phone: false, address: false });
+  const key = [...pharmacyDeliveryKey, 'one', orderId, shown];
   const q = useQuery({
     queryKey: key,
-    queryFn: () => client.get(orderId),
+    queryFn: () => client.get(orderId, shown),
     refetchInterval: pollMs,
   });
   const [message, setMessage] = useState<{ ok: boolean; text: string }>();
@@ -312,13 +313,35 @@ export function PharmacyDeliveryDetail({
                   .join(', ')
               : t('pharmacyDelivery.pickupOrder')}
           </p>
-          <a
-            href={`tel:${o.patientPhone}`}
-            aria-label={t('pharmacyDelivery.callLabel', { phone: o.patientPhone })}
-            className="inline-flex min-h-11 items-center text-sm font-semibold text-brand-700 hover:underline"
-          >
-            {o.patientPhone}
-          </a>
+          {o.address?.line1 === '***' && (
+            <Button
+              type="button"
+              className={BUTTON}
+              onClick={() => setShown((s) => ({ ...s, address: true }))}
+            >
+              {t('pharmacyDelivery.showAddress')}
+            </Button>
+          )}
+          {o.patientPhone.includes('*') ? (
+            <>
+              <p className="text-sm text-ink">{o.patientPhone}</p>
+              <Button
+                type="button"
+                className={BUTTON}
+                onClick={() => setShown((s) => ({ ...s, phone: true }))}
+              >
+                {t('pharmacyDelivery.showPhone')}
+              </Button>
+            </>
+          ) : (
+            <a
+              href={`tel:${o.patientPhone}`}
+              aria-label={t('pharmacyDelivery.callLabel', { phone: o.patientPhone })}
+              className="inline-flex min-h-11 items-center text-sm font-semibold text-brand-700 hover:underline"
+            >
+              {o.patientPhone}
+            </a>
+          )}
           <p className="mt-1 text-xs text-ink-muted">
             {t('pharmacyDelivery.note')}: {o.note ?? t('pharmacyDelivery.noNote')}
           </p>
@@ -368,6 +391,19 @@ export function PharmacyDeliveryDetail({
               {h.note && (
                 <span className="block text-xs text-ink-muted">
                   {t('pharmacyDelivery.reasonShown', { reason: h.note })}
+                </span>
+              )}
+              {h.status === 'delivered' && o.deliveredTo && (
+                <span className="block text-xs text-ink-muted">
+                  {t('pharmacyDelivery.handoverTitle')}:{' '}
+                  {[
+                    o.deliveredTo.receivedBy,
+                    o.deliveredTo.relation &&
+                      t(`pharmacyDelivery.relation_${o.deliveredTo.relation}` as Key),
+                    o.deliveredTo.note,
+                  ]
+                    .filter(Boolean)
+                    .join(' · ')}
                 </span>
               )}
             </li>

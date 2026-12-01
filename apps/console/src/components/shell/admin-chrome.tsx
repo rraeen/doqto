@@ -10,8 +10,8 @@ import { usePathname, useRouter } from 'next/navigation';
 import { useEffect, useMemo, type ReactNode } from 'react';
 import { useT } from '@/i18n/admin';
 import { loginPath, servicesPath } from '@/lib/app-config';
-import { environmentTag, groups, productName, tone } from '@/lib/admin-config';
-import { getMe, logout, meKey } from '@/lib/auth';
+import { areaForPath, canOpenArea, environmentTag, groups, productName, tone } from '@/lib/admin-config';
+import { getMe, isPlatformTeam, logout, meKey, needsAuthenticatorSetup } from '@/lib/auth';
 import { LanguageSwitch } from './language-switch';
 
 /**
@@ -26,27 +26,44 @@ export function AdminChrome({ children }: { children: ReactNode }) {
   const queryClient = useQueryClient();
   const me = useQuery({ queryKey: meKey, queryFn: getMe, staleTime: 60_000, retry: false });
   const signedOut = me.isError && isApiError(me.error) && me.error.status === 401;
-  const isAdmin = me.data?.platformRole === 'admin';
+  const isAdmin = me.data ? isPlatformTeam(me.data) : false;
+  const needsTotp = me.data ? needsAuthenticatorSetup(me.data) : false;
+  const onSetup = pathname === '/admin/authenticator';
   useEffect(() => {
     if (signedOut) router.replace(loginPath);
     else if (me.data && !isAdmin) router.replace(servicesPath);
-  }, [signedOut, me.data, isAdmin, router]);
+    else if (needsTotp && !onSetup) router.replace('/admin/authenticator');
+  }, [signedOut, me.data, isAdmin, needsTotp, onSetup, router]);
   async function signOut() {
     await logout().catch(() => undefined);
     queryClient.removeQueries({ queryKey: meKey });
     router.replace(loginPath);
   }
+  const roles = [
+    ...(me.data?.platformRole ? [me.data.platformRole] : []),
+    ...(me.data?.platformRoles ?? []),
+  ];
+  const area = areaForPath(pathname);
+  const allowed = Boolean(isAdmin && (onSetup || (area && canOpenArea(area, roles))));
   const nav = useMemo<NavGroup[]>(
     () =>
-      groups.map((g) => ({
-        label: t(g.labelKey as Parameters<typeof t>[0]),
-        items: g.items.map((i) => ({
-          href: i.href,
-          label: t(('nav.' + i.key) as Parameters<typeof t>[0]),
-          icon: i.icon,
-        })),
-      })),
-    [t],
+      isAdmin
+        ? groups.flatMap((g) => {
+            const items = g.items.filter((item) => canOpenArea(item, roles));
+            if (items.length === 0) return [];
+            return [
+              {
+                label: t(g.labelKey as Parameters<typeof t>[0]),
+                items: items.map((i) => ({
+                  href: i.href,
+                  label: t(('nav.' + i.key) as Parameters<typeof t>[0]),
+                  icon: i.icon,
+                })),
+              },
+            ];
+          })
+        : [],
+    [isAdmin, roles, t],
   );
   return (
     <AppShell
@@ -72,11 +89,21 @@ export function AdminChrome({ children }: { children: ReactNode }) {
         </div>
       }
     >
-      {isAdmin ? (
-        children
-      ) : (
+      {me.isPending || !me.data ? (
         <p role="status" className="p-6 text-sm text-ink-muted">
           {me.isError && !signedOut ? t('common.somethingWrong') : t('common.loading')}
+        </p>
+      ) : needsTotp && !onSetup ? (
+        <p role="status" className="p-6 text-sm text-ink-muted">
+          {t('common.loading')}
+        </p>
+      ) : allowed ? (
+        children
+      ) : isAdmin ? (
+        <p className="p-6 text-sm text-ink">{t('common.notAllowed')}</p>
+      ) : (
+        <p role="status" className="p-6 text-sm text-ink-muted">
+          {t('common.loading')}
         </p>
       )}
     </AppShell>

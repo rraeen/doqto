@@ -1,4 +1,4 @@
-import { OtpVerifyResponseSchema, type OtpVerifyResponse } from '@doqto/shared';
+import { FULL_REFUND_HOURS, OtpVerifyResponseSchema, type OtpVerifyResponse } from '@doqto/shared';
 import { type INestApplication } from '@nestjs/common';
 import request from 'supertest';
 
@@ -30,6 +30,18 @@ export async function login(app: INestApplication, phone = nextPhone()): Promise
   const body = OtpVerifyResponseSchema.parse(res.body) as Session;
   body.auth = `Bearer ${body.accessToken}`;
   return body;
+}
+
+/**
+ * First slot still outside the full-refund and reschedule cut-off, plus an hour of slack.
+ * Tomorrow's first online slot is 00:00 IST, so a suite running after 22:00 would otherwise
+ * book a confirmed visit that the rules correctly refuse to refund or move.
+ */
+export function slotOutsideCutoff<T extends { start: string }>(slots: readonly T[]): T {
+  const earliest = Date.now() + (FULL_REFUND_HOURS + 1) * 3_600_000;
+  const slot = slots.find((s) => Date.parse(s.start) >= earliest);
+  if (!slot) throw new Error('expected a free slot at least 3 hours ahead');
+  return slot;
 }
 
 /** Minimal valid files for upload tests (magic bytes are checked by the storage provider). */

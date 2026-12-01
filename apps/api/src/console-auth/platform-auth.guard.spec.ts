@@ -2,7 +2,7 @@ import { Reflector } from '@nestjs/core';
 import { Types } from 'mongoose';
 import { PlatformAuthGuard, type PlatformUser } from './platform-auth.guard';
 import { PlatformMeController } from './platform-me.controller';
-import { AnyPlatformRole, RequirePlatformPermission } from './platform-permission';
+import { AllowWithoutTotp, AnyPlatformRole, RequirePlatformPermission } from './platform-permission';
 
 class Routes {
   plain() {}
@@ -14,6 +14,9 @@ class Routes {
   orders() {}
   @AnyPlatformRole()
   any() {}
+  @AnyPlatformRole()
+  @AllowWithoutTotp()
+  setup() {}
 }
 
 const id = new Types.ObjectId().toString();
@@ -43,7 +46,12 @@ function setup(account: Record<string, unknown> | null, verify: 'ok' | 'fail' = 
   return { run };
 }
 
-const acct = (extra: Record<string, unknown>) => ({ name: 'Ann', status: 'active', ...extra });
+const acct = (extra: Record<string, unknown>) => ({
+  name: 'Ann',
+  status: 'active',
+  totpConfirmedAt: new Date(),
+  ...extra,
+});
 
 describe('PlatformAuthGuard', () => {
   it('legacy admin passes an undecorated route with all permissions', async () => {
@@ -93,6 +101,14 @@ describe('PlatformAuthGuard', () => {
     expect((await run('any')).ok).toBe(true);
   });
 
+  it('a role change is visible on the next guard check (TM-03)', async () => {
+    const account: Record<string, unknown> = acct({ platformRoles: ['verifier'] });
+    const { run } = setup(account);
+    await expect(run('plain')).rejects.toMatchObject({ status: 403 });
+    account.platformRoles = ['super_admin'];
+    expect((await run('plain')).ok).toBe(true);
+  });
+
   it('403s an account with no roles, even on AnyPlatformRole', async () => {
     const { run } = setup(acct({}));
     await expect(run('any')).rejects.toMatchObject({ status: 403 });
@@ -100,6 +116,11 @@ describe('PlatformAuthGuard', () => {
 
   it('401s an inactive account', async () => {
     const { run } = setup(acct({ status: 'disabled', platformRole: 'admin' }));
+    await expect(run('plain')).rejects.toMatchObject({ status: 401 });
+  });
+
+  it('401s a suspended account on the next check (TM-04)', async () => {
+    const { run } = setup(acct({ status: 'suspended', platformRole: 'admin' }));
     await expect(run('plain')).rejects.toMatchObject({ status: 401 });
   });
 
@@ -115,6 +136,57 @@ describe('PlatformAuthGuard', () => {
 
   it('401s an invalid token', async () => {
     const { run } = setup(acct({ platformRole: 'admin' }), 'fail');
+    await expect(run('plain')).rejects.toMatchObject({ status: 401 });
+  });
+
+  it('401s a session idle for 31 minutes and allows 29 (SC-03)', async () => {
+    const idle = acct({
+      platformRole: 'admin',
+      lastPlatformRequestAt: new Date(Date.now() - 31 * 60_000),
+    }) as Record<string, unknown>;
+    const { run } = setup(idle);
+    await expect(run('plain')).rejects.toMatchObject({
+      status: 401,
+      message: 'Your session has expired.',
+    });
+    idle.lastPlatformRequestAt = new Date(Date.now() - 29 * 60_000);
+    expect((await run('plain')).ok).toBe(true);
+  });
+
+  it('uses the idle setting when one is stored (SC-03)', async () => {
+    const idle = acct({
+      platformRoles: ['finance'],
+      lastPlatformRequestAt: new Date(Date.now() - 11 * 60_000),
+    });
+    const jwt = { verifyAsync: jest.fn(async () => ({ sub: id })) };
+    const accounts = { findById: jest.fn(() => ({ exec: async () => idle })) };
+    const config = { findOne: () => ({ exec: async () => ({ key: 'admin_security', idleMinutes: 10 }) }) };
+    const guard = new PlatformAuthGuard(jwt as never, new Reflector(), accounts as never, config as never);
+    const req: { headers: Record<string, string> } = { headers: { authorization: 'Bearer t' } };
+    const ctx = {
+      switchToHttp: () => ({ getRequest: () => req }),
+      getHandler: () => Routes.prototype.plain,
+      getClass: () => Routes,
+    };
+    await expect(guard.canActivate(ctx as never)).rejects.toMatchObject({ status: 401 });
+  });
+
+  it('blocks super admin and finance until the authenticator is confirmed (SC-01)', async () => {
+    const { run } = setup(acct({ platformRoles: ['super_admin'], totpConfirmedAt: undefined }));
+    await expect(run('plain')).rejects.toMatchObject({
+      status: 403,
+      message: 'Set up your authenticator to continue.',
+    });
+    expect((await run('setup')).ok).toBe(true);
+    const finance = setup(acct({ platformRoles: ['finance'], totpConfirmedAt: undefined }));
+    await expect(finance.run('any')).rejects.toMatchObject({
+      status: 403,
+      message: 'Set up your authenticator to continue.',
+    });
+  });
+
+  it('still signs a disabled person out on the next request (SC-03)', async () => {
+    const { run } = setup(acct({ status: 'suspended', platformRole: 'admin' }));
     await expect(run('plain')).rejects.toMatchObject({ status: 401 });
   });
 });

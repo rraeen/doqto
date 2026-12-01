@@ -120,6 +120,18 @@ describe('landingForAccount', () => {
       landingForAccount({ platformRole: null, mustChangePassword: true, workspaces: [] }),
     ).toBe('/change-password');
   });
+
+  it('sends any team role to the admin area (TM-01)', () => {
+    expect(
+      landingForAccount({ platformRole: null, platformRoles: ['verifier'], workspaces: [] }),
+    ).toBe('/admin');
+  });
+
+  it('sends an account with no team role to their services (TM-01)', () => {
+    expect(landingForAccount({ platformRole: null, platformRoles: [], workspaces: [] })).toBe(
+      '/services',
+    );
+  });
 });
 
 describe('sign-in by username', () => {

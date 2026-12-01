@@ -63,6 +63,9 @@ describe('pharmacy checkout', () => {
         cutoffTime: null,
       },
       pickupEnabled: true,
+      // The schema default is on. This shop opts out, so the cash request below stays a 400 and
+      // does not take stock or use up the idempotency key.
+      codEnabled: false,
       commissionPercent: 10,
       isOpen: true,
       isListed: true,

@@ -1,6 +1,7 @@
 import { type INestApplication, RequestMethod } from '@nestjs/common';
 import { METHOD_METADATA, PATH_METADATA } from '@nestjs/common/constants';
 import { ModulesContainer, Reflector } from '@nestjs/core';
+import request from 'supertest';
 import { IS_PUBLIC_KEY } from '../src/common/http/public';
 import { createTestApp } from './app';
 
@@ -26,11 +27,41 @@ const PUBLIC_ROUTES = [
   'GET /console/auth/me',
   'GET /console/workspaces',
   'POST /console/applications',
+  // Demo-only seed; still behind the console guard.
+  'POST /console/dev/seed-services',
   // The Doqto team's review of applications: its own guard (console token plus the admin role).
   'GET /platform/applications',
   'GET /platform/applications/:id',
   'POST /platform/applications/:id/decision',
+  'DELETE /platform/applications/:id',
+  // Reports, team, and zones use the platform guard, not the patient access token.
+  // Invite preview and accept are for someone who has no session yet.
+  'GET /platform/reports/totals',
+  'GET /platform/reports/zones',
+  'GET /platform/team',
+  'POST /platform/team/:id/disable',
+  'PUT /platform/team/:id',
+  'POST /platform/team/invites',
+  'POST /platform/team/invites/:id',
+  'DELETE /platform/team/invites/:id',
+  'GET /platform/team/invites/preview',
+  'POST /platform/team/invites/accept',
+  'POST /platform/team/:id/totp/reset',
+  // Authenticator setup is allowed before the code is confirmed. The rest of platform
+  // security still requires a platform token and its permission.
+  'POST /platform/me/totp/setup',
+  'POST /platform/me/totp/confirm',
+  'GET /platform/audit/views',
+  'GET /platform/security-settings',
+  'PUT /platform/security-settings',
+  'GET /platform/zones',
+  'GET /platform/zones/unassigned',
+  'PUT /platform/zones/shops/:unitId',
+  'POST /platform/zones',
+  'PUT /platform/zones/:id',
+  'DELETE /platform/zones/:id',
   'GET /console/workspaces/:id',
+  'DELETE /console/workspaces/:id',
   'POST /console/auth/change-password',
   'GET /console/workspaces/:unitId/staff',
   'POST /console/workspaces/:unitId/staff',
@@ -92,6 +123,89 @@ const PUBLIC_ROUTES = [
   'GET /doctors/:id/status',
   'GET /doctors/:id/reviews',
   'GET /transparency',
+  // Shop and platform pharmacy routes use the console or platform guard.
+  // The public catalogue is open, the same way the doctor directory is.
+  'POST /console/workspaces/:unitId/pharmacy/shop/dev/seed-stock',
+  'GET /console/workspaces/:unitId/pharmacy/shop',
+  'PUT /console/workspaces/:unitId/pharmacy/shop',
+  'PUT /console/workspaces/:unitId/pharmacy/shop/open',
+  'GET /console/workspaces/:unitId/pharmacy/categories',
+  'POST /console/workspaces/:unitId/pharmacy/categories',
+  'PUT /console/workspaces/:unitId/pharmacy/categories/order',
+  'PATCH /console/workspaces/:unitId/pharmacy/categories/:categoryId',
+  'DELETE /console/workspaces/:unitId/pharmacy/categories/:categoryId',
+  'GET /console/workspaces/:unitId/pharmacy/products/import/template',
+  'POST /console/workspaces/:unitId/pharmacy/products/import',
+  'GET /console/workspaces/:unitId/pharmacy/products',
+  'POST /console/workspaces/:unitId/pharmacy/products',
+  'GET /console/workspaces/:unitId/pharmacy/products/:productId',
+  'PATCH /console/workspaces/:unitId/pharmacy/products/:productId',
+  'DELETE /console/workspaces/:unitId/pharmacy/products/:productId',
+  'POST /console/workspaces/:unitId/pharmacy/products/:productId/images',
+  'DELETE /console/workspaces/:unitId/pharmacy/products/:productId/images/:index',
+  'POST /console/workspaces/:unitId/pharmacy/products/:productId/stock',
+  'GET /console/workspaces/:unitId/pharmacy/products/:productId/stock-movements',
+  'GET /pharmacies',
+  'GET /pharmacies/:slug',
+  'GET /pharmacies/:slug/products',
+  'GET /pharmacy-products/:id',
+  'GET /platform/pharmacy-delivery-fees',
+  'PUT /platform/pharmacy-delivery-fees',
+  'GET /console/workspaces/:unitId/pharmacy/revenue',
+  'GET /console/workspaces/:unitId/pharmacy/orders',
+  'GET /console/workspaces/:unitId/pharmacy/orders/:orderId',
+  'POST /console/workspaces/:unitId/pharmacy/orders/:orderId/accept',
+  'POST /console/workspaces/:unitId/pharmacy/orders/:orderId/reject',
+  'POST /console/workspaces/:unitId/pharmacy/orders/:orderId/pack',
+  'POST /console/workspaces/:unitId/pharmacy/orders/:orderId/dispatch',
+  'POST /console/workspaces/:unitId/pharmacy/orders/:orderId/ready',
+  'POST /console/workspaces/:unitId/pharmacy/orders/:orderId/picked-up',
+  'POST /console/workspaces/:unitId/pharmacy/orders/:orderId/cancel',
+  'GET /console/workspaces/:unitId/pharmacy/alerts',
+  'GET /platform/pharmacy-settlements',
+  'GET /platform/pharmacy-settlements/export',
+  'POST /platform/pharmacy-settlements/generate',
+  'POST /platform/pharmacy-settlements/generate-all',
+  'GET /platform/pharmacy-settlements/:id',
+  'POST /platform/pharmacy-settlements/:id/pay',
+  'GET /console/workspaces/:unitId/pharmacy/settlements',
+  'GET /console/workspaces/:unitId/pharmacy/settlements/:id',
+  'GET /console/workspaces/:unitId/pharmacy/settlements/:id/export',
+  'GET /console/workspaces/:unitId/pharmacy/orders/:orderId/invoice',
+  'GET /console/workspaces/:unitId/pharmacy/gst-export',
+  'GET /platform/pharmacy-orders',
+  'GET /platform/pharmacy-orders/queue',
+  'GET /platform/pharmacy-orders/riders',
+  'GET /platform/pharmacy-orders/mine',
+  'GET /platform/pharmacy-orders/my-day',
+  'GET /platform/pharmacy-orders/dispatch-settings',
+  'POST /platform/pharmacy-orders/dispatch-settings',
+  'POST /platform/pharmacy-orders/assignments',
+  'POST /platform/pharmacy-orders/assignments/release',
+  'POST /platform/pharmacy-orders/claim',
+  'GET /platform/pharmacy-orders/:id',
+  'POST /platform/pharmacy-orders/:id/out-for-delivery',
+  'POST /platform/pharmacy-orders/:id/deliver',
+  'POST /platform/pharmacy-orders/:id/unlock-otp',
+  'POST /platform/pharmacy-orders/:id/cod-refund',
+  'POST /platform/pharmacy-orders/:id/fail',
+  'POST /platform/pharmacy-orders/:id/cancel',
+  'GET /platform/pharmacy-cash',
+  'POST /platform/pharmacy-cash/deposits',
+  'POST /platform/pharmacy-cash/close',
+  'POST /console/workspaces/:unitId/pharmacy/orders/:orderId/unavailable',
+  'GET /platform/pharmacy-disputes',
+  'GET /platform/pharmacy-disputes/:id',
+  'POST /platform/pharmacy-disputes/:id/resolve',
+  'GET /platform/pharmacies',
+  'GET /platform/pharmacies/:unitId',
+  'GET /platform/pharmacies/:unitId/products',
+  'POST /platform/pharmacies/:unitId/products/:productId/hide',
+  'DELETE /platform/pharmacies/:unitId/products/:productId/hide',
+  'GET /platform/pharmacies/:unitId/commission-history',
+  'PUT /platform/pharmacies/:unitId/commission',
+  'POST /platform/pharmacies/:unitId/suspend',
+  'POST /platform/pharmacies/:unitId/reinstate',
   'POST /webhooks/payments',
   'POST /webhooks/razorpay',
   // Meta WhatsApp: GET answers the verify-token handshake, POST checks the HMAC signature.
@@ -136,6 +250,14 @@ describe('public route allowlist', () => {
     app = await createTestApp();
   });
   afterAll(() => app.close());
+
+  it('lets an invitee set a name and password without a session', async () => {
+    const res = await request(app.getHttpServer())
+      .post('/api/v1/platform/team/invites/accept')
+      .send({ token: 'a'.repeat(32), name: 'Asha Rao', password: 'Correct1horse' });
+    expect(res.status).toBe(404);
+    expect(res.body.error.code).toBe('NOT_FOUND');
+  });
 
   it('only the allowlisted routes skip the auth guard', () => {
     const routes = listRoutes(app);

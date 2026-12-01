@@ -38,7 +38,18 @@ export function PharmacyCashScreen({
   });
   const [open, setOpen] = useState<string>();
   const [note, setNote] = useState<'saved' | 'failed' | null>(null);
+  const [closeNote, setCloseNote] = useState('');
+  const [closeError, setCloseError] = useState<string>();
   const qc = useQueryClient();
+  const closeDay = useMutation({
+    mutationFn: () => client.close(date, closeNote.trim() || undefined),
+    onSuccess: async () => {
+      setCloseError(undefined);
+      setNote('saved');
+      await qc.invalidateQueries({ queryKey: pharmacyCashKey });
+    },
+    onError: () => setCloseError(t('closeFailed')),
+  });
 
   return (
     <>
@@ -136,6 +147,26 @@ export function PharmacyCashScreen({
           </div>
         </Panel>
       )}
+      {q.data && !q.data.closed && (
+        <div className="mt-4 max-w-md space-y-2">
+          {q.data.totals.outstandingPaise > 0 && (
+            <Field label={t('closeNote')}>
+              {({ id }) => (
+                <Input id={id} value={closeNote} onChange={(e) => setCloseNote(e.target.value)} />
+              )}
+            </Field>
+          )}
+          <Button className="min-h-11" disabled={closeDay.isPending} onClick={() => closeDay.mutate()}>
+            {t('close')}
+          </Button>
+          {closeError && (
+            <p role="alert" className="text-sm text-danger">
+              {closeError}
+            </p>
+          )}
+        </div>
+      )}
+      {q.data?.closed && <p className="mt-4 text-sm text-ink">{t('closed')}</p>}
     </>
   );
 }

@@ -5,6 +5,7 @@
  */
 import { z } from 'zod';
 import { IsoDateTimeSchema, ObjectIdSchema, PHONE_E164_IN_REGEX } from './common';
+import { PLATFORM_ROLES } from './platform-roles';
 
 /**
  * What a person registers as. It decides their workspace and the profile form they fill in.
@@ -122,6 +123,8 @@ export const ConsoleLoginRequestSchema = z
   .object({
     identifier: LoginIdentifierSchema,
     password: z.string().min(1).max(PASSWORD_MAX_LENGTH),
+    /** Authenticator or recovery code. Required for super admin and finance once one is set up. */
+    totp: z.string().trim().min(6).max(32).optional(),
   })
   .strict();
 export type ConsoleLoginRequest = z.infer<typeof ConsoleLoginRequestSchema>;
@@ -238,6 +241,13 @@ export const ConsoleAccountSchema = z.object({
   status: z.enum(ACCOUNT_STATUSES),
   /** `admin` for a member of the Doqto team: the console shows the admin area for them. */
   platformRole: z.enum(['admin']).nullable(),
+  /** Team roles. Empty for a provider. The legacy `platformRole` of `admin` is also `super_admin`. */
+  platformRoles: z.array(z.enum(PLATFORM_ROLES)).default([]),
+  /**
+   * False when this person must finish authenticator setup before the admin tools open.
+   * Missing means true, so older responses do not force setup.
+   */
+  totpEnabled: z.boolean().default(true),
   /** The services this account applied for. One approved service goes straight to its dashboard. */
   workspaces: z.array(WorkspaceSchema),
 });

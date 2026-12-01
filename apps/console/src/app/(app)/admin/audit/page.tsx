@@ -1,5 +1,5 @@
-import { PlannedScreen } from '@/components/admin/admin-planned-screen';
+import { ViewLog } from '@/components/admin/view-log';
 
 export default function Page() {
-  return <PlannedScreen area="audit" />;
+  return <ViewLog />;
 }

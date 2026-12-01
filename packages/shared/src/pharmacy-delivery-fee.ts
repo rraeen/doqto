@@ -37,9 +37,12 @@ export const PharmacyDeliveryFeeSlabsSchema = z
     }
   });
 
-/** `PUT /platform/pharmacy-delivery-fees` (admin only). Replaces the whole list. */
+/** `PUT /platform/pharmacy-delivery-fees` (admin only). Replaces the whole list. A reason is required. */
 export const SetPharmacyDeliveryFeesRequestSchema = z
-  .object({ slabs: PharmacyDeliveryFeeSlabsSchema })
+  .object({
+    slabs: PharmacyDeliveryFeeSlabsSchema,
+    reason: z.string().trim().min(5).max(300),
+  })
   .strict();
 export type SetPharmacyDeliveryFeesRequest = z.infer<typeof SetPharmacyDeliveryFeesRequestSchema>;
 

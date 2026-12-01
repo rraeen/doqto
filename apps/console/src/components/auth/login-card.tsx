@@ -34,6 +34,8 @@ export function LoginCard() {
   const queryClient = useQueryClient();
   const [identifier, setIdentifier] = useState('');
   const [password, setPassword] = useState('');
+  const [totp, setTotp] = useState('');
+  const [needTotp, setNeedTotp] = useState(false);
   const [errors, setErrors] = useState<{ identifier?: string; form?: string }>({});
   const [busy, setBusy] = useState(false);
   const [confirm, setConfirm] = useState<{
@@ -55,11 +57,14 @@ export function LoginCard() {
     setErrors({});
     setBusy(true);
     try {
-      const session = await login(normalized, password);
+      const session = await login(normalized, password, needTotp ? totp : undefined);
       queryClient.setQueryData(meKey, session.account);
       router.replace(landingForAccount(session.account));
     } catch (err) {
-      if (isApiError(err, 'CONTACT_NOT_VERIFIED')) {
+      if (isApiError(err, 'TOTP_REQUIRED')) {
+        setNeedTotp(true);
+        setErrors({ form: t('authError.totpRequired') });
+      } else if (isApiError(err, 'CONTACT_NOT_VERIFIED')) {
         // The password was right but the phone or email was never confirmed: send a code now.
         try {
           const sent = await resendCode(normalized);
@@ -128,6 +133,19 @@ export function LoginCard() {
             />
           )}
         </Field>
+        {needTotp && (
+          <Field label={t('login.totp')}>
+            {({ id }) => (
+              <Input
+                id={id}
+                inputMode="text"
+                autoComplete="one-time-code"
+                value={totp}
+                onChange={(e) => setTotp(e.target.value)}
+              />
+            )}
+          </Field>
+        )}
         {errors.form && (
           <p role="alert" className="text-sm text-danger">
             {errors.form}

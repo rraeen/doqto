@@ -11,7 +11,7 @@ import { apiRequest } from '../api';
 /** The platform delivery fee by distance (PH-100, admin). Real and mock both implement it. */
 export interface PharmacyDeliveryFeesClient {
   get(): Promise<PharmacyDeliveryFees>;
-  save(slabs: PharmacyDeliveryFeeSlab[]): Promise<PharmacyDeliveryFees>;
+  save(slabs: PharmacyDeliveryFeeSlab[], reason: string): Promise<PharmacyDeliveryFees>;
 }
 
 export const pharmacyDeliveryFeesKey = ['console', 'admin', 'pharmacy-delivery-fees'] as const;
@@ -19,10 +19,10 @@ export const pharmacyDeliveryFeesKey = ['console', 'admin', 'pharmacy-delivery-f
 export const realPharmacyDeliveryFeesClient: PharmacyDeliveryFeesClient = {
   get: () =>
     apiRequest(ENDPOINTS.platform.pharmacyDeliveryFees, { schema: PharmacyDeliveryFeesSchema }),
-  save: (slabs) =>
+  save: (slabs, reason) =>
     apiRequest(ENDPOINTS.platform.pharmacyDeliveryFees, {
       method: 'PUT',
-      body: { slabs },
+      body: { slabs, reason },
       schema: PharmacyDeliveryFeesSchema,
     }),
 };
@@ -43,9 +43,9 @@ export function createMockPharmacyDeliveryFeesClient(
       await wait();
       return structuredClone(state);
     },
-    async save(slabs) {
+    async save(slabs, reason) {
       await wait();
-      const parsed = SetPharmacyDeliveryFeesRequestSchema.parse({ slabs });
+      const parsed = SetPharmacyDeliveryFeesRequestSchema.parse({ slabs, reason });
       state = {
         slabs: parsed.slabs,
         updatedAt: new Date().toISOString(),

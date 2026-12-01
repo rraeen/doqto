@@ -120,10 +120,10 @@ export const resendCode = (identifier: string): Promise<CodeSentResponse> =>
     noRefresh: true,
   });
 
-export const login = (identifier: string, password: string): Promise<ConsoleSession> =>
+export const login = (identifier: string, password: string, totp?: string): Promise<ConsoleSession> =>
   apiRequest(paths.login, {
     method: 'POST',
-    body: { identifier, password },
+    body: { identifier, password, ...(totp ? { totp } : {}) },
     schema: ConsoleSessionSchema,
     noRefresh: true,
   });
@@ -485,14 +485,37 @@ export const deleteWorkspace = (id: string): Promise<unknown> =>
 export const getWorkspace = (id: string): Promise<WorkspaceDetail> =>
   apiRequest(ENDPOINTS.consoleWorkspace(id), { schema: WorkspaceDetailSchema });
 
+/** A legacy admin flag, or any of the eight team roles, opens the admin area. */
+export function isPlatformTeam(account: {
+  platformRole: 'admin' | null;
+  platformRoles?: readonly string[];
+}): boolean {
+  return account.platformRole === 'admin' || (account.platformRoles?.length ?? 0) > 0;
+}
+
+/** Super admin and finance stay on setup until an authenticator code has been confirmed. */
+export function needsAuthenticatorSetup(account: {
+  platformRole: 'admin' | null;
+  platformRoles?: readonly string[];
+  totpEnabled?: boolean;
+}): boolean {
+  const roles = account.platformRoles ?? [];
+  const needs =
+    account.platformRole === 'admin' || roles.includes('super_admin') || roles.includes('finance');
+  return needs && account.totpEnabled === false;
+}
+
 /** Where to go after signing in: the admin area for the Doqto team, otherwise by services. */
 export function landingForAccount(account: {
   platformRole: 'admin' | null;
+  platformRoles?: readonly string[];
   mustChangePassword?: boolean;
+  totpEnabled?: boolean;
   workspaces: readonly Workspace[];
 }): string {
   if (account.mustChangePassword) return changePasswordPath;
-  return account.platformRole === 'admin' ? adminPath : landingFor(account.workspaces);
+  if (needsAuthenticatorSetup(account)) return '/admin/authenticator';
+  return isPlatformTeam(account) ? adminPath : landingFor(account.workspaces);
 }
 
 /**
@@ -517,6 +540,7 @@ export function authErrorKey(
   | 'authError.otpExpired'
   | 'authError.otpLocked'
   | 'authError.suspended'
+  | 'authError.totpRequired'
   | 'authError.network'
   | 'authError.generic' {
   if (isNetworkError(err)) return 'authError.network';
@@ -542,6 +566,8 @@ export function authErrorKey(
       return 'authError.otpLocked';
     case 'ACCOUNT_SUSPENDED':
       return 'authError.suspended';
+    case 'TOTP_REQUIRED':
+      return 'authError.totpRequired';
     default:
       return 'authError.generic';
   }

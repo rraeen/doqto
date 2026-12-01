@@ -35,6 +35,7 @@ export function PharmacyAdminControls({
   const [percent, setPercent] = useState('');
   const [note, setNote] = useState('');
   const [percentError, setPercentError] = useState<string>();
+  const [noteError, setNoteError] = useState<string>();
   const [reason, setReason] = useState('');
   const [reasonError, setReasonError] = useState<string>();
   const history = useQuery({
@@ -43,8 +44,8 @@ export function PharmacyAdminControls({
   });
   const refresh = () => queryClient.invalidateQueries({ queryKey: [...pharmacyAdminKey] });
   const setCommission = useMutation({
-    mutationFn: (v: { percent: number; note?: string }) =>
-      client.setCommission(unitId, v.percent, v.note),
+    mutationFn: (v: { percent: number; reason: string }) =>
+      client.setCommission(unitId, v.percent, v.reason),
     onSuccess: async () => {
       setPercent('');
       setNote('');
@@ -71,8 +72,12 @@ export function PharmacyAdminControls({
       setPercentError(t('pharmacyControls.percentInvalid'));
       return;
     }
-    setPercentError(undefined);
-    setCommission.mutate({ percent: parsed.data, ...(note.trim() ? { note: note.trim() } : {}) });
+    if (note.trim().length < 5) {
+      setNoteError(t('pharmacyControls.reasonShort'));
+      return;
+    }
+    setNoteError(undefined);
+    setCommission.mutate({ percent: parsed.data, reason: note.trim() });
   }
   function submitSuspend() {
     if (reason.trim().length < PHARMACY_SUSPEND_REASON_MIN) {
@@ -110,11 +115,12 @@ export function PharmacyAdminControls({
               />
             )}
           </Field>
-          <Field label={t('pharmacyControls.note')}>
-            {({ id, describedBy }) => (
+          <Field label={t('pharmacyControls.note')} error={noteError}>
+            {({ id, describedBy, invalid }) => (
               <Input
                 id={id}
                 aria-describedby={describedBy}
+                aria-invalid={invalid}
                 maxLength={PHARMACY_COMMISSION_NOTE_MAX}
                 value={note}
                 onChange={(e) => setNote(e.target.value)}

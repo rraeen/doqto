@@ -169,12 +169,9 @@ export class MockPharmacyAdmin {
   async setCommission(
     unitId: string,
     percent: number,
-    note?: string,
+    reason: string,
   ): Promise<PharmacyCommissionHistory> {
-    const parsed = SetPharmacyCommissionRequestSchema.safeParse({
-      percent,
-      ...(note ? { note } : {}),
-    });
+    const parsed = SetPharmacyCommissionRequestSchema.safeParse({ percent, reason });
     if (!parsed.success) {
       throw new ApiError(400, 'VALIDATION_FAILED', 'Some fields are invalid', {
         issues: [{ path: 'percent', message: 'Use 0 to 100, at most 2 decimals' }],
@@ -192,7 +189,7 @@ export class MockPharmacyAdmin {
           previousPercent: previous,
           at: new Date().toISOString(),
           changedByName: 'You',
-          note: parsed.data.note ?? null,
+          note: parsed.data.reason,
         },
         ...items,
       ]);

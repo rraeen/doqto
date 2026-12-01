@@ -1,22 +1,29 @@
 import {
   PAGE_LIMIT_DEFAULT,
+  RejectReviewRequestSchema,
   reviewerDisplayName,
   type AdminReviewFilter,
   type AdminReviewItem,
   type AdminReviewList,
   type RejectReviewRequest,
 } from '@doqto/shared';
-import { HttpStatus, Injectable } from '@nestjs/common';
+import { HttpStatus, Injectable, Optional } from '@nestjs/common';
 import { InjectModel } from '@nestjs/mongoose';
 import { isValidObjectId, Model, Types } from 'mongoose';
 import { AuditService } from '../audit/audit.service';
 import { AppException } from '../common/http/app-exception';
 import { decodeOffset, encodeOffset } from '../common/http/offset-cursor';
+import { zodCheck } from '../common/http/zod-check';
 import { Doctor } from '../doctors/doctor.schema';
 import { Review, ReviewDocument } from '../reviews/review.schema';
 import { ReviewsService } from '../reviews/reviews.service';
 import { User } from '../users/user.schema';
 import type { PlatformUser } from './platform-auth.guard';
+import { matchesArea, unrestricted } from './platform-scope';
+import { PlatformScopeService } from './platform-scope.service';
+
+const cityRx = (city: string): RegExp =>
+  new RegExp(`^${city.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}$`, 'i');
 
 /**
  * The Doqto team decides which reviews go public. Every review waits here; the fraud score is
@@ -30,20 +37,36 @@ export class PlatformReviewsService {
     @InjectModel(User.name) private readonly users: Model<User>,
     private readonly reviewsService: ReviewsService,
     private readonly audit: AuditService,
+    @Optional() private readonly scope?: PlatformScopeService,
   ) {}
 
   /** Waiting reviews (default), or published reviews that someone reported; riskiest first. */
-  async list(q: {
-    state?: AdminReviewFilter;
-    cursor?: string;
-    limit?: number;
-  }): Promise<AdminReviewList> {
+  async list(
+    q: {
+      state?: AdminReviewFilter;
+      cursor?: string;
+      limit?: number;
+    },
+    viewer?: PlatformUser,
+  ): Promise<AdminReviewList> {
     const limit = q.limit ?? PAGE_LIMIT_DEFAULT;
     const offset = decodeOffset(q.cursor);
-    const filter =
+    const filter: Record<string, unknown> =
       q.state === 'reported'
         ? { state: 'published' as const, 'reports.0': { $exists: true } }
         : { state: 'held_for_review' as const };
+    if (!unrestricted(viewer)) {
+      // No scope service means no known areas: a limited person sees nothing, never everything.
+      const areas = this.scope ? await this.scope.areas(viewer) : [];
+      const cities = [...new Set(areas.map((a) => a.city.trim()).filter(Boolean))];
+      if (cities.length === 0) return { items: [], nextCursor: null };
+      const doctors = await this.doctors
+        .find({ city: { $in: cities.map(cityRx) } })
+        .select('_id')
+        .lean()
+        .exec();
+      filter.doctorId = { $in: doctors.map((d) => d._id) };
+    }
     const rows = await this.reviews
       .find(filter)
       .sort({ 'fraud.score': -1, submittedAt: 1, _id: 1 })
@@ -58,6 +81,7 @@ export class PlatformReviewsService {
   }
 
   async approve(admin: PlatformUser, id: string, now = new Date()): Promise<AdminReviewItem> {
+    await this.assertVisible(admin, id);
     const r = await this.decide(id, ['held_for_review'], {
       $set: { state: 'published', publishAt: now },
       $unset: { rejection: 1 },
@@ -81,13 +105,15 @@ export class PlatformReviewsService {
     body: RejectReviewRequest,
     now = new Date(),
   ): Promise<AdminReviewItem> {
+    const checked = zodCheck(RejectReviewRequestSchema, body);
+    await this.assertVisible(admin, id);
     const r = await this.decide(id, ['held_for_review', 'published'], {
       $set: {
         state: 'hidden',
         countsInSummary: false,
         rejection: {
-          reason: body.reason,
-          ...(body.note?.trim() ? { note: body.note.trim() } : {}),
+          reason: checked.reason,
+          ...(checked.note ? { note: checked.note } : {}),
           by: admin.id,
           at: now,
         },
@@ -99,9 +125,21 @@ export class PlatformReviewsService {
       action: 'review.reject',
       entity: 'review',
       entityId: r._id,
-      after: { state: 'hidden', reason: body.reason },
+      after: { state: 'hidden', reason: checked.reason },
     });
     return this.one(r);
+  }
+
+  /** Out of scope is the same 404 as a missing review, and the review is not changed. */
+  private async assertVisible(admin: PlatformUser, id: string): Promise<void> {
+    if (unrestricted(admin)) return;
+    if (!isValidObjectId(id)) return;
+    const row = await this.reviews.findById(id).select('doctorId').exec();
+    if (!row) return;
+    const areas = this.scope ? await this.scope.areas(admin) : [];
+    const doctor = await this.doctors.findById(row.doctorId).select('city').lean().exec();
+    if (!matchesArea(admin, { city: doctor?.city ?? null }, areas))
+      throw AppException.notFound('Review not found');
   }
 
   /** Applies the change only while the review is still in one of `from`, so a double click is a 409. */

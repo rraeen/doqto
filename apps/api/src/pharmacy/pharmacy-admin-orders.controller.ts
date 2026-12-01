@@ -1,4 +1,13 @@
-import type { PharmacyAdminOrder, PharmacyAdminOrderPage } from '@doqto/shared';
+import type {
+  DispatchSettings,
+  PharmacyAdminOrder,
+  PharmacyAdminOrderPage,
+  PharmacyAssignmentBatch,
+  PharmacyMyDay,
+  PharmacyMyDeliveries,
+  PharmacyRiderList,
+  PharmacyZoneQueue,
+} from '@doqto/shared';
 import {
   Body,
   Controller,
@@ -17,7 +26,9 @@ import {
   PlatformAuthGuard,
   type PlatformUser,
 } from '../console-auth/platform-auth.guard';
+import { RequirePlatformPermission } from '../console-auth/platform-permission';
 import { PharmacyAdminOrdersService } from './pharmacy-admin-orders.service';
+import { PharmacyDispatchService } from './pharmacy-dispatch.service';
 import { PharmacyEnabledGuard } from './pharmacy-enabled.guard';
 
 /**
@@ -29,25 +40,118 @@ import { PharmacyEnabledGuard } from './pharmacy-enabled.guard';
 @UseGuards(PharmacyEnabledGuard, PlatformAuthGuard)
 @Controller('platform/pharmacy-orders')
 export class PharmacyAdminOrdersController {
-  constructor(private readonly orders: PharmacyAdminOrdersService) {}
+  constructor(
+    private readonly orders: PharmacyAdminOrdersService,
+    private readonly dispatch: PharmacyDispatchService,
+  ) {}
 
   @Get()
+  @RequirePlatformPermission('orders.read')
   @ApiOkResponse({
     description:
       'PharmacyAdminOrderPage with total. Query: status (dispatched = the delivery queue, oldest first), q (order number or phone), cursor, limit.',
   })
-  list(@Query() query: unknown): Promise<PharmacyAdminOrderPage> {
-    return this.orders.list(query);
+  list(
+    @CurrentPlatformUser() user: PlatformUser,
+    @Query() query: unknown,
+  ): Promise<PharmacyAdminOrderPage> {
+    return this.orders.list(query, user);
+  }
+
+  @Get('queue')
+  @RequirePlatformPermission('orders.assign')
+  @ApiOkResponse({
+    description:
+      'PharmacyZoneQueue. Dispatched orders in the caller’s zones, oldest first. No phone or order id. overdue is age over 30 minutes.',
+  })
+  zoneQueue(@CurrentPlatformUser() user: PlatformUser): Promise<PharmacyZoneQueue> {
+    return this.orders.zoneQueue(user);
+  }
+
+  @Get('riders')
+  @RequirePlatformPermission('orders.assign')
+  riders(
+    @CurrentPlatformUser() user: PlatformUser,
+    @Query() query: unknown,
+  ): Promise<PharmacyRiderList> {
+    return this.dispatch.riders(query, user);
+  }
+
+  @Get('mine')
+  @RequirePlatformPermission('orders.deliver')
+  mine(@CurrentPlatformUser() user: PlatformUser): Promise<PharmacyMyDeliveries> {
+    return this.dispatch.mine(user);
+  }
+
+  @Get('my-day')
+  @RequirePlatformPermission('orders.deliver')
+  myDay(@CurrentPlatformUser() user: PlatformUser): Promise<PharmacyMyDay> {
+    return this.dispatch.myDay(user);
+  }
+
+  @Get('dispatch-settings')
+  @RequirePlatformPermission('settings.manage')
+  dispatchSettings(): Promise<DispatchSettings> {
+    return this.dispatch.settings();
+  }
+
+  @Post('dispatch-settings')
+  @HttpCode(HttpStatus.OK)
+  @RequirePlatformPermission('settings.manage')
+  saveDispatchSettings(
+    @CurrentPlatformUser() admin: PlatformUser,
+    @Body() body: unknown,
+  ): Promise<DispatchSettings> {
+    return this.dispatch.saveSettings(admin, body);
+  }
+
+  @Post('assignments')
+  @HttpCode(HttpStatus.OK)
+  @RequirePlatformPermission('orders.assign')
+  assign(
+    @CurrentPlatformUser() admin: PlatformUser,
+    @Body() body: unknown,
+  ): Promise<PharmacyAssignmentBatch> {
+    return this.dispatch.assign(admin, body);
+  }
+
+  @Post('assignments/release')
+  @HttpCode(HttpStatus.OK)
+  @RequirePlatformPermission('orders.assign')
+  release(
+    @CurrentPlatformUser() admin: PlatformUser,
+    @Body() body: unknown,
+  ): Promise<PharmacyAssignmentBatch> {
+    return this.dispatch.release(admin, body);
+  }
+
+  @Post('claim')
+  @HttpCode(HttpStatus.OK)
+  @RequirePlatformPermission('orders.deliver')
+  claim(
+    @CurrentPlatformUser() rider: PlatformUser,
+    @Body() body: unknown,
+  ): Promise<PharmacyAssignmentBatch> {
+    return this.dispatch.claim(rider, body);
   }
 
   @Get(':id')
-  @ApiOkResponse({ description: 'PharmacyAdminOrder (never the delivery OTP).' })
-  one(@Param('id') id: string): Promise<PharmacyAdminOrder> {
-    return this.orders.one(id);
+  @RequirePlatformPermission('orders.read')
+  @ApiOkResponse({
+    description:
+      'PharmacyAdminOrder (never the delivery OTP). Phone and street are masked until ?reveal=phone or ?reveal=address, and only when the caller may see that field. A successful reveal is logged.',
+  })
+  one(
+    @CurrentPlatformUser() user: PlatformUser,
+    @Param('id') id: string,
+    @Query() query: unknown,
+  ): Promise<PharmacyAdminOrder> {
+    return this.orders.one(id, user, query);
   }
 
   @Post(':id/out-for-delivery')
   @HttpCode(HttpStatus.OK)
+  @RequirePlatformPermission('orders.deliver')
   @ApiOkResponse({
     description: 'PharmacyAdminOrder (out_for_delivery). 409 when it is not dispatched.',
   })
@@ -60,6 +164,7 @@ export class PharmacyAdminOrdersController {
 
   @Post(':id/deliver')
   @HttpCode(HttpStatus.OK)
+  @RequirePlatformPermission('orders.deliver')
   @ApiOkResponse({
     description:
       'PharmacyAdminOrder (delivered). Body DeliverPharmacyOrderRequest. 400 OTP_INVALID (details.attemptsLeft) or OTP_LOCKED after 5 wrong codes; 409 when it is not out for delivery (a repeat too).',
@@ -74,6 +179,7 @@ export class PharmacyAdminOrdersController {
 
   @Post(':id/unlock-otp')
   @HttpCode(HttpStatus.OK)
+  @RequirePlatformPermission('orders.cancel')
   @ApiOkResponse({
     description:
       'PharmacyAdminOrder with the wrong-code counter reset. Body PharmacyReasonRequest; audit-logged.',
@@ -88,6 +194,7 @@ export class PharmacyAdminOrdersController {
 
   @Post(':id/cod-refund')
   @HttpCode(HttpStatus.OK)
+  @RequirePlatformPermission('orders.cancel')
   @ApiOkResponse({
     description:
       'PharmacyAdminOrder with a manual refund of collected cash. Body CodRefundPharmacyOrderRequest; capped at the cash collected; audit-logged.',
@@ -100,8 +207,20 @@ export class PharmacyAdminOrdersController {
     return this.orders.codRefund(admin, id, body);
   }
 
+  @Post(':id/fail')
+  @HttpCode(HttpStatus.OK)
+  @RequirePlatformPermission('orders.deliver')
+  fail(
+    @CurrentPlatformUser() rider: PlatformUser,
+    @Param('id') id: string,
+    @Body() body: unknown,
+  ): Promise<PharmacyAssignmentBatch> {
+    return this.dispatch.fail(rider, id, body);
+  }
+
   @Post(':id/cancel')
   @HttpCode(HttpStatus.OK)
+  @RequirePlatformPermission('orders.cancel')
   @ApiOkResponse({
     description:
       'PharmacyAdminOrder (cancelled). Body PharmacyReasonRequest. Stock returns and a paid order is refunded; audit-logged.',

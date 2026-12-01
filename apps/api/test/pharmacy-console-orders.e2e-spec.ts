@@ -52,7 +52,10 @@ describe('pharmacy orders in the console', () => {
     if (admin) {
       await db
         .collection('accounts')
-        .updateOne({ email: identifier }, { $set: { platformRole: 'admin' } });
+        .updateOne(
+          { email: identifier },
+          { $set: { platformRole: 'admin', totpConfirmedAt: new Date() } },
+        );
     }
     const res = await post('console/auth/login', { identifier, password: PASSWORD }).expect(200);
     return cookieJar(res);

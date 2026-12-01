@@ -28,6 +28,8 @@ import {
 } from '@/lib/api/pharmacy-disputes';
 import { formatRupees } from '@/lib/api/pharmacy-orders-logic';
 
+const DAY_MS = 24 * 60 * 60 * 1000;
+
 type Tab = PharmacyDisputeStatus | 'all';
 const TABS: Tab[] = ['open', ...PHARMACY_DISPUTE_STATUSES.filter((s) => s !== 'open'), 'all'];
 type Outcome = (typeof PHARMACY_DISPUTE_OUTCOMES)[number];
@@ -40,9 +42,17 @@ export function rupeesToPaise(v: string): number | null {
 }
 
 /** The disputes support works (PH-64): open ones first, oldest first, by status. */
-export function PharmacyDisputeQueue({ client }: { client?: PharmacyDisputesClient }) {
+export function PharmacyDisputeQueue({
+  client,
+  now = new Date(),
+}: {
+  client?: PharmacyDisputesClient;
+  /** Clock for the “older than 24 hours” mark. Tests pass a fixed time. */
+  now?: Date;
+}) {
   const t = useT();
   const api = client ?? getPharmacyDisputesClient();
+  const waitingLong = (openedAt: string) => now.getTime() - Date.parse(openedAt) > DAY_MS;
   const [tab, setTab] = useState<Tab>('open');
   const list = useQuery({
     queryKey: [...pharmacyDisputesKey, 'list', tab],
@@ -89,7 +99,13 @@ export function PharmacyDisputeQueue({ client }: { client?: PharmacyDisputesClie
         <Panel>
           <ul className="divide-y divide-line">
             {list.data.items.map((d) => (
-              <li key={d.id} className="flex flex-wrap items-center gap-3 p-4">
+              <li
+                key={d.id}
+                className={cn(
+                  'flex flex-wrap items-center gap-3 p-4',
+                  waitingLong(d.openedAt) && 'border-l-4 border-danger',
+                )}
+              >
                 <Link
                   href={`${basePath}/pharmacy-disputes/${d.id}`}
                   className="font-semibold text-brand-700 hover:underline"
@@ -101,6 +117,11 @@ export function PharmacyDisputeQueue({ client }: { client?: PharmacyDisputesClie
                 <StatusChip tone={d.status === 'open' ? 'warning' : 'neutral'}>
                   {t(`pharmacyDisputes.status.${d.status}`)}
                 </StatusChip>
+                {waitingLong(d.openedAt) && (
+                  <span className="text-xs font-semibold text-danger">
+                    {t('pharmacyDisputes.aged')}
+                  </span>
+                )}
                 <span className="ml-auto text-xs text-ink-muted">
                   {new Date(d.openedAt).toLocaleDateString('en-IN')}
                 </span>

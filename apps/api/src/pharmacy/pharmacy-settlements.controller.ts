@@ -32,6 +32,7 @@ import {
   PlatformAuthGuard,
   type PlatformUser,
 } from '../console-auth/platform-auth.guard';
+import { RequirePlatformPermission } from '../console-auth/platform-permission';
 import { PharmacyEnabledGuard } from './pharmacy-enabled.guard';
 import { PharmacySettlementsService } from './pharmacy-settlements.service';
 
@@ -48,14 +49,18 @@ function sendCsv(res: Response, file: { csv: string; filename: string }): string
 @ApiTags('platform-pharmacy-settlements')
 @Public()
 @UseGuards(PharmacyEnabledGuard, PlatformAuthGuard)
+@RequirePlatformPermission('settlements.manage')
 @Controller('platform/pharmacy-settlements')
 export class PharmacyAdminSettlementsController {
   constructor(private readonly settlements: PharmacySettlementsService) {}
 
   @Get()
   @ApiOkResponse({ description: 'AdminPharmacySettlementList.' })
-  list(@Query() query: unknown): Promise<AdminPharmacySettlementList> {
-    return this.settlements.adminList(query);
+  list(
+    @CurrentPlatformUser() user: PlatformUser,
+    @Query() query: unknown,
+  ): Promise<AdminPharmacySettlementList> {
+    return this.settlements.adminList(query, user);
   }
 
   // Fixed paths come before `:id`.
@@ -63,10 +68,11 @@ export class PharmacyAdminSettlementsController {
   @Throttle({ default: { limit: 10, ttl: 60_000 } })
   @ApiOkResponse({ description: 'text/csv payout file (default: pending statements).' })
   async export(
+    @CurrentPlatformUser() user: PlatformUser,
     @Query() query: unknown,
     @Res({ passthrough: true }) res: Response,
   ): Promise<string> {
-    return sendCsv(res, await this.settlements.adminCsv(query));
+    return sendCsv(res, await this.settlements.adminCsv(query, user));
   }
 
   @Post('generate')
@@ -91,8 +97,11 @@ export class PharmacyAdminSettlementsController {
 
   @Get(':id')
   @ApiOkResponse({ description: 'AdminPharmacySettlementDetail (with lines).' })
-  one(@Param('id') id: string): Promise<AdminPharmacySettlementDetail> {
-    return this.settlements.adminOne(id);
+  one(
+    @CurrentPlatformUser() user: PlatformUser,
+    @Param('id') id: string,
+  ): Promise<AdminPharmacySettlementDetail> {
+    return this.settlements.adminOne(id, user);
   }
 
   @Post(':id/pay')

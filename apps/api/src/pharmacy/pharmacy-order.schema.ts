@@ -192,6 +192,22 @@ export class PharmacyOrder {
   /** The Doqto staff member who took it out for delivery, and when it was delivered (PH-50). */
   @Prop({ type: Types.ObjectId, ref: 'Account', default: null })
   deliveryStaffId: Types.ObjectId | null;
+  /** The delivery person who owns this order until it is delivered or released (DP-01). */
+  @Prop({ type: Types.ObjectId, ref: 'Account', default: null })
+  assigneeAccountId: Types.ObjectId | null;
+  @Prop({ type: String, default: null }) assigneeName: string | null;
+  @Prop({ type: Date, default: null }) assignedAt: Date | null;
+  @Prop({ type: [Object], default: [] })
+  assignmentHistory: {
+    action: 'assigned' | 'reassigned' | 'released' | 'claimed';
+    accountId: string | null;
+    name: string;
+    at: Date;
+    byAccountId: string;
+    reason: string | null;
+  }[];
+  /** Set when a delivery could not be completed and the order returned to the queue (DL-07). */
+  @Prop({ type: String, default: null }) deliveryFailReason: string | null;
   @Prop({ type: Date, default: null }) deliveredAt: Date | null;
   /** Who received the order, recorded at delivery (DL-01). */
   @Prop({ type: Object, default: null })

@@ -14,7 +14,7 @@ import {
   type PharmacySettlementList,
   type PharmacySettlementResult,
 } from '@doqto/shared';
-import { HttpStatus, Injectable } from '@nestjs/common';
+import { HttpStatus, Injectable, Optional } from '@nestjs/common';
 import { InjectModel } from '@nestjs/mongoose';
 import { isValidObjectId, Model, Types, type FilterQuery } from 'mongoose';
 import { AuditService } from '../audit/audit.service';
@@ -22,6 +22,8 @@ import { AppException } from '../common/http/app-exception';
 import { decodeOffset, encodeOffset } from '../common/http/offset-cursor';
 import { zodCheck } from '../common/http/zod-check';
 import type { PlatformUser } from '../console-auth/platform-auth.guard';
+import { unrestricted } from '../console-auth/platform-scope';
+import { PlatformScopeService } from '../console-auth/platform-scope.service';
 import { WorkspacesService } from '../console-auth/workspaces.service';
 import { toCsv } from './pharmacy-csv';
 import { istDay, shopCodeOf } from './pharmacy-invoice-math';
@@ -71,12 +73,14 @@ export class PharmacySettlementsService {
     private readonly ledgerService: PharmacyLedgerService,
     private readonly workspaces: WorkspacesService,
     private readonly audit: AuditService,
+    @Optional() private readonly scope?: PlatformScopeService,
   ) {}
 
   // ---- Generating ----------------------------------------------------------------------------
 
   async generate(admin: PlatformUser, raw: unknown): Promise<PharmacySettlementResult> {
     const { unitId, periodTo } = zodCheck(GeneratePharmacySettlementRequestSchema, raw);
+    if (!(await this.allowsUnit(admin, unitId))) throw AppException.notFound('Pharmacy not found');
     const shop = await this.shops
       .findOne({ unitId: new Types.ObjectId(unitId) })
       .lean()
@@ -103,7 +107,10 @@ export class PharmacySettlementsService {
       carriedForward: 0,
       items: [],
     };
-    for (const unitId of unitIds) {
+    // A person limited to some shops only generates (and reads back) those shops' statements.
+    const limited = await this.unitLimit(admin);
+    const mine = limited ? unitIds.filter((u) => limited.some((l) => l.equals(u))) : unitIds;
+    for (const unitId of mine) {
       const shop = await this.shops.findOne({ unitId }, { name: 1 }).lean().exec();
       const r = await this.generateFor(admin, unitId, shop?.name ?? 'Pharmacy', periodTo);
       if (r.status === 'created') out.created += 1;
@@ -262,10 +269,10 @@ export class PharmacySettlementsService {
 
   // ---- Admin reads and payout ----------------------------------------------------------------
 
-  async adminList(raw: unknown): Promise<AdminPharmacySettlementList> {
+  async adminList(raw: unknown, viewer?: PlatformUser): Promise<AdminPharmacySettlementList> {
     const q = zodCheck(AdminPharmacySettlementsQuerySchema, raw);
     const offset = decodeOffset(q.cursor);
-    const filter = this.adminFilter(q);
+    const filter = await this.scopedFilter(q, viewer);
     const [rows, total] = await Promise.all([
       this.statements
         .find(filter)
@@ -285,8 +292,10 @@ export class PharmacySettlementsService {
     };
   }
 
-  async adminOne(id: string): Promise<AdminPharmacySettlementDetail> {
+  async adminOne(id: string, viewer?: PlatformUser): Promise<AdminPharmacySettlementDetail> {
     const row = await this.findSealed(id);
+    if (!(await this.allowsUnit(viewer, row.unitId.toHexString())))
+      throw AppException.notFound('Statement not found');
     const names = await this.shopNames([row.unitId]);
     return {
       ...this.toAdmin(row, names.get(row.unitId.toHexString()) ?? 'Pharmacy'),
@@ -301,6 +310,8 @@ export class PharmacySettlementsService {
   ): Promise<AdminPharmacySettlementDetail> {
     const { reference } = zodCheck(MarkPharmacySettlementPaidRequestSchema, raw);
     const row = await this.findSealed(id);
+    if (!(await this.allowsUnit(admin, row.unitId.toHexString())))
+      throw AppException.notFound('Statement not found');
     if (row.status === 'paid') {
       if (row.reference === reference) return this.adminOne(id);
       throw conflict('This statement was already paid with another reference');
@@ -343,9 +354,9 @@ export class PharmacySettlementsService {
   }
 
   /** The bank file: pending statements unless another status is asked for. */
-  async adminCsv(raw: unknown): Promise<{ csv: string; filename: string }> {
+  async adminCsv(raw: unknown, viewer?: PlatformUser): Promise<{ csv: string; filename: string }> {
     const q = zodCheck(AdminPharmacySettlementsQuerySchema, raw);
-    const filter = this.adminFilter({ ...q, status: q.status ?? 'pending' });
+    const filter = await this.scopedFilter({ ...q, status: q.status ?? 'pending' }, viewer);
     const rows = (await this.statements
       .find(filter)
       .sort({ periodTo: -1, _id: -1 })
@@ -424,6 +435,33 @@ export class PharmacySettlementsService {
   }
 
   // ---- Helpers -------------------------------------------------------------------------------
+
+  private async scopedFilter(
+    q: { status?: string; unitId?: string; from?: string; to?: string },
+    viewer?: PlatformUser,
+  ): Promise<FilterQuery<PharmacySettlementRecord>> {
+    const filter = this.adminFilter(q);
+    const limited = await this.unitLimit(viewer);
+    if (!limited) return filter;
+    if (q.unitId && !limited.some((id) => id.equals(q.unitId!))) return { ...filter, unitId: { $in: [] } };
+    if (!q.unitId) filter.unitId = { $in: limited };
+    return filter;
+  }
+
+  private async unitLimit(viewer?: PlatformUser): Promise<Types.ObjectId[] | null> {
+    if (unrestricted(viewer)) return null;
+    // A limited person with no scope service sees nothing: never fall back to everything.
+    if (!this.scope) return [];
+    const ids = await this.scope.visibleUnitIds(viewer);
+    if (ids === 'all') return null;
+    return ids.filter((id) => isValidObjectId(id)).map((id) => new Types.ObjectId(id));
+  }
+
+  private async allowsUnit(viewer: PlatformUser | undefined, unitId: string): Promise<boolean> {
+    const limited = await this.unitLimit(viewer);
+    if (!limited) return true;
+    return limited.some((id) => id.toHexString() === unitId);
+  }
 
   private adminFilter(q: {
     status?: string;

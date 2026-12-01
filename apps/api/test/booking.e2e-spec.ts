@@ -25,7 +25,7 @@ import { SEED, seedDemo } from '../src/scripts/demo-seed';
 import { ScheduleEntity } from '../src/schedules/schedule.schema';
 import { User } from '../src/users/user.schema';
 import { createTestApp } from './app';
-import { login, nextIp, type Session } from './helpers';
+import { login, nextIp, slotOutsideCutoff, type Session } from './helpers';
 
 const API = '/api/v1';
 const code = (body: unknown) => ApiErrorSchema.parse(body).error.code;
@@ -115,8 +115,9 @@ describe('patient booking: slots, hold, pay, confirm, reschedule, cancel (sprint
   /** Books, pays and has the doctor confirm: a visit code exists afterwards. */
   async function confirmedFor(s: Session, offset = 0) {
     const slots = (await slotsOn(s, tomorrow)).slots;
+    const slot = slotOutsideCutoff(slots.slice(offset));
     const created = CreateAppointmentResponseSchema.parse(
-      (await hold(s, slots[offset]!.start).expect(201)).body,
+      (await hold(s, slot.start).expect(201)).body,
     );
     await http()
       .post(`${API}/payments/demo-pay`)
@@ -127,7 +128,7 @@ describe('patient booking: slots, hold, pay, confirm, reschedule, cancel (sprint
       .post(`${API}/clinic/appointments/${created.appointment.id}/confirm`)
       .set(as(staff))
       .expect(200);
-    return { id: created.appointment.id, slot: slots[offset]! };
+    return { id: created.appointment.id, slot };
   }
 
   describe('slots', () => {

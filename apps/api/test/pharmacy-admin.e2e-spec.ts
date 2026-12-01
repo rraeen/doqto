@@ -52,7 +52,7 @@ describe('pharmacy admin', () => {
     if (admin) {
       await db
         .collection('accounts')
-        .updateOne({ email: identifier }, { $set: { platformRole: 'admin' } });
+        .updateOne({ email: identifier }, { $set: { platformRole: 'admin', totpConfirmedAt: new Date() } });
     }
     const res = await post('console/auth/login', { identifier, password: PASSWORD }).expect(200);
     return { identifier, jar: cookieJar(res) };
@@ -176,7 +176,13 @@ describe('pharmacy admin', () => {
       .send({ slabs: [slabs[1], slabs[0]] })
       .expect(400);
     const saved = PharmacyDeliveryFeesSchema.parse(
-      (await http().put(FEES).set('Cookie', adminJar).send({ slabs }).expect(200)).body,
+      (
+        await http()
+          .put(FEES)
+          .set('Cookie', adminJar)
+          .send({ slabs, reason: 'City rate change' })
+          .expect(200)
+      ).body,
     );
     expect(saved.slabs).toEqual(slabs);
     expect(saved.updatedAt).not.toBeNull();

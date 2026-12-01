@@ -9,6 +9,8 @@ export * from './unit-forms';
 export * from './facilities';
 export * from './affiliations';
 export * from './platform';
+export * from './platform-reports';
+export * from './platform-security';
 export * from './specialties';
 export * from './clinics';
 export * from './status';
@@ -32,6 +34,7 @@ export * from './pharmacy-invoices';
 export * from './pharmacy-revenue';
 export * from './pharmacy-settlements';
 export * from './pharmacy-cash';
+export * from './pharmacy-dispatch';
 export * from './pharmacy-alerts';
 export * from './pharmacy-delivery-fee';
 export * from './zones';
@@ -40,6 +43,7 @@ export * from './profile-change';
 export * from './notifications';
 export * from './endpoints';
 export * from './platform-roles';
+export * from './platform-team';
 
 /** Contract version. Bumped by BE with every contract story (v0 = BE-02). */
 export const CONTRACT_VERSION = '6.40.0';

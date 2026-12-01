@@ -67,13 +67,16 @@ function Editor({
   const [confirming, setConfirming] = useState(false);
   const [tryKm, setTryKm] = useState('');
   const [note, setNote] = useState<'saved' | 'failed' | null>(null);
+  const [reason, setReason] = useState('');
+  const [reasonError, setReasonError] = useState<string>();
 
   const parsed = parseRows(rows);
   const problems = parsed.ok ? [] : parsed.problems;
   const save = useMutation({
     mutationFn: async () => {
       if (!parsed.ok) throw new Error('invalid');
-      return client.save(parsed.slabs);
+      if (reason.trim().length < 5) throw new Error('reason');
+      return client.save(parsed.slabs, reason.trim());
     },
     onSuccess: (data) => {
       setConfirming(false);
@@ -200,9 +203,11 @@ function Editor({
 
       <Panel title={t('tryTitle')}>
         <Field label={t('tryLabel')}>
-          {(p) => (
+          {({ id, describedBy, invalid }) => (
             <Input
-              {...p}
+              id={id}
+              aria-describedby={describedBy}
+              aria-invalid={invalid || undefined}
               inputMode="decimal"
               value={tryKm}
               onChange={(e) => setTryKm(e.target.value)}
@@ -244,8 +249,31 @@ function Editor({
         <Panel title={t('confirmTitle')}>
           <div role="alertdialog" aria-label={t('confirmTitle')}>
             <p className="text-sm text-ink-muted">{t('confirmBody')}</p>
+            <div className="mt-3">
+              <Field label={t('reasonLabel')} error={reasonError}>
+                {({ id, describedBy, invalid }) => (
+                  <Input
+                    id={id}
+                    aria-describedby={describedBy}
+                    aria-invalid={invalid}
+                    value={reason}
+                    onChange={(e) => setReason(e.target.value)}
+                  />
+                )}
+              </Field>
+            </div>
             <div className="mt-3 flex gap-2">
-              <Button disabled={save.isPending} onClick={() => save.mutate()}>
+              <Button
+                disabled={save.isPending}
+                onClick={() => {
+                  if (reason.trim().length < 5) {
+                    setReasonError(t('reasonShort'));
+                    return;
+                  }
+                  setReasonError(undefined);
+                  save.mutate();
+                }}
+              >
                 {t('confirmYes')}
               </Button>
               <Button variant="outline" onClick={() => setConfirming(false)}>

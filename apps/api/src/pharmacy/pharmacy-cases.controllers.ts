@@ -29,6 +29,7 @@ import {
   PlatformAuthGuard,
   type PlatformUser,
 } from '../console-auth/platform-auth.guard';
+import { RequirePlatformPermission } from '../console-auth/platform-permission';
 import { PharmacyEnabledGuard } from './pharmacy-enabled.guard';
 import { PharmacyDisputesService } from './pharmacy-disputes.service';
 import { PharmacyPartialFillService } from './pharmacy-partial-fill.service';
@@ -111,20 +112,27 @@ export class PharmacyShopPartialFillController {
 @ApiTags('platform-pharmacy-disputes')
 @Public()
 @UseGuards(PharmacyEnabledGuard, PlatformAuthGuard)
+@RequirePlatformPermission('disputes.resolve')
 @Controller('platform/pharmacy-disputes')
 export class PharmacyAdminDisputesController {
   constructor(private readonly disputes: PharmacyDisputesService) {}
 
   @Get()
   @ApiOkResponse({ description: 'PharmacyDisputePage. Query: status, cursor, limit.' })
-  list(@Query() query: unknown): Promise<PharmacyDisputePage> {
-    return this.disputes.list(query);
+  list(
+    @CurrentPlatformUser() user: PlatformUser,
+    @Query() query: unknown,
+  ): Promise<PharmacyDisputePage> {
+    return this.disputes.list(query, user);
   }
 
   @Get(':id')
   @ApiOkResponse({ description: 'PharmacyDispute.' })
-  one(@Param('id') id: string): Promise<PharmacyDispute> {
-    return this.disputes.one(id);
+  one(
+    @CurrentPlatformUser() user: PlatformUser,
+    @Param('id') id: string,
+  ): Promise<PharmacyDispute> {
+    return this.disputes.one(id, user);
   }
 
   @Post(':id/resolve')

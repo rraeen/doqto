@@ -11,6 +11,8 @@ const zone = {
   pincodes: ['226001', '226002'],
   active: true,
   shopCount: 7,
+  peopleCount: 2,
+  openOrderCount: 3,
   createdAt: '2026-11-01T00:00:00.000Z',
   updatedAt: '2026-11-01T00:00:00.000Z',
 };
@@ -27,6 +29,8 @@ vi.mock('@/i18n/admin', () => ({
 vi.mock('@/lib/admin-api', () => ({
   zonesKey: ['admin', 'zones'],
   listZones: (...a: unknown[]) => listZones(...a),
+  listUnassignedShops: () => Promise.resolve({ items: [] }),
+  unassignedShopsKey: ['admin', 'zones', 'unassigned'],
   createZone: (...a: unknown[]) => createZone(...a),
   updateZone: (...a: unknown[]) => updateZone(...a),
   deleteZone: (...a: unknown[]) => deleteZone(...a),

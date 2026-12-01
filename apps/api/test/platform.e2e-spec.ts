@@ -11,6 +11,7 @@ import { type Connection } from 'mongoose';
 import request from 'supertest';
 import { Types } from 'mongoose';
 import { createTestApp } from './app';
+import { slotOutsideCutoff } from './helpers';
 
 const DEMO_CODE = '123456';
 const PASSWORD = 'Sunrise2026x';
@@ -83,7 +84,7 @@ describe('the admin area of the console: team role and application review', () =
     const { identifier } = await provider('Admin Person');
     await db
       .collection('accounts')
-      .updateOne({ email: identifier }, { $set: { platformRole: 'admin' } });
+      .updateOne({ email: identifier }, { $set: { platformRole: 'admin', totpConfirmedAt: new Date() } });
     const res = await post('console/auth/login', { identifier, password: PASSWORD }).expect(200);
     return { identifier, jar: cookieJar(res), res };
   }
@@ -142,7 +143,7 @@ describe('the admin area of the console: team role and application review', () =
       // Giving it back works straight away too.
       await db
         .collection('accounts')
-        .updateOne({ email: identifier }, { $set: { platformRole: 'admin' } });
+        .updateOne({ email: identifier }, { $set: { platformRole: 'admin', totpConfirmedAt: new Date() } });
       await http().get('/api/v1/platform/applications').set('Cookie', jar).expect(200);
     });
 
@@ -794,7 +795,7 @@ describe('the admin area of the console: team role and application review', () =
         .send({
           doctorId: d.doctorId,
           clinicId: d.clinicId,
-          slotStart: slots.slots[0]!.start,
+          slotStart: slotOutsideCutoff(slots.slots).start,
           patientName,
           patientPhone: phone,
         })
@@ -889,7 +890,7 @@ describe('the admin area of the console: team role and application review', () =
           .set(booked.auth)
           .expect(200)
       ).body as { slots: { start: string }[] };
-      const target = slots.slots[3]!.start;
+      const target = slots.slots[slots.slots.length - 1]!.start;
       const moved = await http()
         .post(`/api/v1/appointments/${booked.id}/reschedule`)
         .set(booked.auth)

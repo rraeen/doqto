@@ -1,4 +1,5 @@
 import {
+  ApplicationDecisionRequestSchema,
   UNIT_STATUSES,
   type ApplicationCounts,
   type ApplicationDecisionRequest,
@@ -8,12 +9,16 @@ import {
   type UnitStatus,
   type WorkspaceType,
 } from '@doqto/shared';
-import { HttpStatus, Injectable } from '@nestjs/common';
+import { HttpStatus, Injectable, Optional } from '@nestjs/common';
 import { InjectModel } from '@nestjs/mongoose';
 import { Model, Types } from 'mongoose';
 import { AuditService } from '../audit/audit.service';
 import { AppException } from '../common/http/app-exception';
+import { zodCheck } from '../common/http/zod-check';
 import { Account } from './account.schema';
+import type { PlatformUser } from './platform-auth.guard';
+import { cityFrom, matchesArea, pinFrom, unrestricted, type ScopedUser } from './platform-scope';
+import { PlatformScopeService } from './platform-scope.service';
 import { Organization, Unit, type UnitDocument } from './organization.schema';
 import { UnitPublishingService } from './unit-publishing.service';
 import { ADMIN_DELETABLE, UnitRemovalService } from './unit-removal.service';
@@ -28,14 +33,19 @@ export class PlatformApplicationsService {
     private readonly removal: UnitRemovalService,
     private readonly audit: AuditService,
     private readonly publishing: UnitPublishingService,
+    @Optional() private readonly scope?: PlatformScopeService,
   ) {}
 
   /** Applications with this status (or all submitted ones), newest submission first. */
-  async list(filter: { status?: UnitStatus; kind?: WorkspaceType }): Promise<ApplicationList> {
+  async list(
+    filter: { status?: UnitStatus; kind?: WorkspaceType },
+    viewer?: PlatformUser,
+  ): Promise<ApplicationList> {
     // A draft was never submitted, so it is not something to review.
     const query: Record<string, unknown> = { status: { $ne: 'draft' } };
     if (filter.status) query.status = filter.status;
     if (filter.kind) query.kind = filter.kind;
+    if (!unrestricted(viewer)) return this.scopedList(query, viewer!);
     const [units, grouped] = await Promise.all([
       this.units.find(query).sort({ submittedAt: -1, createdAt: -1 }).limit(200).exec(),
       this.units.aggregate<{ _id: UnitStatus; n: number }>([
@@ -47,17 +57,20 @@ export class PlatformApplicationsService {
     return { items: await this.summaries(units), counts };
   }
 
-  async detail(unitId: string): Promise<ApplicationDetail> {
+  async detail(unitId: string, viewer?: PlatformUser): Promise<ApplicationDetail> {
     const unit = await this.find(unitId);
+    if (!(await this.allows(viewer, unit))) throw AppException.notFound('Application not found');
     const [summary] = await this.summaries([unit]);
     const org = await this.organizations.findById(unit.organizationId).exec();
-    const siblings = await this.units
+    const siblingRows = await this.units
       .find({
         organizationId: unit.organizationId,
         _id: { $ne: unit._id },
         status: { $ne: 'draft' },
       })
       .exec();
+    const siblings: UnitDocument[] = [];
+    for (const row of siblingRows) if (await this.allows(viewer, row)) siblings.push(row);
     return {
       ...summary!,
       profile: unit.profile ?? {},
@@ -83,16 +96,18 @@ export class PlatformApplicationsService {
     unitId: string,
     input: ApplicationDecisionRequest,
   ): Promise<ApplicationDetail> {
+    const decision = zodCheck(ApplicationDecisionRequestSchema, input);
     const unit = await this.find(unitId);
+    if (!(await this.allows(reviewer, unit))) throw AppException.notFound('Application not found');
     const next: UnitStatus =
-      input.decision === 'approve'
+      decision.decision === 'approve'
         ? 'verified'
-        : input.decision === 'request_changes'
+        : decision.decision === 'request_changes'
           ? 'changes_requested'
           : 'rejected';
-    const note = input.decision === 'approve' ? undefined : input.note;
+    const note = decision.decision === 'approve' ? undefined : decision.note;
     // An application the patient listing cannot be built from is sent back, not approved.
-    if (input.decision === 'approve') this.publishing.assertPublishable(unit);
+    if (decision.decision === 'approve') this.publishing.assertPublishable(unit);
     const set: Record<string, unknown> = {
       status: next,
       reviewedAt: new Date(),
@@ -103,7 +118,7 @@ export class PlatformApplicationsService {
       .findOneAndUpdate(
         {
           _id: unit._id,
-          status: { $in: input.decision === 'approve' ? ['pending'] : ['pending', 'verified'] },
+          status: { $in: decision.decision === 'approve' ? ['pending'] : ['pending', 'verified'] },
         },
         note ? { $set: set } : { $set: set, $unset: { reviewNote: '' } },
         { new: true },
@@ -132,7 +147,7 @@ export class PlatformApplicationsService {
     }
     await this.audit.record({
       actorUserId: reviewer.id,
-      action: `application.${input.decision}`,
+      action: `application.${decision.decision}`,
       entity: 'unit',
       entityId: unit._id,
       before: { status: unit.status },
@@ -147,8 +162,42 @@ export class PlatformApplicationsService {
    */
   async remove(reviewer: { id: string }, unitId: string): Promise<{ deleted: true }> {
     const unit = await this.find(unitId);
+    if (!(await this.allows(reviewer, unit))) throw AppException.notFound('Application not found');
     await this.removal.remove(reviewer, unit, ADMIN_DELETABLE, 'admin');
     return { deleted: true };
+  }
+
+  private async scopedList(
+    query: Record<string, unknown>,
+    viewer: PlatformUser,
+  ): Promise<ApplicationList> {
+    // No scope service means no known areas: a limited person sees nothing, never everything.
+    const areas = this.scope ? await this.scope.areas(viewer) : [];
+    const units = (
+      await this.units.find(query).sort({ submittedAt: -1, createdAt: -1 }).exec()
+    ).filter((u) =>
+      matchesArea(
+        viewer,
+        { unitId: u._id.toHexString(), pincode: pinFrom(u.profile), city: cityFrom(u.profile) },
+        areas,
+      ),
+    );
+    const counts = Object.fromEntries(UNIT_STATUSES.map((s) => [s, 0])) as ApplicationCounts;
+    for (const u of units) if (counts[u.status] !== undefined) counts[u.status] += 1;
+    return { items: await this.summaries(units.slice(0, 200)), counts };
+  }
+
+  private async allows(
+    viewer: ({ id: string } & ScopedUser) | undefined,
+    unit: UnitDocument,
+  ): Promise<boolean> {
+    if (unrestricted(viewer)) return true;
+    const areas = this.scope ? await this.scope.areas(viewer) : [];
+    return matchesArea(
+      viewer,
+      { unitId: unit._id.toHexString(), pincode: pinFrom(unit.profile), city: cityFrom(unit.profile) },
+      areas,
+    );
   }
 
   private async find(unitId: string): Promise<UnitDocument> {

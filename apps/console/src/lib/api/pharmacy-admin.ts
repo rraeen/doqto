@@ -33,7 +33,7 @@ export interface PharmacyAdminClient {
   restore(unitId: string, productId: string): Promise<AdminPharmacyProduct>;
   /** Commission and suspension (PH-64). */
   commissionHistory(unitId: string): Promise<PharmacyCommissionHistory>;
-  setCommission(unitId: string, percent: number, note?: string): Promise<PharmacyCommissionHistory>;
+  setCommission(unitId: string, percent: number, reason: string): Promise<PharmacyCommissionHistory>;
   suspend(unitId: string, reason: string): Promise<AdminPharmacyDetail>;
   reinstate(unitId: string): Promise<AdminPharmacyDetail>;
 }
@@ -73,10 +73,10 @@ export const realPharmacyAdminClient: PharmacyAdminClient = {
     apiRequest(paths.pharmacyCommissionHistory(unitId), {
       schema: PharmacyCommissionHistorySchema,
     }),
-  setCommission: (unitId, percent, note) =>
+  setCommission: (unitId, percent, reason) =>
     apiRequest(paths.pharmacyCommission(unitId), {
       method: 'PUT',
-      body: SetPharmacyCommissionRequestSchema.parse({ percent, ...(note ? { note } : {}) }),
+      body: SetPharmacyCommissionRequestSchema.parse({ percent, reason }),
       schema: PharmacyCommissionHistorySchema,
     }),
   suspend: (unitId, reason) =>

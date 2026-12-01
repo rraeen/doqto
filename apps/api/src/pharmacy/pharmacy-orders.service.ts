@@ -219,6 +219,8 @@ export function toPatientOrder(
     address: (o.address as PharmacyOrderDto['address']) ?? null,
     phone: o.phone,
     deliveryOtp: o.status === 'out_for_delivery' ? openOtp(o.deliveryOtpSealed) : null,
+    deliveryPersonName:
+      o.status === 'out_for_delivery' || o.status === 'delivered' ? (o.deliveredByName ?? null) : null,
     ...patientHandover(o.deliveredTo),
     // A pickup order keeps its pickup code in the same sealed fields as the delivery OTP.
     pickupCode: o.status === 'ready_for_pickup' ? openOtp(o.deliveryOtpSealed) : null,

@@ -49,6 +49,7 @@ const ALLOWED: readonly [PharmacyOrderStatus, PharmacyOrderStatus, PharmacyOrder
   ['dispatched', 'out_for_delivery', 'doqto_delivery'],
   ['dispatched', 'cancelled', 'doqto_delivery'],
   ['out_for_delivery', 'delivered', 'doqto_delivery'],
+  ['out_for_delivery', 'dispatched', 'doqto_delivery'],
   ['out_for_delivery', 'cancelled', 'doqto_delivery'],
   ['ready_for_pickup', 'picked_up', 'shop'],
   ['ready_for_pickup', 'cancelled', 'shop'],
