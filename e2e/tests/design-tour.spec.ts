@@ -30,6 +30,11 @@ const ROUTES: Route[] = [
   { app: 'web', path: '/records', signedIn: true },
   { app: 'web', path: '/labs', signedIn: true },
   { app: 'web', path: '/pharmacy', signedIn: true },
+  { app: 'web', path: '/lab-bookings', signedIn: true },
+  { app: 'web', path: '/pharmacy/cart', signedIn: true },
+  { app: 'web', path: '/pharmacy/orders', signedIn: true },
+  { app: 'web', path: '/pharmacy/addresses', signedIn: true },
+  { app: 'web', path: '/pharmacy/policies', signedIn: true },
   { app: 'web', path: '/profile', signedIn: true },
   { app: 'web', path: '/appointments/new', signedIn: true },
   { app: 'web', path: '/consult', signedIn: true },
@@ -153,3 +158,18 @@ for (const lang of LANGUAGES) {
     await close();
   });
 }
+
+test('a printed page is plain: white paper, no halos, no shadows', async ({ browser }) => {
+  const { page, close } = await open(browser, { app: 'web', signedIn: true }, SIZES[3]!, 'en');
+  await page.goto('/pharmacy/orders', { waitUntil: 'networkidle' });
+  await page.emulateMedia({ media: 'print' });
+  const found = await page.evaluate(() => ({
+    paper: getComputedStyle(document.body).backgroundColor,
+    halo: getComputedStyle(document.body, '::before').display,
+    shadows: [...document.querySelectorAll('main *')].filter(
+      (el) => getComputedStyle(el).boxShadow !== 'none',
+    ).length,
+  }));
+  expect(found).toEqual({ paper: 'rgb(255, 255, 255)', halo: 'none', shadows: 0 });
+  await close();
+});

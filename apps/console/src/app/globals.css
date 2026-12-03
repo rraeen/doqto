@@ -13,3 +13,21 @@
     background: radial-gradient(40rem 28rem at 70% -6rem, #e6dcff 0%, transparent 70%);
   }
 }
+
+/* Printed invoices, summaries, prescriptions and slips: white paper, no background art or effects. */
+@media print {
+  body {
+    background: #fff !important;
+  }
+  body::before {
+    display: none !important;
+  }
+  *,
+  *::before,
+  *::after {
+    box-shadow: none !important;
+    text-shadow: none !important;
+    -webkit-backdrop-filter: none !important;
+    backdrop-filter: none !important;
+  }
+}

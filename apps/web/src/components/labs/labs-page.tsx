@@ -89,7 +89,7 @@ export function LabsPage() {
           ) : compare.data && compare.data.items.length === 0 ? (
             <p className="text-sm text-ink-muted">{t('labs.compareEmpty')}</p>
           ) : (
-            <ul className="divide-y divide-line rounded-3xl border border-line bg-white">
+            <ul className="neu-card divide-y divide-line rounded-3xl">
               {compare.data?.items.map((row) => (
                 <li key={`${row.labId}-${row.testId}`} className="flex flex-wrap items-center justify-between gap-3 px-4 py-3">
                   <div>
