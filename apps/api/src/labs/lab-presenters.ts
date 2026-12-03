@@ -1,8 +1,11 @@
-import type {
-  LabBooking as LabBookingDto,
-  LabCatalogue,
-  LabConsoleBooking,
-  LabTest as LabTestDto,
+import {
+  LAB_PAYMENT_WINDOW_MINUTES,
+  type LabBooking as LabBookingDto,
+  type LabOnlinePayment,
+  type LabRefund,
+  type LabCatalogue,
+  type LabConsoleBooking,
+  type LabTest as LabTestDto,
 } from '@doqto/shared';
 import type {
   LabBookingDocument,
@@ -41,10 +44,57 @@ export function toCatalogue(
   };
 }
 
-/** The booking as the patient sees it. */
+/**
+ * The online payment (LB-35). `checkout` (the gateway order to pay) only for the patient and only
+ * while the booking waits for the payment; `keyId` is the Razorpay public key, `null` in demo.
+ */
+export function toOnlinePayment(
+  b: LabBookingDocument,
+  checkout?: { keyId: string | null },
+): LabOnlinePayment | null {
+  const p = b.onlinePayment;
+  if (!p) return null;
+  const waiting = b.status === 'payment_pending';
+  const createdAt = (b as unknown as { createdAt: Date }).createdAt;
+  return {
+    status: p.status,
+    amountPaise: p.amountPaise,
+    paidAt: p.paidAt ? p.paidAt.toISOString() : null,
+    payBy: waiting
+      ? new Date(createdAt.getTime() + LAB_PAYMENT_WINDOW_MINUTES * 60_000).toISOString()
+      : null,
+    checkout:
+      waiting && checkout
+        ? {
+            provider: p.gateway,
+            orderId: p.gatewayOrderId,
+            amount: p.amountPaise,
+            currency: 'INR',
+            keyId: p.gateway === 'razorpay' ? checkout.keyId : null,
+          }
+        : null,
+    refund: toLabRefund(b),
+  };
+}
+
+/** The refund of the online payment (LB-36), once one is owed. A gateway retry still reads `pending`. */
+export function toLabRefund(b: LabBookingDocument): LabRefund | null {
+  const r = b.onlinePayment?.refunds?.[0];
+  if (!r) return null;
+  return {
+    status: r.status === 'processed' ? 'processed' : 'pending',
+    amountPaise: r.amountPaise,
+    reason: r.reason,
+    requestedAt: r.at.toISOString(),
+    processedAt: r.processedAt ? r.processedAt.toISOString() : null,
+  };
+}
+
+/** The booking as the patient sees it. Pass `checkout` to include the gateway order to pay. */
 export function toLabBooking(
   b: LabBookingDocument,
   lab: Pick<LabDocument, '_id' | 'slug' | 'name' | 'cityLabel'>,
+  checkout?: { keyId: string | null },
 ): LabBookingDto {
   return {
     id: b._id.toHexString(),
@@ -61,8 +111,24 @@ export function toLabBooking(
     collection: { mode: b.mode, date: b.date, window: b.window, address: b.address ?? null },
     note: b.note ?? null,
     rejectReason: b.rejectReason ?? null,
-    history: b.statusHistory.map((h) => ({ status: h.status, at: h.at.toISOString() })),
+    history: b.statusHistory.map((h) => ({
+      status: h.status,
+      at: h.at.toISOString(),
+      ...(h.date ? { date: h.date } : {}),
+      ...(h.window ? { window: h.window } : {}),
+      ...(h.note ? { note: h.note } : {}),
+    })),
     reportReady: Boolean(b.reportKey) && (b.status === 'report_ready' || b.status === 'completed'),
+    payment: b.payment
+      ? {
+          amountPaise: b.payment.amountPaise,
+          mode: b.payment.mode,
+          reason: b.payment.reason ?? null,
+          paidAt: b.payment.paidAt.toISOString(),
+        }
+      : null,
+    paymentMethod: b.paymentMethod ?? 'at_lab',
+    onlinePayment: toOnlinePayment(b, checkout),
     createdAt: (b as unknown as { createdAt: Date }).createdAt.toISOString(),
   };
 }

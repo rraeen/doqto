@@ -49,7 +49,7 @@ export const ProfileChangeSummarySchema = z.object({
   /** The id of the service (unit) the change belongs to. */
   id: ObjectIdSchema,
   /** Which service the change is for: it decides the form the field names come from (6.19.0). */
-  kind: z.enum(['doctor', 'facility']),
+  kind: z.enum(['doctor', 'facility', 'lab']),
   name: z.string(),
   submittedAt: IsoDateTimeSchema,
   changedFields: z.array(z.string()),

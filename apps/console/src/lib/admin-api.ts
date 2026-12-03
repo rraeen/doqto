@@ -20,6 +20,8 @@ import {
   TeamMemberSchema,
   TotpSetupSchema,
   ViewLogListSchema,
+  LabAuditListSchema,
+  LabReportAccessListSchema,
   type TeamDisable,
   type TeamInviteAccept,
   type TeamInviteRequest,
@@ -121,6 +123,16 @@ export const viewLogKey = ['admin', 'view-log'] as const;
 
 export const listViewLog = (query: { accountId?: string; day?: string }) =>
   apiRequest(paths.viewLog, { query, schema: ViewLogListSchema });
+
+export const reportViewsKey = ['admin', 'report-views'] as const;
+
+export const listReportViews = (query: { day?: string }) =>
+  apiRequest(paths.reportViews, { query, schema: LabReportAccessListSchema });
+
+export const labAuditKey = ['admin', 'lab-audit'] as const;
+
+export const listLabAudit = (query: { unitId: string; day?: string }) =>
+  apiRequest(paths.labAudit, { query, schema: LabAuditListSchema });
 
 export const setupTotp = () => apiRequest(paths.totpSetup, { method: 'POST', schema: TotpSetupSchema });
 

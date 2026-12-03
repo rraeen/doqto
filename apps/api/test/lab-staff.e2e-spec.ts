@@ -276,6 +276,7 @@ describe('CON-17 lab staff permissions and the field collector', () => {
       mode: 'lab',
       date: addDays(istDate(), 1),
       window: 'morning',
+      recordsConsent: true,
       ...extra,
     });
     const book = async () => {

@@ -17,6 +17,7 @@ import { Doctor } from '../doctors/doctor.schema';
 import { toClinicView, toListItem } from '../doctors/doctor.mappers';
 import { DoctorSearchService } from '../search/doctor-search.service';
 import { searchTokens, wordStart } from '../search/search-text';
+import { LabsService } from '../labs/labs.service';
 import { Facility, type FacilityDocument } from './facility.schema';
 
 /** Hospitals and clinics a search can reach. Phase 1 cities have tens, not thousands. */
@@ -50,6 +51,7 @@ export class FacilitiesService {
     @InjectModel(Doctor.name) private readonly doctors: Model<Doctor>,
     @InjectModel(AffiliationDoc.name) private readonly affiliations: Model<AffiliationDoc>,
     private readonly doctorSearch: DoctorSearchService,
+    private readonly labs: LabsService,
   ) {}
 
   /** Facilities by city and by what was typed: the name, type, area, street, city, state or PIN. */
@@ -70,9 +72,9 @@ export class FacilitiesService {
     };
   }
 
-  /** One box, two groups: hospitals and clinics, and doctors. */
+  /** One box, three groups: hospitals and clinics, doctors, and labs. */
   async search(p: { q: string; city?: string }): Promise<SearchResponse> {
-    const [facilities, doctors] = await Promise.all([
+    const [facilities, doctors, labs] = await Promise.all([
       this.find(p.city, p.q, SEARCH_GROUP_MAX).then((f) => this.toListItems(f)),
       this.doctorSearch.search({
         q: p.q,
@@ -80,8 +82,9 @@ export class FacilitiesService {
         radiusKm: 25,
         limit: SEARCH_GROUP_MAX,
       }),
+      this.labs.list(p.city, p.q),
     ]);
-    return { facilities, doctors: doctors.items };
+    return { facilities, doctors: doctors.items, labs: labs.items.slice(0, SEARCH_GROUP_MAX) };
   }
 
   async profileBySlug(slug: string): Promise<FacilityProfile> {

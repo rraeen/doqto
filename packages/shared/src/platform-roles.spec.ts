@@ -8,8 +8,8 @@ import {
 } from './platform-roles';
 
 describe('platform roles', () => {
-  it('has 22 permissions and 8 roles', () => {
-    expect(PLATFORM_PERMISSIONS).toHaveLength(22);
+  it('has 23 permissions and 8 roles', () => {
+    expect(PLATFORM_PERMISSIONS).toHaveLength(23);
     expect(PLATFORM_ROLES).toHaveLength(8);
   });
 
@@ -67,7 +67,7 @@ describe('platform roles', () => {
       expect(new Set(perms).size).toBe(perms.length);
     });
     it('legacy admin has everything', () => {
-      expect(platformPermissionsFor(['admin'])).toHaveLength(22);
+      expect(platformPermissionsFor(['admin'])).toHaveLength(23);
     });
     it('unknown roles grant nothing', () => {
       expect(platformPermissionsFor(['nope'])).toEqual([]);

@@ -21,6 +21,8 @@ export const PLATFORM_PERMISSIONS = [
   'profilechanges.decide',
   'providers.read',
   'providers.suspend',
+  /** Hide a lab or one test from the public pages, and show it again (LB-23). */
+  'providers.hide',
   'reviews.moderate',
   'orders.read',
   'orders.assign',
@@ -46,6 +48,7 @@ export const ROLE_PERMISSIONS: Record<PlatformRole, readonly PlatformPermission[
     'profilechanges.decide',
     'providers.read',
     'providers.suspend',
+    'providers.hide',
     'reports.totals',
   ],
   moderator: ['reviews.moderate', 'providers.read', 'reports.totals'],
@@ -58,6 +61,7 @@ export const ROLE_PERMISSIONS: Record<PlatformRole, readonly PlatformPermission[
     'pii.phone',
     'pii.address',
     'providers.read',
+    'providers.hide',
     'reports.totals',
   ],
   finance: [

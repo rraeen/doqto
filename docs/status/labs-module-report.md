@@ -3,9 +3,11 @@
 Date: 2026-11-29. Branch: feature/hospital-clinic-service. Contract version when written: 6.40.0 (`packages/shared/CONTRACT.md`).
 Evidence: code, tests and docs read for this report. No tests or servers were run. Test counts are counts of test blocks in the files, not pass results. Anything not checked is marked "not verified".
 
+> **Update 2026-12-03.** Live story progress is tracked in `docs/plans/labs-completion-plan-and-stories.html`: **15 of 44 Built (~34%)**, **~40%** with Partial at half credit, **10 of 14 Must Built**. This Nov report’s 60% figure is a feature inventory from that date and is no longer the headline.
+
 ## 1. Headline
 
-**Labs is about 60% complete** (the audit says 65%).
+**Labs is about 60% complete** (the audit says 65%). *Superseded for planning by the 3 Dec 2026 story recount above.*
 
 How it was scored: built scope divided by planned scope, rounded to the nearest 5.
 - Built: 24 items (list at the end of section 2), plus half credit for 3 partial items (lab settings, expiry, report in live mode) = 25.5.

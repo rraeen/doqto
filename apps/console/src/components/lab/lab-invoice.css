@@ -1,0 +1,17 @@
+/* Printing the invoice: only the sheet goes on paper, not the app around it (as LB-32). */
+@media print {
+  body:has(#lab-invoice)::before {
+    display: none;
+  }
+  body:has(#lab-invoice) *:not(:has(#lab-invoice), #lab-invoice, #lab-invoice *) {
+    display: none !important;
+  }
+  html:has(#lab-invoice),
+  body:has(#lab-invoice) {
+    background: #fff;
+  }
+  #lab-invoice {
+    border: 0;
+    padding: 0;
+  }
+}

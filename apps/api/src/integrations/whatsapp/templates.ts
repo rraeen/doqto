@@ -331,6 +331,116 @@ export const WHATSAPP_TEMPLATES = {
     },
   },
 
+  lab_request_expired: {
+    bspName: 'doqto_lab_request_expired',
+    category: 'UTILITY',
+    trigger:
+      'A lab booking request nobody answered within 24 hours expires (LB-09). Lab name, booking code and a link only: never a test name or a result.',
+    params: [
+      p('bookingCode', 'K7Q2MX'),
+      p('labName', 'City Diagnostics, Pune', 'सिटी डायग्नोस्टिक्स, पुणे'),
+      p('bookingLink', 'https://doqto.in/lab-bookings/7Kp2Qx'),
+    ],
+    body: {
+      en: 'Your request {{1}} at {{2}} was not answered within 24 hours, so it has expired.\n\nYou can book another time here: {{3}}\n\nDoqto',
+      hi: 'आपका अनुरोध {{1}} ({{2}}) का 24 घंटे में जवाब नहीं मिला, इसलिए यह समाप्त हो गया।\n\nदूसरा समय यहाँ बुक कर सकते हैं: {{3}}\n\nDoqto',
+    },
+  },
+
+  lab_booking_accepted: {
+    bspName: 'doqto_lab_booking_accepted',
+    category: 'UTILITY',
+    trigger: 'A lab accepts a booking request (LB-01). Code, lab name and a link only.',
+    params: [
+      p('bookingCode', 'K7Q2MX'),
+      p('labName', 'City Diagnostics, Pune', 'सिटी डायग्नोस्टिक्स, पुणे'),
+      p('bookingLink', 'https://doqto.in/lab-bookings/7Kp2Qx'),
+    ],
+    body: {
+      en: 'Your request {{1}} at {{2}} is accepted.\n\nSee the time and place here: {{3}}\n\nDoqto',
+      hi: 'आपका अनुरोध {{1}} (लैब {{2}}) स्वीकार हो गया है।\n\nसमय और जगह यहाँ देखें: {{3}}\n\nDoqto',
+    },
+  },
+
+  lab_booking_rejected: {
+    bspName: 'doqto_lab_booking_rejected',
+    category: 'UTILITY',
+    trigger:
+      'A lab declines a booking request (LB-01). The reason stays in the app. Code, lab name and a link only.',
+    params: [
+      p('bookingCode', 'K7Q2MX'),
+      p('labName', 'City Diagnostics, Pune', 'सिटी डायग्नोस्टिक्स, पुणे'),
+      p('bookingLink', 'https://doqto.in/lab-bookings/7Kp2Qx'),
+    ],
+    body: {
+      en: 'Your request {{1}} at {{2}} was not accepted.\n\nSee the details here: {{3}}\n\nDoqto',
+      hi: 'आपका अनुरोध {{1}} (लैब {{2}}) स्वीकार नहीं हुआ।\n\nविवरण यहाँ देखें: {{3}}\n\nDoqto',
+    },
+  },
+
+  lab_sample_collected: {
+    bspName: 'doqto_lab_sample_collected',
+    category: 'UTILITY',
+    trigger: 'A lab marks the sample collected (LB-01). Code, lab name and a link only.',
+    params: [
+      p('bookingCode', 'K7Q2MX'),
+      p('labName', 'City Diagnostics, Pune', 'सिटी डायग्नोस्टिक्स, पुणे'),
+      p('bookingLink', 'https://doqto.in/lab-bookings/7Kp2Qx'),
+    ],
+    body: {
+      en: 'The sample for your request {{1}} at {{2}} has been collected.\n\nFollow it here: {{3}}\n\nDoqto',
+      hi: 'आपके अनुरोध {{1}} का नमूना {{2}} में ले लिया गया है।\n\nयहाँ देखें: {{3}}\n\nDoqto',
+    },
+  },
+
+  lab_report_ready: {
+    bspName: 'doqto_lab_report_ready',
+    category: 'UTILITY',
+    trigger:
+      'A lab uploads a report for the first time (LB-01). The file is not in the message. Code, lab name and a link only.',
+    params: [
+      p('bookingCode', 'K7Q2MX'),
+      p('labName', 'City Diagnostics, Pune', 'सिटी डायग्नोस्टिक्स, पुणे'),
+      p('bookingLink', 'https://doqto.in/lab-bookings/7Kp2Qx'),
+    ],
+    body: {
+      en: 'The report for your request {{1}} at {{2}} is ready.\n\nOpen it in the Doqto app: {{3}}\n\nDoqto',
+      hi: 'आपके अनुरोध {{1}} की रिपोर्ट {{2}} में तैयार है।\n\nDoqto ऐप में खोलें: {{3}}\n\nDoqto',
+    },
+  },
+
+  lab_collection_missed: {
+    bspName: 'doqto_lab_collection_missed',
+    category: 'UTILITY',
+    trigger:
+      'A lab marks a collection as missed (LB-11). Code, lab name and a rebook link only. The reason and the test names stay out of the message.',
+    params: [
+      p('bookingCode', 'K7Q2MX'),
+      p('labName', 'City Diagnostics, Pune', 'सिटी डायग्नोस्टिक्स, पुणे'),
+      p('bookingLink', 'https://doqto.in/labs/city-diagnostics?tests=abc'),
+    ],
+    body: {
+      en: 'We could not collect the sample for request {{1}} at {{2}}.\n\nBook the same lab again here: {{3}}\n\nDoqto',
+      hi: 'अनुरोध {{1}} का सैंपल {{2}} से नहीं लिया जा सका।\n\nवही लैब दोबारा यहाँ बुक करें: {{3}}\n\nDoqto',
+    },
+  },
+
+  lab_report_updated: {
+    bspName: 'doqto_lab_report_updated',
+    category: 'UTILITY',
+    trigger:
+      'A lab replaces a report (LB-12). The patient is told it was updated. The file, the reason and any result stay out of the message.',
+    params: [
+      p('bookingCode', 'K7Q2MX'),
+      p('labName', 'City Diagnostics, Pune', 'सिटी डायग्नोस्टिक्स, पुणे'),
+      p('bookingLink', 'https://doqto.in/lab-bookings/7Kp2Qx'),
+    ],
+    body: {
+      en: 'Your report for request {{1}} at {{2}} was updated.\n\nOpen the new one in the Doqto app: {{3}}\n\nDoqto',
+      hi: 'अनुरोध {{1}} की रिपोर्ट {{2}} में बदल दी गई है।\n\nनई रिपोर्ट Doqto ऐप में खोलें: {{3}}\n\nDoqto',
+    },
+  },
+
   pharmacy_dispute_resolved: {
     bspName: 'doqto_pharmacy_dispute_resolved',
     category: 'UTILITY',

@@ -1,0 +1,22 @@
+{
+  "name": "@doqto/e2e",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Browser journey tests (Playwright) against the whole stack in demo mode",
+  "scripts": {
+    "journey": "node stack.mjs",
+    "typecheck": "tsc -p tsconfig.json --noEmit"
+  },
+  "devDependencies": {
+    "@playwright/test": "^1.61.1",
+    "@types/node": "^22.18.0",
+    "mongodb-memory-server": "^10.2.0",
+    "typescript": "~6.0.3"
+  },
+  "config": {
+    "mongodbMemoryServer": {
+      "version": "8.0.14"
+    }
+  }
+}

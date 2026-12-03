@@ -126,6 +126,7 @@ describe('labs: listing, catalogue, booking requests, collection and reports', (
     mode: 'lab',
     date: tomorrow(),
     window: 'morning',
+    recordsConsent: true,
     ...extra,
   });
 
@@ -330,6 +331,30 @@ describe('labs: listing, catalogue, booking requests, collection and reports', (
     );
     expect(home.collection).toMatchObject({ mode: 'home', address: '5 Park Street, Ballari' });
     await http().post('/api/v1/labs/' + lab.slug + '/bookings').send(bookingBody([lab.cbc.id])).expect(401);
+  });
+
+  it('the lab records what was paid; a different amount needs a reason and the patient sees it', async () => {
+    const lab = await labWithCatalogue('Paid Lab', 'Gadag');
+    const patient = await login(app);
+    const sent = LabBookingSchema.parse(
+      (await request_(patient, lab.slug, bookingBody([lab.cbc.id])).expect(201)).body,
+    );
+    const url = `${base(lab.unitId)}/bookings/${sent.id}`;
+    const pay = (body: object) => http().put(`${url}/payment`).set('Cookie', lab.jar).send(body);
+    // Not before the lab has accepted.
+    await pay({ amountPaise: 35000, mode: 'cash' }).expect(409);
+    await http().post(`${url}/decision`).set('Cookie', lab.jar).send({ decision: 'accept' }).expect(200);
+    await pay({ amountPaise: 30000, mode: 'upi' }).expect(400);
+    const paid = LabConsoleBookingSchema.parse(
+      (await pay({ amountPaise: 30000, mode: 'upi', reason: 'Camp discount' }).expect(200)).body,
+    );
+    expect(paid.payment).toMatchObject({ amountPaise: 30000, mode: 'upi', reason: 'Camp discount' });
+    const mine = LabBookingSchema.parse(
+      (await http().get(`/api/v1/me/lab-bookings/${sent.id}`).set('Authorization', patient.auth).expect(200)).body,
+    );
+    expect(mine.payment?.amountPaise).toBe(30000);
+    await pay({ amountPaise: 35000, mode: 'cash' }).expect(200);
+    expect(await db.collection('auditLogs').countDocuments({ action: 'lab.booking.payment' })).toBe(2);
   });
 
   it('requests nobody answers expire', async () => {

@@ -51,6 +51,7 @@ export type AreaKey =
   | 'categories'
   | 'dispatch'
   | 'settlements'
+  | 'labRevenue'
   | 'shopProfile'
   | 'shopSettings';
 
@@ -153,6 +154,7 @@ export const workspaces: Record<WorkspaceType, WorkspaceConfig> = {
           { key: 'catalogue', href: '/lab/catalogue', icon: FlaskConical, phase: '3A' },
           { key: 'collection', href: '/lab/collection', icon: TestTube, phase: '3A' },
           { key: 'reports', href: '/lab/reports', icon: FileText, phase: '3A' },
+          { key: 'labRevenue', href: '/lab/revenue', icon: Wallet, phase: '3A' },
         ],
       },
       {
@@ -220,6 +222,7 @@ export const AREA_PERMISSION: Record<AreaKey, string | 'owner' | null> = {
   categories: 'categories',
   dispatch: 'dispatch',
   settlements: 'owner',
+  labRevenue: 'owner',
   shopProfile: 'shopProfile',
   shopSettings: 'shopSettings',
 };

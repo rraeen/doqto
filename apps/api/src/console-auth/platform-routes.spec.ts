@@ -8,6 +8,16 @@ import { PharmacyDeliveryFeeController } from '../pharmacy/pharmacy-delivery-fee
 import { PharmacyAdminDisputesController } from '../pharmacy/pharmacy-cases.controllers';
 import { PharmacyAdminSettlementsController } from '../pharmacy/pharmacy-settlements.controller';
 import { ZonesController } from '../zones/zones.controller';
+import { PlatformReportAccessController } from '../labs/labs.controller';
+import { LabAdminBookingsController } from '../labs/lab-admin-bookings.controller';
+import { LabAdminProblemsController } from '../labs/lab-problems.controller';
+import { PlatformLabFeesController } from '../labs/lab-fees.controller';
+import {
+  PlatformLabCommissionsController,
+  PlatformLabSettlementsController,
+} from '../labs/lab-settlements.controller';
+import { PlatformLabListingsController } from '../labs/lab-moderation.controller';
+import { LabNumbersController } from '../labs/lab-numbers.controller';
 import { PlatformAuthGuard } from './platform-auth.guard';
 import { PlatformMeController } from './platform-me.controller';
 import { PLATFORM_ANY_ROLE_KEY, PLATFORM_PERMISSION_KEY } from './platform-permission';
@@ -27,6 +37,7 @@ import { TeamController } from './team.controller';
 /** Permission each routed method must resolve to. `any` is `@AnyPlatformRole`. */
 const EXPECTED: Record<string, { permission: string; allow: string; deny: string }> = {
   'PlatformMeController.me': { permission: 'any', allow: 'delivery', deny: 'none' },
+  'LabNumbersController.read': { permission: 'reports.totals', allow: 'analyst', deny: 'delivery' },
   'PlatformReportsController.totals': {
     permission: 'reports.totals',
     allow: 'analyst',
@@ -267,6 +278,76 @@ const EXPECTED: Record<string, { permission: string; allow: string; deny: string
   'PlatformTotpController.setup': { permission: 'any', allow: 'finance', deny: 'none' },
   'PlatformTotpController.confirm': { permission: 'any', allow: 'finance', deny: 'none' },
   'PlatformViewLogController.list': { permission: 'audit.read', allow: 'finance', deny: 'analyst' },
+  'LabAdminBookingsController.list': { permission: 'orders.read', allow: 'support', deny: 'delivery' },
+  'LabAdminBookingsController.one': { permission: 'orders.read', allow: 'support', deny: 'delivery' },
+  'LabAdminProblemsController.list': {
+    permission: 'disputes.resolve',
+    allow: 'support',
+    deny: 'dispatcher',
+  },
+  'LabAdminProblemsController.one': {
+    permission: 'disputes.resolve',
+    allow: 'support',
+    deny: 'dispatcher',
+  },
+  'LabAdminProblemsController.resolve': {
+    permission: 'disputes.resolve',
+    allow: 'support',
+    deny: 'finance',
+  },
+  'PlatformReportAccessController.list': {
+    permission: 'audit.read',
+    allow: 'finance',
+    deny: 'analyst',
+  },
+  'PlatformReportAccessController.labActions': {
+    permission: 'audit.read',
+    allow: 'finance',
+    deny: 'analyst',
+  },
+  'PlatformLabFeesController.list': { permission: 'fees.manage', allow: 'finance', deny: 'verifier' },
+  'PlatformLabFeesController.one': { permission: 'fees.manage', allow: 'finance', deny: 'verifier' },
+  'PlatformLabFeesController.set': { permission: 'fees.manage', allow: 'finance', deny: 'verifier' },
+  'PlatformLabFeesController.pay': { permission: 'fees.manage', allow: 'finance', deny: 'verifier' },
+  'PlatformLabSettlementsController.list': { permission: 'settlements.manage', allow: 'finance', deny: 'support' },
+  'PlatformLabSettlementsController.labs': { permission: 'settlements.manage', allow: 'finance', deny: 'analyst' },
+  'PlatformLabSettlementsController.export': { permission: 'settlements.manage', allow: 'finance', deny: 'support' },
+  'PlatformLabSettlementsController.generate': { permission: 'settlements.manage', allow: 'finance', deny: 'verifier' },
+  'PlatformLabSettlementsController.generateAll': { permission: 'settlements.manage', allow: 'finance', deny: 'verifier' },
+  'PlatformLabSettlementsController.one': { permission: 'settlements.manage', allow: 'finance', deny: 'support' },
+  'PlatformLabSettlementsController.pay': { permission: 'settlements.manage', allow: 'finance', deny: 'dispatcher' },
+  'PlatformLabCommissionsController.one': { permission: 'fees.manage', allow: 'finance', deny: 'verifier' },
+  'PlatformLabCommissionsController.set': { permission: 'fees.manage', allow: 'finance', deny: 'support' },
+  'PlatformLabListingsController.list': {
+    permission: 'providers.read',
+    allow: 'support',
+    deny: 'finance',
+  },
+  'PlatformLabListingsController.one': {
+    permission: 'providers.read',
+    allow: 'verifier',
+    deny: 'finance',
+  },
+  'PlatformLabListingsController.hideLab': {
+    permission: 'providers.hide',
+    allow: 'support',
+    deny: 'moderator',
+  },
+  'PlatformLabListingsController.unhideLab': {
+    permission: 'providers.hide',
+    allow: 'verifier',
+    deny: 'moderator',
+  },
+  'PlatformLabListingsController.hideTest': {
+    permission: 'providers.hide',
+    allow: 'support',
+    deny: 'dispatcher',
+  },
+  'PlatformLabListingsController.unhideTest': {
+    permission: 'providers.hide',
+    allow: 'verifier',
+    deny: 'finance',
+  },
   'PlatformSecurityController.get': {
     permission: 'settings.manage',
     allow: 'super_admin',
@@ -280,6 +361,7 @@ const EXPECTED: Record<string, { permission: string; allow: string; deny: string
 };
 
 const CONTROLLERS = [
+  LabNumbersController,
   PlatformMeController,
   PlatformReportsController,
   ZonesController,
@@ -295,7 +377,14 @@ const CONTROLLERS = [
   TeamController,
   PlatformTotpController,
   PlatformViewLogController,
+  PlatformReportAccessController,
+  LabAdminBookingsController,
+  LabAdminProblemsController,
   PlatformSecurityController,
+  PlatformLabFeesController,
+  PlatformLabListingsController,
+  PlatformLabSettlementsController,
+  PlatformLabCommissionsController,
 ];
 
 function routedMethods(ctrl: new (...args: never[]) => unknown): string[] {

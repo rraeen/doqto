@@ -100,6 +100,29 @@ export const EnvSchema = z.object({
     .transform((v) => (v === undefined ? undefined : v === 'true')),
 
   /**
+   * Patients pay for lab tests online when booking (LB-35); pay at the lab always stays. Off in live
+   * mode unless set to `true` on purpose (refunds, LB-36, are not built yet). Unset: on in demo.
+   */
+  LAB_ONLINE_PAYMENTS_ENABLED: z
+    .enum(['true', 'false'])
+    .optional()
+    .transform((v) => (v === undefined ? undefined : v === 'true')),
+
+  /**
+   * Lab invoices (LB-38). The tax treatment of lab tests is not confirmed by an accountant, so this
+   * is off in live mode unless set to `true` on purpose. Unset: on in demo.
+   */
+  LAB_INVOICES_ENABLED: z
+    .enum(['true', 'false'])
+    .optional()
+    .transform((v) => (v === undefined ? undefined : v === 'true')),
+  /**
+   * Tax percent printed on lab invoices, prices taken as tax-inclusive (LB-38). No rate is assumed:
+   * unset or 0 means no tax. Set it only once an accountant has confirmed the treatment.
+   */
+  LAB_INVOICE_TAX_PERCENT: z.coerce.number().min(0).max(28).default(0),
+
+  /**
    * Pharmacy ordering (PH-02). Not cleared for live yet (legal note, ADR 0011), so it is off in live
    * mode unless set to `true` on purpose. Unset: on in demo mode, off otherwise.
    */

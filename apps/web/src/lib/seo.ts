@@ -1,7 +1,7 @@
 import type { MetadataRoute } from 'next';
 
 /** Pages a visitor who is not signed in can read: these are what search engines may index. */
-export const PUBLIC_PATHS = ['/', '/privacy', '/transparency', '/install'] as const;
+export const PUBLIC_PATHS = ['/', '/labs', '/privacy', '/transparency', '/install'] as const;
 
 /** Pages that belong to a signed-in patient or to staff. They are never indexed or listed. */
 export const PRIVATE_PATHS = [
@@ -11,7 +11,6 @@ export const PRIVATE_PATHS = [
   '/saved',
   '/notifications',
   '/consult',
-  '/labs',
   '/lab-bookings',
   '/search',
   '/login',
@@ -28,7 +27,7 @@ export const PRIVATE_PATHS = [
 export function robotsFor(siteUrl: string, demoMode: boolean): MetadataRoute.Robots {
   if (demoMode) return { rules: { userAgent: '*', disallow: '/' } };
   return {
-    rules: { userAgent: '*', allow: ['/', '/d/'], disallow: PRIVATE_PATHS },
+    rules: { userAgent: '*', allow: ['/', '/d/', '/labs'], disallow: PRIVATE_PATHS },
     sitemap: `${siteUrl}/sitemap.xml`,
     host: siteUrl,
   };
@@ -40,6 +39,7 @@ export function sitemapFor(
   doctorSlugs: readonly string[],
   demoMode: boolean,
   facilitySlugs: readonly string[] = [],
+  labSlugs: readonly string[] = [],
 ): MetadataRoute.Sitemap {
   if (demoMode) return [];
   const pages = PUBLIC_PATHS.map((path) => ({
@@ -57,5 +57,10 @@ export function sitemapFor(
     changeFrequency: 'weekly' as const,
     priority: 0.7,
   }));
-  return [...pages, ...doctors, ...places];
+  const labs = [...new Set(labSlugs)].map((slug) => ({
+    url: `${siteUrl}/labs/${encodeURIComponent(slug)}`,
+    changeFrequency: 'weekly' as const,
+    priority: 0.7,
+  }));
+  return [...pages, ...doctors, ...places, ...labs];
 }

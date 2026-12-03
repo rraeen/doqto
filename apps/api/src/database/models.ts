@@ -34,6 +34,26 @@ import {
   LabTest,
   LabTestSchema,
 } from '../labs/lab.schema';
+import { LabProblem, LabProblemSchema } from '../labs/lab-problem.schema';
+import {
+  LabReportAccess,
+  LabReportAccessSchema,
+} from '../labs/lab-report-access.schema';
+import {
+  LabFee,
+  LabFeeMonthRecord,
+  LabFeeMonthRecordSchema,
+  LabFeeSchema,
+} from '../labs/lab-fee.schema';
+import {
+  LabCommissionChange,
+  LabCommissionChangeSchema,
+  LabLedgerEntry,
+  LabLedgerSchema,
+  LabSettlementRecord,
+  LabSettlementSchema,
+} from '../labs/lab-ledger.schema';
+import { LabInvoiceRecord, LabInvoiceSchema } from '../labs/lab-invoice.schema';
 import {
   PharmacyStockAlertRun,
   PharmacyStockAlertRunSchema,
@@ -117,6 +137,14 @@ export const MODELS: ModelDefinition[] = [
   { name: LabCategory.name, schema: LabCategorySchema },
   { name: LabTest.name, schema: LabTestSchema },
   { name: LabBooking.name, schema: LabBookingSchema },
+  { name: LabProblem.name, schema: LabProblemSchema },
+  { name: LabReportAccess.name, schema: LabReportAccessSchema },
+  { name: LabFee.name, schema: LabFeeSchema },
+  { name: LabFeeMonthRecord.name, schema: LabFeeMonthRecordSchema },
+  { name: LabLedgerEntry.name, schema: LabLedgerSchema },
+  { name: LabSettlementRecord.name, schema: LabSettlementSchema },
+  { name: LabCommissionChange.name, schema: LabCommissionChangeSchema },
+  { name: LabInvoiceRecord.name, schema: LabInvoiceSchema },
   { name: PharmacyShop.name, schema: PharmacyShopSchema },
   { name: PharmacyCategory.name, schema: PharmacyCategorySchema },
   { name: PharmacyCommissionHistory.name, schema: PharmacyCommissionHistorySchema },

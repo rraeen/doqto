@@ -35,6 +35,8 @@ export const ENDPOINTS = {
     reportsTotals: '/platform/reports/totals',
     /** `GET`: the same totals, one row per zone. */
     reportsZones: '/platform/reports/zones',
+    /** `GET`: bookings, time to answer and expired share, by lab and by zone (LB-24). */
+    reportsLabs: '/platform/reports/labs',
     applications: '/platform/applications',
     application: (id: string) => `/platform/applications/${id}`,
     decision: (id: string) => `/platform/applications/${id}/decision`,
@@ -142,6 +144,49 @@ export const ENDPOINTS = {
     teamMemberTotpReset: (id: string) => `/platform/team/${id}/totp/reset`,
     /** `GET`: who viewed a phone or address. Filter by `accountId` and `day`. */
     viewLog: '/platform/audit/views',
+    /** `GET`: who opened or downloaded a lab report. Filter by `day` (IST). */
+    reportViews: '/platform/audit/report-views',
+    /** `GET ?unitId=&day=`: lab actions for one lab. No test names or phones. */
+    labAudit: '/platform/audit/lab',
+    /** `GET`: every lab with its monthly partner fee, overdue ones first (LB-33). */
+    labFees: '/platform/lab-fees',
+    /** `GET` the months of one lab; `PUT` its fee amount and start month. */
+    labFee: (unitId: string) => `/platform/lab-fees/${unitId}`,
+    /** `POST`: the fee of one month was paid. */
+    labFeePay: (unitId: string, month: string) => `/platform/lab-fees/${unitId}/months/${month}/pay`,
+    /** `GET`: lab settlement statements (LB-37, `?status=&unitId=&from=&to=&cursor=&limit=`). */
+    labSettlements: '/platform/lab-settlements',
+    /** `GET`: the payout file (CSV), pending statements by default. */
+    labSettlementsExport: '/platform/lab-settlements/export',
+    /** `GET`: every lab with what is payable now, awaiting a report, and its commission. */
+    labSettlementsLabs: '/platform/lab-settlements/labs',
+    /** `POST { unitId, periodTo }` one lab; `generate-all { periodTo }` every lab. */
+    labSettlementsGenerate: '/platform/lab-settlements/generate',
+    labSettlementsGenerateAll: '/platform/lab-settlements/generate-all',
+    labSettlement: (id: string) => `/platform/lab-settlements/${id}`,
+    /** `POST { reference }`: the transfer was made. */
+    labSettlementPay: (id: string) => `/platform/lab-settlements/${id}/pay`,
+    /** `GET` the commission of one lab and its changes; `PUT { percent, reason }` (audited). */
+    labCommission: (unitId: string) => `/platform/lab-commissions/${unitId}`,
+    /** `GET`: lab bookings for support, in the caller's zones (`?unitId=&status=&day=&cursor=&limit=`). */
+    labBookings: '/platform/lab-bookings',
+    /** `GET ?reveal=phone|name`: one booking with its timeline. A reveal is logged. */
+    labBooking: (id: string) => `/platform/lab-bookings/${id}`,
+    /** `GET`: problems patients reported on lab bookings (`?status=&cursor=&limit=`, LB-22). */
+    labProblems: '/platform/lab-problems',
+    labProblem: (id: string) => `/platform/lab-problems/${id}`,
+    /** `POST`: close one with a note. */
+    labProblemResolve: (id: string) => `/platform/lab-problems/${id}/resolve`,
+    /** `GET`: labs in the caller's zones, with what Doqto has hidden (LB-23). */
+    labListings: '/platform/labs',
+    labListing: (unitId: string) => `/platform/labs/${unitId}`,
+    /** `POST` with a reason: take the lab off the public pages, or put it back. */
+    labListingHide: (unitId: string) => `/platform/labs/${unitId}/hide`,
+    labListingUnhide: (unitId: string) => `/platform/labs/${unitId}/unhide`,
+    /** `POST` with a reason: the same for one test. */
+    labTestHide: (unitId: string, testId: string) => `/platform/labs/${unitId}/tests/${testId}/hide`,
+    labTestUnhide: (unitId: string, testId: string) =>
+      `/platform/labs/${unitId}/tests/${testId}/unhide`,
     /** `GET`/`PUT`: idle minutes (default 30) and how long a rider keeps patient details (default 2 hours). */
     securitySettings: '/platform/security-settings',
   },
@@ -196,6 +241,8 @@ export const ENDPOINTS = {
   /** Labs on the patient site: `GET` the list (`?city=`); one lab with its tests by slug. */
   labs: {
     list: '/labs',
+    /** `GET ?q=&sort=price|nearest&city=`: one row per test, cheapest or same city first. */
+    compare: '/labs/compare',
     one: (slug: string) => `/labs/${slug}`,
     /** `POST`: send a booking request. */
     book: (slug: string) => `/labs/${slug}/bookings`,
@@ -203,10 +250,22 @@ export const ENDPOINTS = {
   /** The patient's lab bookings: `GET` list. */
   myLabBookings: '/me/lab-bookings',
   myLabBooking: (id: string) => `/me/lab-bookings/${id}`,
+  /** `GET` the problems reported on one booking; `POST` report one (LB-22). */
+  myLabBookingProblems: (id: string) => `/me/lab-bookings/${id}/problems`,
   /** `POST`: cancel until the lab has the sample. */
   myLabBookingCancel: (id: string) => `/me/lab-bookings/${id}/cancel`,
+  /** `POST` (LB-35): pay a `payment_pending` booking. `verify` the Razorpay result, `demo` in demo mode, `retry` for a new attempt. */
+  myLabBookingPayVerify: (id: string) => `/me/lab-bookings/${id}/pay/verify`,
+  myLabBookingPayDemo: (id: string) => `/me/lab-bookings/${id}/pay/demo`,
+  myLabBookingPayRetry: (id: string) => `/me/lab-bookings/${id}/pay/retry`,
+  /** `POST`: move the day or window. The lab sees it as a new request. */
+  myLabBookingReschedule: (id: string) => `/me/lab-bookings/${id}/reschedule`,
   /** `GET`: a short-lived link to the report PDF. */
   myLabBookingReport: (id: string) => `/me/lab-bookings/${id}/report`,
+  /** `GET`: who from the lab opened this report. No file content. */
+  myLabBookingAccess: (id: string) => `/me/lab-bookings/${id}/access`,
+  /** `GET`: the invoice of a paid booking (LB-38), for the page to print. 404 unless invoices are on. */
+  myLabBookingInvoice: (id: string) => `/me/lab-bookings/${id}/invoice`,
   /** `GET`: the places a doctor works at (their own, and clinics they are linked to). Schedule and queue routes take `placeId`. */
   consolePlaces: (id: string) => `/console/workspaces/${id}/places`,
   /** Doctors at a Hospital / Clinic. `GET` the links of this service, `POST` an invitation or a request. */
@@ -226,11 +285,33 @@ export const ENDPOINTS = {
   myLabBookingToRecords: (id: string) => `/me/lab-bookings/${id}/records`,
   /** The lab's side, in the console. All paths are under `console/workspaces/:id/lab`. */
   consoleLab: {
+    settings: (id: string) => `/console/workspaces/${id}/lab/settings`,
+    photo: (id: string) => `/console/workspaces/${id}/lab/photo`,
+    review: (id: string) => `/console/workspaces/${id}/lab/review`,
+    hours: (id: string) => `/console/workspaces/${id}/lab/hours`,
+    collection: (id: string) => `/console/workspaces/${id}/lab/collection`,
+    pause: (id: string) => `/console/workspaces/${id}/lab/pause`,
+    emails: (id: string) => `/console/workspaces/${id}/lab/emails`,
+    /** `GET`: the lab's own partner fee and its months. Owner only. */
+    fee: (id: string) => `/console/workspaces/${id}/lab/fee`,
+    /** `GET`: the lab's own settlement statements and balances (LB-37). Owner only, read only. */
+    settlements: (id: string) => `/console/workspaces/${id}/lab/settlements`,
+    settlement: (id: string, settlementId: string) =>
+      `/console/workspaces/${id}/lab/settlements/${settlementId}`,
+    /** `GET ?from=&to=`: the lab's revenue by day and test group, and its invoices (LB-38). Owner only. */
+    revenue: (id: string) => `/console/workspaces/${id}/lab/revenue`,
+    /** `GET`: the invoice of a paid booking (LB-38). Owner or `bookings`; 404 unless invoices are on. */
+    invoice: (id: string, bookingId: string) =>
+      `/console/workspaces/${id}/lab/bookings/${bookingId}/invoice`,
+    /** `GET`: what Doqto has hidden of this lab, and why (LB-23). */
+    visibility: (id: string) => `/console/workspaces/${id}/lab/visibility`,
     catalogue: (id: string) => `/console/workspaces/${id}/lab/catalogue`,
     categories: (id: string) => `/console/workspaces/${id}/lab/categories`,
     tests: (id: string) => `/console/workspaces/${id}/lab/tests`,
     test: (id: string, testId: string) => `/console/workspaces/${id}/lab/tests/${testId}`,
     bookings: (id: string) => `/console/workspaces/${id}/lab/bookings`,
+    /** `GET`: problems patients reported on this lab's bookings, with the outcome (LB-22). */
+    problems: (id: string) => `/console/workspaces/${id}/lab/problems`,
     decision: (id: string, bookingId: string) =>
       `/console/workspaces/${id}/lab/bookings/${bookingId}/decision`,
     progress: (id: string, bookingId: string) =>
@@ -238,6 +319,9 @@ export const ENDPOINTS = {
     assignee: (id: string, bookingId: string) =>
       `/console/workspaces/${id}/lab/bookings/${bookingId}/assignee`,
     collectors: (id: string) => `/console/workspaces/${id}/lab/collectors`,
+    /** `PUT`: what the patient paid at the lab (LB-31). */
+    payment: (id: string, bookingId: string) =>
+      `/console/workspaces/${id}/lab/bookings/${bookingId}/payment`,
     report: (id: string, bookingId: string) =>
       `/console/workspaces/${id}/lab/bookings/${bookingId}/report`,
   },
@@ -387,6 +471,10 @@ export const ENDPOINTS = {
   transparency: '/transparency',
   /** The patient's own uploaded records (`POST` is multipart). */
   myRecords: '/me/records',
+  /** `GET` the Records notice the patient accepted. */
+  myLabReportConsent: '/me/records/lab-notice',
+  /** `POST`: stop new lab copies and delete the ones already in Records. */
+  myLabReportConsentWithdraw: '/me/records/lab-notice/withdraw',
   myRecord: (id: string) => `/me/records/${id}`,
   myRecordFile: (id: string) => `/me/records/${id}/file`,
   myNotifications: '/me/notifications',

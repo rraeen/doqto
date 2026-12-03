@@ -59,3 +59,46 @@ jobs:
 
       - name: Build
         run: pnpm build
+
+  # LB-29: one browser test of the whole lab journey, against the stack in demo mode on a throwaway
+  # in-memory MongoDB with demo storage. No secrets. Locally: pnpm journey
+  journey:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    env:
+      CI: 'true'
+      NEXT_TELEMETRY_DISABLED: '1'
+      MONGOMS_DOWNLOAD_DIR: /home/runner/.cache/mongodb-binaries
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: pnpm/action-setup@v4
+
+      - uses: actions/setup-node@v5
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+
+      - name: Cache MongoDB binaries
+        uses: actions/cache@v4
+        with:
+          path: /home/runner/.cache/mongodb-binaries
+          key: mongodb-binaries-${{ runner.os }}-${{ hashFiles('apps/api/package.json') }}
+
+      - name: Install
+        run: pnpm install --frozen-lockfile
+
+      - name: Install the browser
+        run: pnpm --filter @doqto/e2e exec playwright install --with-deps chromium
+
+      - name: Lab journey in a browser
+        run: pnpm journey
+
+      # Demo data only: the trace, screenshots and server logs of a failed run.
+      - name: Keep the evidence of a failure
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: journey-results
+          path: e2e/out
+          retention-days: 7

@@ -7,7 +7,7 @@ describe('robots', () => {
   it('a live site lets doctor pages be found, keeps patient and staff pages out, and names the sitemap', () => {
     const robots = robotsFor(SITE, false);
     const rule = Array.isArray(robots.rules) ? robots.rules[0]! : robots.rules;
-    expect(rule.allow).toEqual(['/', '/d/']);
+    expect(rule.allow).toEqual(['/', '/d/', '/labs']);
     for (const path of ['/appointments', '/records', '/saved', '/profile', '/admin', '/clinic']) {
       expect(rule.disallow).toContain(path);
     }
@@ -32,6 +32,7 @@ describe('sitemap', () => {
     );
     expect(urls).toEqual([
       SITE,
+      `${SITE}/labs`,
       `${SITE}/privacy`,
       `${SITE}/transparency`,
       `${SITE}/install`,

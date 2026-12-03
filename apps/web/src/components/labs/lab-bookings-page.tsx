@@ -14,6 +14,7 @@ import { formatRupees } from '@/lib/money';
 import { useMe } from '@/lib/session';
 
 export const LAB_STATUS_TONE: Record<LabBookingStatus, 'warning' | 'info' | 'success' | 'danger' | 'neutral'> = {
+  payment_pending: 'warning',
   requested: 'warning',
   accepted: 'info',
   sample_collected: 'info',

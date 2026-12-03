@@ -1,0 +1,18 @@
+/* Printing the booking summary: only the sheet goes on paper, not the app around it. */
+@media print {
+  body:has(#lab-booking-summary)::before {
+    display: none;
+  }
+  body:has(#lab-booking-summary)
+    *:not(:has(#lab-booking-summary), #lab-booking-summary, #lab-booking-summary *) {
+    display: none !important;
+  }
+  html:has(#lab-booking-summary),
+  body:has(#lab-booking-summary) {
+    background: #fff;
+  }
+  #lab-booking-summary {
+    border: 0;
+    padding: 0;
+  }
+}

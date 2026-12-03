@@ -20,6 +20,7 @@
     "test:tooling": "node --test \"tooling/**/*.test.mjs\"",
     "test:e2e": "pnpm --recursive --if-present run test:e2e",
     "ci:local": "node scripts/ops/ci-local.mjs",
+    "journey": "pnpm --filter @doqto/e2e run journey",
     "db:up": "docker compose up -d --wait mongo",
     "db:down": "docker compose down"
   },

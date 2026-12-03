@@ -1,12 +1,15 @@
 import { Prop, Schema, SchemaFactory } from '@nestjs/mongoose';
 import { HydratedDocument } from 'mongoose';
 
-/** One time a team member asked to see a hidden phone or address on an order. */
+/** One time a team member asked to see a hidden patient field on an order or a lab booking. */
 @Schema({ collection: 'adminViewLogs', timestamps: false, strict: true })
 export class AdminViewLog {
   @Prop({ required: true }) accountId: string;
   @Prop({ required: true }) orderId: string;
-  @Prop({ type: String, enum: ['phone', 'address'], required: true }) field: 'phone' | 'address';
+  /** Set when `orderId` is a lab booking id (LB-21). */
+  @Prop({ type: String, enum: ['labBooking'] }) subject?: 'labBooking';
+  @Prop({ type: String, enum: ['phone', 'address', 'name'], required: true })
+  field: 'phone' | 'address' | 'name';
   @Prop({ required: true }) at: Date;
 }
 

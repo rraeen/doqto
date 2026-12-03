@@ -22,7 +22,25 @@ export function LabDashboard() {
   const items = bookings.data?.items ?? [];
   const count = (...s: string[]) => items.filter((b) => s.includes(b.status)).length;
 
+  const today = new Date(Date.now() + 5.5 * 3_600_000).toISOString().slice(0, 10);
+  const weekStart = (() => {
+    const day = new Date(`${today}T00:00:00Z`).getUTCDay();
+    const back = (day + 6) % 7;
+    return new Date(Date.parse(`${today}T00:00:00Z`) - back * 86_400_000).toISOString().slice(0, 10);
+  })();
+  const completedWeek = items.filter((b) => {
+    if (b.status !== 'completed') return false;
+    const done = [...b.history].reverse().find((h) => h.status === 'completed');
+    const day = (done?.at ?? b.createdAt).slice(0, 10);
+    return day >= weekStart && day <= today;
+  });
   const cards = [
+    {
+      label: t('lab.dash.today'),
+      n: items.filter((b) => b.collection.date === today).length,
+      href: '/lab/bookings',
+      area: 'labBookings' as const,
+    },
     {
       label: t('lab.dash.requests'),
       n: count('requested'),
@@ -47,6 +65,18 @@ export function LabDashboard() {
       href: '/lab/bookings',
       area: 'labBookings' as const,
     },
+    {
+      label: t('lab.dash.week'),
+      n: completedWeek.length,
+      href: '/lab/bookings',
+      area: 'labBookings' as const,
+    },
+    {
+      label: t('lab.dash.weekValue'),
+      n: `₹${(completedWeek.reduce((sum, b) => sum + b.totalPaise, 0) / 100).toLocaleString('en-IN')}`,
+      href: '/lab/bookings',
+      area: 'labBookings' as const,
+    },
   ];
 
   return (
@@ -55,6 +85,11 @@ export function LabDashboard() {
         title={t('areas.dashboard.title')}
         description={t('areas.dashboard.description')}
       />
+      {bookings.isError && (
+        <p role="alert" className="mb-4 text-sm text-danger">
+          {t('common.somethingWrong')}
+        </p>
+      )}
       {allowed ? (
         <ul className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
           {cards.map((c) => (

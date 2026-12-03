@@ -1,9 +1,11 @@
 import {
   CreateRecordFieldsSchema,
+  LAB_REPORT_NOTICE_VERSION,
   RECORDS_MAX,
   RecordsQuerySchema,
   type HealthRecord,
   type HealthRecordsPage,
+  type LabReportConsent,
   type RecordFileLink,
 } from '@doqto/shared';
 import { HttpStatus, Inject, Injectable, Logger } from '@nestjs/common';
@@ -318,5 +320,59 @@ export class RecordsService {
       });
     }
     await this.records.deleteMany({ userId }).exec();
+  }
+
+  /** The latest Records notice this patient accepted, and a later withdrawal if it is still in force. */
+  async labNotice(userId: string): Promise<LabReportConsent> {
+    const owner = new Types.ObjectId(userId);
+    const latest = await this.labBookings
+      .findOne({ patientUserId: owner, recordsConsentAt: { $exists: true, $ne: null } })
+      .sort({ recordsConsentAt: -1 })
+      .exec();
+    if (!latest?.recordsConsentAt) {
+      return {
+        noticeVersion: LAB_REPORT_NOTICE_VERSION,
+        acceptedAt: null,
+        withdrawnAt: null,
+      };
+    }
+    const withdrawn = await this.labBookings
+      .findOne({ patientUserId: owner, recordsWithdrawnAt: { $exists: true, $ne: null } })
+      .sort({ recordsWithdrawnAt: -1 })
+      .exec();
+    const withdrawnAt = withdrawn?.recordsWithdrawnAt ?? null;
+    const stillWithdrawn = Boolean(withdrawnAt && withdrawnAt >= latest.recordsConsentAt);
+    return {
+      noticeVersion: latest.recordsNoticeVersion ?? LAB_REPORT_NOTICE_VERSION,
+      acceptedAt: latest.recordsConsentAt.toISOString(),
+      withdrawnAt: stillWithdrawn && withdrawnAt ? withdrawnAt.toISOString() : null,
+    };
+  }
+
+  /**
+   * The patient withdrew the Records notice. Existing lab copies are deleted and no booking they
+   * already made receives a new copy. A later booking can agree again.
+   */
+  async withdrawLabCopies(userId: string, now = new Date()): Promise<void> {
+    const owner = new Types.ObjectId(userId);
+    await this.labBookings
+      .updateMany(
+        { patientUserId: owner },
+        { $set: { recordOptOut: true, recordsWithdrawnAt: now } },
+      )
+      .exec();
+    const copies = await this.records
+      .find({ userId: owner, labBookingId: { $exists: true } })
+      .exec();
+    for (const copy of copies) {
+      try {
+        await this.storage.deletePrivate(copy.file.key);
+        await this.records.deleteOne({ _id: copy._id }).exec();
+      } catch {
+        this.logger.warn(
+          `lab copy delete failed for booking ${copy.labBookingId?.toHexString() ?? 'unknown'}`,
+        );
+      }
+    }
   }
 }

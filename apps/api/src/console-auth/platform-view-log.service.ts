@@ -11,7 +11,7 @@ function dayRange(day: string): { from: Date; to: Date } {
   return { from, to: new Date(from.getTime() + 24 * 60 * 60 * 1000) };
 }
 
-/** Who opened a patient phone or address, filterable by person and by IST day. */
+/** Who opened a patient phone, address or name, filterable by person and by IST day. */
 @Injectable()
 export class PlatformViewLogService {
   constructor(
@@ -41,6 +41,7 @@ export class PlatformViewLogService {
         accountId: row.accountId,
         accountName: names.get(row.accountId) ?? row.accountId,
         orderId: row.orderId,
+        ...(row.subject ? { subject: row.subject } : {}),
         field: row.field,
         at: row.at.toISOString(),
       })),

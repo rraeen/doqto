@@ -1,5 +1,5 @@
-import { ProviderList } from '@/components/admin/provider-list';
+import { LabListings } from '@/components/admin/lab-listings';
 
 export default function Page() {
-  return <ProviderList kind="labs" />;
+  return <LabListings />;
 }

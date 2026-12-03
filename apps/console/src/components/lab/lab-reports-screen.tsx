@@ -4,13 +4,14 @@ import { isApiError } from '@doqto/api-client';
 import type { LabConsoleBooking } from '@doqto/shared';
 import { Button } from '@doqto/ui/button';
 import { EmptyState } from '@doqto/ui/empty-state';
+import { inputClass } from '@doqto/ui/input';
 import { PageHeader } from '@doqto/ui/page-header';
 import { Panel } from '@doqto/ui/panel';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { FileText } from 'lucide-react';
 import { useRef, useState } from 'react';
 import { useT } from '@/i18n/provider';
-import { labBookingsKey, progressLabBooking, uploadLabReport } from '@/lib/lab-api';
+import { labBookingsKey, openLabReport, progressLabBooking, uploadLabReport } from '@/lib/lab-api';
 import { BookingFacts, useLabBookings, useLabErrorText, useLabUnit } from './lab-shared';
 
 const IN_LAB = ['sample_collected', 'processing', 'report_ready'];
@@ -28,6 +29,7 @@ function ReportRow({
   const queryClient = useQueryClient();
   const errorText = useLabErrorText();
   const input = useRef<HTMLInputElement>(null);
+  const [reason, setReason] = useState('');
   const [message, setMessage] = useState<{ ok: boolean; text: string }>();
   const refresh = () => queryClient.invalidateQueries({ queryKey: labBookingsKey(unitId) });
 
@@ -37,7 +39,8 @@ function ReportRow({
     onError: (err) => setMessage({ ok: false, text: errorText(err) }),
   });
   const upload = useMutation({
-    mutationFn: (file: File) => uploadLabReport(unitId, b.id, file),
+    mutationFn: (input: { file: File; reason?: string }) =>
+      uploadLabReport(unitId, b.id, input.file, input.reason),
     onSuccess: async () => {
       await refresh();
       setMessage({ ok: true, text: t('lab.reports.uploaded') });
@@ -47,6 +50,10 @@ function ReportRow({
         ok: false,
         text: isApiError(err, 'VALIDATION_FAILED') ? t('lab.reports.errFile') : errorText(err),
       }),
+  });
+  const openFile = useMutation({
+    mutationFn: () => openLabReport(unitId, b.id),
+    onError: (err) => setMessage({ ok: false, text: errorText(err) }),
   });
 
   return (
@@ -60,6 +67,16 @@ function ReportRow({
         </p>
       )}
       <div className="flex flex-wrap items-center gap-2">
+        {b.reportUploadedAt && (
+          <Button
+            size="sm"
+            variant="outline"
+            loading={openFile.isPending}
+            onClick={() => openFile.mutate()}
+          >
+            {t('lab.reports.open')}
+          </Button>
+        )}
         {b.status === 'sample_collected' && (
           <Button
             size="sm"
@@ -80,10 +97,25 @@ function ReportRow({
               aria-label={t('lab.reports.upload')}
               onChange={(e) => {
                 const file = e.target.files?.[0];
-                if (file) upload.mutate(file);
+                if (file) {
+                  if (b.reportUploadedAt && reason.trim().length < 3) {
+                    setMessage({ ok: false, text: t('lab.reports.replaceNeed') });
+                  } else {
+                    upload.mutate({ file, reason: reason.trim() || undefined });
+                  }
+                }
                 e.target.value = '';
               }}
             />
+            {b.reportUploadedAt && (
+              <input
+                className={inputClass + ' max-w-xs'}
+                aria-label={t('lab.reports.replaceReason')}
+                value={reason}
+                maxLength={200}
+                onChange={(e) => setReason(e.target.value)}
+              />
+            )}
             <Button size="sm" loading={upload.isPending} onClick={() => input.current?.click()}>
               {b.status === 'report_ready' ? t('lab.reports.replace') : t('lab.reports.upload')}
             </Button>

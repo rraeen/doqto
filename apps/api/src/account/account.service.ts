@@ -24,6 +24,7 @@ import { Doctor } from '../doctors/doctor.schema';
 import { Notification } from '../notifications/notification.schema';
 import { ChatService } from '../chat/chat.service';
 import { RecordsService } from '../records/records.service';
+import { LabAccountDeletionService } from '../labs/lab-account-deletion.service';
 import { PharmacyAccountDeletionService } from '../pharmacy/pharmacy-account-deletion.service';
 import { Review } from '../reviews/review.schema';
 import { toMyReview } from '../reviews/reviews.service';
@@ -56,6 +57,7 @@ export class AccountService {
     private readonly records: RecordsService,
     private readonly chat: ChatService,
     private readonly pharmacyDeletion: PharmacyAccountDeletionService,
+    private readonly labDeletion: LabAccountDeletionService,
   ) {}
 
   // ------------------------------------------------------------------ web push devices
@@ -172,6 +174,10 @@ export class AccountService {
 
     // Before anything is changed: open pharmacy orders block the deletion (PH-94).
     await this.pharmacyDeletion.assertNoOpenOrders(user._id);
+    // An open lab problem report blocks it too (LB-22).
+    await this.labDeletion.assertNoOpenProblems(user._id);
+    // And a lab refund still owed (LB-36): it must not be lost with the account.
+    await this.labDeletion.assertNoOwedRefunds(user._id);
 
     const open = await this.appointments
       .find({ patientUserId: user._id, status: { $in: ACTIVE_BOOKINGS } }, { _id: 1 })

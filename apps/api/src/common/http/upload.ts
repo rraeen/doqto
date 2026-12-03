@@ -15,8 +15,8 @@ export interface UploadedBlob {
  * Multipart field `file`, kept in memory, capped at `maxBytes`. Type and magic-byte checks
  * happen in StorageProvider (INT-06), which rejects with ProviderInputError.
  */
-export const SingleFile = (maxBytes: number) =>
-  FileInterceptor('file', { limits: { fileSize: maxBytes, files: 1, fields: 0 } });
+export const SingleFile = (maxBytes: number, fields = 0) =>
+  FileInterceptor('file', { limits: { fileSize: maxBytes, files: 1, fields } });
 
 export function requireFile(file: UploadedBlob | undefined): UploadedBlob {
   if (!file?.buffer?.length) {

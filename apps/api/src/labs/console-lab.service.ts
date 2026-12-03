@@ -12,11 +12,13 @@ import {
   type LabCollectors,
   type LabConsoleBooking,
   type LabConsoleBookingList,
+  type LabReportLink,
   type LabTest as LabTestDto,
   type LabCategory as LabCategoryDto,
   type Workspace,
+  RecordLabPaymentRequestSchema,
 } from '@doqto/shared';
-import { HttpStatus, Inject, Injectable } from '@nestjs/common';
+import { HttpStatus, Inject, Injectable, Optional } from '@nestjs/common';
 import { InjectModel } from '@nestjs/mongoose';
 import { randomUUID } from 'node:crypto';
 import { isValidObjectId, Model, Types } from 'mongoose';
@@ -32,6 +34,10 @@ import { STORAGE_PROVIDER, type StorageProvider } from '../integrations';
 import { RecordsService } from '../records/records.service';
 import { Lab, LabBooking, LabCategory, LabTest, type LabBookingDocument } from './lab.schema';
 import { toCatalogue, toConsoleBooking, toLabTest } from './lab-presenters';
+import { LabLedgerService } from './lab-ledger.service';
+import { LabNotificationsService } from './lab-notifications.service';
+import { LabRefundService } from './lab-refund.service';
+import { LabReportAccessService } from './lab-report-access.service';
 import { LabsService } from './labs.service';
 
 const REPORT_TYPES: Record<string, string> = {
@@ -48,6 +54,14 @@ const entry = (status: LabBookingStatus, at = new Date()) => ({ status, at });
  * `catalogue` (tests and prices), `bookings` (accept or reject, close), `collection` (collect
  * samples, assign who collects) and `reports` (processing and the report file).
  */
+const LAB_PAYABLE = [
+  'accepted',
+  'sample_collected',
+  'processing',
+  'report_ready',
+  'completed',
+] as const;
+
 @Injectable()
 export class ConsoleLabService {
   constructor(
@@ -63,6 +77,12 @@ export class ConsoleLabService {
     private readonly records: RecordsService,
     private readonly audit: AuditService,
     private readonly config: AppConfig,
+    private readonly alerts: LabNotificationsService,
+    private readonly access: LabReportAccessService,
+    /** Refunds of online payments (LB-36). Optional so older unit tests can build the service. */
+    @Optional() private readonly refunds?: LabRefundService,
+    /** The money ledger (LB-37): an online payment is payable once the report is ready. */
+    @Optional() private readonly ledger?: LabLedgerService,
   ) {}
 
   /** The approved lab of this account, if the member holds one of the permissions. */
@@ -103,6 +123,13 @@ export class ConsoleLabService {
       const c = await this.categories.create({
         unitId: new Types.ObjectId(unitId),
         name: input.name,
+      });
+      await this.audit.record({
+        actorUserId: accountId,
+        action: 'lab.catalogue.category',
+        entity: 'labCategories',
+        entityId: c._id,
+        after: { unitId },
       });
       return { id: c._id.toHexString(), name: c.name };
     } catch (e) {
@@ -149,6 +176,13 @@ export class ConsoleLabService {
       homeCollection: input.homeCollection ?? false,
       active: input.active ?? true,
     });
+    await this.audit.record({
+      actorUserId: accountId,
+      action: 'lab.catalogue.test',
+      entity: 'labTests',
+      entityId: t._id,
+      after: { unitId, active: t.active },
+    });
     return toLabTest(t, category.name);
   }
 
@@ -192,6 +226,13 @@ export class ConsoleLabService {
     const category = updated?.categoryId
       ? await this.categories.findById(updated.categoryId).exec()
       : null;
+    await this.audit.record({
+      actorUserId: accountId,
+      action: 'lab.catalogue.test',
+      entity: 'labTests',
+      entityId: t._id,
+      after: { unitId, active: updated?.active ?? t.active },
+    });
     return toLabTest(updated!, category?.name ?? null);
   }
 
@@ -223,13 +264,17 @@ export class ConsoleLabService {
   async list(accountId: string, unitId: string, status?: string): Promise<LabConsoleBookingList> {
     const ws = await this.scope(accountId, unitId, 'bookings', 'collection', 'reports');
     await this.patientSide.expireStale();
-    const filter: Record<string, unknown> = { unitId: new Types.ObjectId(unitId) };
+    // A booking waiting for its online payment is not the lab's yet (LB-35).
+    const filter: Record<string, unknown> = {
+      unitId: new Types.ObjectId(unitId),
+      status: { $ne: 'payment_pending' },
+    };
     if (this.collectorOnly(ws)) filter.assignedToAccountId = new Types.ObjectId(accountId);
     if (status) {
       if (!(LAB_BOOKING_STATUSES as readonly string[]).includes(status)) {
         throw new AppException(HttpStatus.BAD_REQUEST, 'VALIDATION_FAILED', 'Unknown status');
       }
-      filter.status = status;
+      if (status !== 'payment_pending') filter.status = status;
     }
     const rows = await this.bookings
       .find(filter)
@@ -241,7 +286,13 @@ export class ConsoleLabService {
 
   private async load(unitId: string, bookingId: string): Promise<LabBookingDocument> {
     const b = isValidObjectId(bookingId)
-      ? await this.bookings.findOne({ _id: bookingId, unitId: new Types.ObjectId(unitId) }).exec()
+      ? await this.bookings
+          .findOne({
+            _id: bookingId,
+            unitId: new Types.ObjectId(unitId),
+            status: { $ne: 'payment_pending' },
+          })
+          .exec()
       : null;
     if (!b) throw AppException.notFound('Booking not found');
     return b;
@@ -289,7 +340,15 @@ export class ConsoleLabService {
       input.decision === 'accept'
         ? await this.step(b, ['requested'], 'accepted')
         : await this.step(b, ['requested'], 'rejected', { rejectReason: input.reason });
-    await this.record(accountId, `lab.booking.${input.decision}`, updated);
+    await this.record(accountId, `lab.booking.${input.decision}`, updated, b.status);
+    if (input.decision === 'accept') await this.alerts.accepted(updated);
+    else await this.alerts.rejected(updated);
+    if (input.decision === 'reject' && updated.onlinePayment?.paymentId) {
+      // The lab said no: the whole online payment goes back (LB-36). Never undoes the rejection.
+      await this.refunds?.refundWhole(updated, 'rejected', accountId);
+      const fresh = await this.bookings.findById(updated._id).exec();
+      return (await this.view([fresh ?? updated]))[0]!;
+    }
     return (await this.view([updated]))[0]!;
   }
 
@@ -324,12 +383,87 @@ export class ConsoleLabService {
         )
         .exec();
       if (!updated) throw await this.changed(b);
-      await this.record(accountId, 'lab.booking.arrived', updated);
+      await this.record(accountId, 'lab.booking.arrived', updated, b.status);
       return (await this.view([updated]))[0]!;
     }
     const extra = input.step === 'no_show' ? { rejectReason: input.reason } : {};
     const updated = await this.step(b, [...r.from], r.to, extra);
-    await this.record(accountId, `lab.booking.${r.to}`, updated);
+    await this.record(accountId, `lab.booking.${r.to}`, updated, b.status);
+    if (input.step === 'collected') await this.alerts.sampleCollected(updated);
+    if (input.step === 'no_show') await this.alerts.missed(updated);
+    if (input.step === 'completed' && updated.onlinePayment) await this.ledger?.syncBooking(updated);
+    return (await this.view([updated]))[0]!;
+  }
+
+  /**
+   * Records what the patient paid at the lab (LB-31). It can be corrected; every write, also after
+   * the booking is completed, leaves an audit row with the old and new amount.
+   */
+  async recordPayment(
+    accountId: string,
+    unitId: string,
+    bookingId: string,
+    body: unknown,
+  ): Promise<LabConsoleBooking> {
+    await this.scope(accountId, unitId, 'bookings');
+    const input = zodCheck(RecordLabPaymentRequestSchema, body);
+    const b = await this.load(unitId, bookingId);
+    if (b.paymentMethod === 'online') {
+      // Paid through Doqto (LB-35): there is nothing to collect at the lab.
+      throw new AppException(
+        HttpStatus.CONFLICT,
+        'CONFLICT',
+        'This booking was paid online. There is no payment to record at the lab.',
+        { status: b.status },
+      );
+    }
+    if (!(LAB_PAYABLE as readonly string[]).includes(b.status)) {
+      throw new AppException(
+        HttpStatus.CONFLICT,
+        'CONFLICT',
+        'A payment can be recorded once the booking is accepted.',
+        { status: b.status },
+      );
+    }
+    const reason = input.reason?.trim() ?? '';
+    const differs = input.amountPaise !== b.totalPaise;
+    if (differs && reason.length < 3) {
+      throw new AppException(
+        HttpStatus.BAD_REQUEST,
+        'VALIDATION_FAILED',
+        'Some fields are invalid',
+        {
+          issues: [{ path: 'reason', message: 'Say why the amount differs from the total' }],
+        },
+      );
+    }
+    const before = b.payment ? { amountPaise: b.payment.amountPaise, mode: b.payment.mode } : null;
+    const updated = await this.bookings
+      .findOneAndUpdate(
+        { _id: b._id, status: { $in: [...LAB_PAYABLE] } },
+        {
+          $set: {
+            payment: {
+              amountPaise: input.amountPaise,
+              mode: input.mode,
+              ...(differs ? { reason } : {}),
+              paidAt: b.payment?.paidAt ?? new Date(),
+              recordedBy: new Types.ObjectId(accountId),
+            },
+          },
+        },
+        { new: true },
+      )
+      .exec();
+    if (!updated) throw await this.changed(b);
+    await this.audit.record({
+      actorUserId: accountId,
+      action: 'lab.booking.payment',
+      entity: 'labBookings',
+      entityId: b._id,
+      before: before ?? undefined,
+      after: { unitId, code: b.code, amountPaise: input.amountPaise, mode: input.mode },
+    });
     return (await this.view([updated]))[0]!;
   }
 
@@ -385,7 +519,47 @@ export class ConsoleLabService {
       b.assignedToAccountId = undefined;
     }
     await b.save();
+    await this.audit.record({
+      actorUserId: accountId,
+      action: 'lab.booking.assign',
+      entity: 'labBookings',
+      entityId: b._id,
+      after: { code: b.code, from: b.status, to: b.status, assigned: Boolean(input.accountId) },
+    });
     return (await this.view([b]))[0]!;
+  }
+
+  /**
+   * A short-lived link for the lab. Existing reports stay open when new uploads are switched off.
+   * Opening writes a log row and does not return the file itself.
+   */
+  async openReport(
+    accountId: string,
+    unitId: string,
+    bookingId: string,
+    now = new Date(),
+  ): Promise<LabReportLink> {
+    await this.scope(accountId, unitId, 'reports');
+    const b = await this.load(unitId, bookingId);
+    if (!b.reportKey || (b.status !== 'report_ready' && b.status !== 'completed')) {
+      throw AppException.notFound('The report is not ready yet');
+    }
+    const account = await this.accounts.findById(accountId, { name: 1 }).exec();
+    const ttl = 300;
+    const url = await this.storage.signedUrl(b.reportKey, ttl);
+    await this.access.record({
+      bookingId: b._id.toHexString(),
+      actorId: accountId,
+      actorName: account?.name ?? 'Lab staff',
+      role: 'lab',
+      action: 'open',
+      at: now,
+    });
+    return {
+      url,
+      expiresAt: new Date(now.getTime() + ttl * 1000).toISOString(),
+      fileName: `lab-report-${b.code}.${b.reportKey.split('.').pop() ?? 'pdf'}`,
+    };
   }
 
   // ---- reports (behind LAB_REPORTS_ENABLED) --------------------------------------------------
@@ -396,6 +570,7 @@ export class ConsoleLabService {
     unitId: string,
     bookingId: string,
     file: UploadedBlob,
+    reason?: string,
   ): Promise<LabConsoleBooking> {
     await this.scope(accountId, unitId, 'reports');
     if (!this.config.labReportsEnabled)
@@ -411,6 +586,17 @@ export class ConsoleLabService {
         },
       );
     }
+    const why = reason?.trim() ?? '';
+    if (b.reportKey && why.length < 3) {
+      throw new AppException(
+        HttpStatus.BAD_REQUEST,
+        'VALIDATION_FAILED',
+        'Some fields are invalid',
+        {
+          issues: [{ path: 'reason', message: 'Say why this report is being replaced' }],
+        },
+      );
+    }
     const ext = REPORT_TYPES[file.mimetype] ?? 'bin';
     const stored = await storeOrReject(() =>
       this.storage.putPrivate({
@@ -420,22 +606,38 @@ export class ConsoleLabService {
       }),
     );
     const oldKey = b.reportKey;
+    const firstReport = !oldKey;
+    const uploadedAt = new Date();
+    const keptFor = new Date(uploadedAt.getTime() + 30 * 86_400_000);
     const report = {
       reportKey: stored.key,
-      reportUploadedAt: new Date(),
+      reportUploadedAt: uploadedAt,
       reportUploadedBy: new Types.ObjectId(accountId),
+      ...(oldKey
+        ? {
+            retiredReports: [...(b.retiredReports ?? []), { key: oldKey, deleteAfter: keptFor }],
+          }
+        : {}),
     };
     try {
       const updated =
         b.status === 'report_ready'
           ? await this.bookings
-              .findOneAndUpdate({ _id: b._id }, { $set: report }, { new: true })
+              .findOneAndUpdate(
+                { _id: b._id },
+                {
+                  $set: report,
+                  $push: { statusHistory: { status: 'report_ready', at: uploadedAt, note: why } },
+                },
+                { new: true },
+              )
               .exec()
           : await this.step(b, ['sample_collected', 'processing'], 'report_ready', report);
-      if (oldKey && oldKey !== stored.key)
-        await this.storage.deletePrivate(oldKey).catch(() => undefined);
-      await this.record(accountId, 'lab.report.upload', updated!);
+      await this.record(accountId, 'lab.report.upload', updated!, b.status);
       await this.copyToRecords(updated!, file);
+      if (updated!.onlinePayment) await this.ledger?.syncBooking(updated!);
+      if (firstReport) await this.alerts.reportReady(updated!);
+      else await this.alerts.reportUpdated(updated!);
       return (await this.view([updated!]))[0]!;
     } catch (e) {
       // Do not leave a file nobody can reach.
@@ -458,13 +660,18 @@ export class ConsoleLabService {
     });
   }
 
-  private async record(accountId: string, action: string, b: LabBookingDocument): Promise<void> {
+  private async record(
+    accountId: string,
+    action: string,
+    b: LabBookingDocument,
+    from: string,
+  ): Promise<void> {
     await this.audit.record({
       actorUserId: accountId,
       action,
       entity: 'labBookings',
       entityId: b._id,
-      after: { status: b.status },
+      after: { code: b.code, from, to: b.status },
     });
   }
 }

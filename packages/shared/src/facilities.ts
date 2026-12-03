@@ -6,6 +6,7 @@ import { z } from 'zod';
 import { ClinicSchema } from './clinics';
 import { CursorQuerySchema, ObjectIdSchema, pageSchema } from './common';
 import { DoctorListItemSchema } from './doctors';
+import { LabListItemSchema } from './labs';
 import { FACILITY_TYPES } from './unit-forms';
 
 export const FacilityListItemSchema = z.object({
@@ -51,7 +52,7 @@ export const FacilityPageSchema = pageSchema(FacilityListItemSchema).extend({
 });
 export type FacilityPage = z.infer<typeof FacilityPageSchema>;
 
-/** `GET /search?q=`: one box, two groups. */
+/** `GET /search?q=`: one box, three groups. */
 export const SearchQuerySchema = z
   .object({
     q: z.string().trim().min(2).max(60),
@@ -61,8 +62,10 @@ export const SearchQuerySchema = z
 export type SearchQuery = z.input<typeof SearchQuerySchema>;
 
 export const SEARCH_GROUP_MAX = 12;
+/** `GET /search?q=`: hospitals and clinics, doctors, and labs. */
 export const SearchResponseSchema = z.object({
   facilities: z.array(FacilityListItemSchema),
   doctors: z.array(DoctorListItemSchema),
+  labs: z.array(LabListItemSchema),
 });
 export type SearchResponse = z.infer<typeof SearchResponseSchema>;

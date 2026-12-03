@@ -1,5 +1,5 @@
-import { PlannedScreen } from '@/components/planned-screen';
+import { LabProfileScreen } from '@/components/lab/lab-place-screen';
 
 export default function Page() {
-  return <PlannedScreen type="lab" area="profile" />;
+  return <LabProfileScreen />;
 }

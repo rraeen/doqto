@@ -38,8 +38,13 @@ export type AreaKey =
   | 'pharmacySettlements'
   | 'pharmacyDeliveryFees'
   | 'pharmacyCash'
+  | 'labFees'
+  | 'labSettlements'
   | 'pharmacyDisputes'
   | 'bookings'
+  | 'labBookings'
+  | 'labProblems'
+  | 'labNumbers'
   | 'reviews'
   | 'payments'
   | 'notifications'
@@ -93,6 +98,9 @@ export const groups: { labelKey: `groups.${string}`; items: AreaItem[] }[] = [
     labelKey: 'groups.marketplace',
     items: [
       { key: 'bookings', href: '/admin/bookings', icon: CalendarCheck, permission: 'orders.read', phase: '2D' },
+      { key: 'labBookings', href: '/admin/lab-bookings', icon: FlaskConical, permission: 'orders.read', phase: '4' },
+      { key: 'labProblems', href: '/admin/lab-problems', icon: MessageSquareWarning, permission: 'disputes.resolve', phase: '4' },
+      { key: 'labNumbers', href: '/admin/lab-numbers', icon: FlaskConical, permission: 'reports.totals', phase: '4' },
       { key: 'reviews', href: '/admin/reviews', icon: Star, permission: 'reviews.moderate', phase: '2D' },
       { key: 'pharmacyOrders', href: '/admin/pharmacy-orders', icon: Truck, permission: 'orders.read', phase: '4' },
       { key: 'dispatch', href: '/admin/dispatch', icon: Truck, permission: 'orders.assign', phase: '3' },
@@ -111,6 +119,8 @@ export const groups: { labelKey: `groups.${string}`; items: AreaItem[] }[] = [
     items: [
       { key: 'payments', href: '/admin/payments', icon: IndianRupee, permission: 'payments.read', phase: '2E' },
       { key: 'pharmacySettlements', href: '/admin/pharmacy-settlements', icon: Wallet, permission: 'settlements.manage', phase: '4' },
+      { key: 'labFees', href: '/admin/lab-fees', icon: FlaskConical, permission: 'fees.manage', phase: '8A' },
+      { key: 'labSettlements', href: '/admin/lab-settlements', icon: Wallet, permission: 'settlements.manage', phase: '8A' },
       { key: 'pharmacyCash', href: '/admin/pharmacy-cash', icon: Banknote, permission: 'cash.manage', phase: '4' },
       {
         key: 'pharmacyDeliveryFees',

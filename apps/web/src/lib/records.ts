@@ -89,6 +89,23 @@ export function useDeleteRecord() {
   });
 }
 
+export function useLabReportConsent(enabled: boolean) {
+  return useQuery({
+    queryKey: [...recordsKey, 'lab-notice'],
+    queryFn: ({ signal }) => recordsApi.getLabReportConsent(signal),
+    enabled: enabled && !env.apiMocks,
+    staleTime: 15_000,
+  });
+}
+
+export function useWithdrawLabCopies() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: () => recordsApi.withdrawLabReportConsent(),
+    onSuccess: () => void qc.invalidateQueries({ queryKey: recordsKey }),
+  });
+}
+
 /** Fetches a short-lived link and starts the download. Demo files go through this site's proxy. */
 export async function downloadRecordFile(id: string): Promise<void> {
   const link = await recordsApi.getRecordFileLink(id);

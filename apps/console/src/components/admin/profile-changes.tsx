@@ -23,7 +23,7 @@ import {
 import { FORM_LABELS } from '@/lib/form-labels';
 import { formatWhen } from './requests-list';
 
-function label(kind: 'doctor' | 'facility', key: string): string {
+function label(kind: 'doctor' | 'facility' | 'lab', key: string): string {
   return FORM_LABELS[kind][key] ?? key;
 }
 

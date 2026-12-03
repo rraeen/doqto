@@ -4,7 +4,10 @@ import {
   DoctorSearchPageSchema,
   FacilityPageSchema,
   FacilityProfileSchema,
+  LabListSchema,
+  LabProfileSchema,
   type FacilityProfile,
+  type LabProfile,
   ENDPOINTS,
   type DoctorProfile,
 } from '@doqto/shared';
@@ -91,4 +94,27 @@ export async function fetchFacilitySlugs(): Promise<string[]> {
     if (!cursor) break;
   }
   return slugs;
+}
+
+/** A listed lab, `null` when it is missing, unlisted or suspended. */
+export async function fetchLabProfile(slug: string): Promise<LabProfile | null> {
+  if (env.apiMocks) return null;
+  const res = await fetch(serverApiBase() + ENDPOINTS.labs.one(slug), {
+    next: { revalidate: 60, tags: [`lab:${slug}`] },
+    headers: { Accept: 'application/json' },
+  });
+  if (res.status === 404) return null;
+  if (!res.ok) throw new Error(`Lab request failed with ${res.status}`);
+  return LabProfileSchema.parse(await res.json());
+}
+
+/** Page addresses of listed labs, for the sitemap. */
+export async function fetchLabSlugs(): Promise<string[]> {
+  const res = await fetch(serverApiBase() + ENDPOINTS.labs.list, {
+    next: { revalidate: 3600 },
+    headers: { Accept: 'application/json' },
+  });
+  if (!res.ok) throw new Error(`Lab list request failed with ${res.status}`);
+  const body = LabListSchema.parse(await res.json());
+  return body.items.map((lab) => lab.slug);
 }

@@ -4,8 +4,8 @@ import { isApiError } from '@/lib/api/errors';
 import type { LabTest } from '@doqto/shared';
 import { ArrowLeft, Home, LogIn, MapPin, ShieldCheck } from 'lucide-react';
 import Link from 'next/link';
-import { useRouter } from 'next/navigation';
-import { useMemo, useState } from 'react';
+import { useRouter, useSearchParams } from 'next/navigation';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { Badge } from '@/components/ui/badge';
 import { Button, buttonVariants } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
@@ -15,30 +15,48 @@ import { LoadError } from '@/components/ui/load-error';
 import { Skeleton } from '@/components/ui/skeleton';
 import { toast } from '@/components/ui/toast';
 import { useI18n } from '@/i18n/provider';
-import { useCreateLabBooking, useLab } from '@/lib/labs';
+import {
+  LAB_BOOK_AHEAD_DAYS,
+  openLabWindows,
+  plusDays,
+  todayIst,
+  type LabDayChoice,
+} from '@/lib/lab-windows';
+import { useCreateLabBooking, useLab, usePayLabBooking } from '@/lib/labs';
 import { formatRupees } from '@/lib/money';
 import { useMe } from '@/lib/session';
 
-const WINDOWS = ['morning', 'afternoon', 'evening'] as const;
-const todayIst = () => new Date(Date.now() + 5.5 * 3_600_000).toISOString().slice(0, 10);
-const plusDays = (iso: string, n: number) =>
-  new Date(Date.parse(`${iso}T00:00:00Z`) + n * 86_400_000).toISOString().slice(0, 10);
-
-/** One lab: its tests by category, a cart, and the request form. Nothing is paid online. */
+/**
+ * One lab: its tests by category, a cart, and the request form. The patient pays at the lab, or
+ * online first when the lab offers it (LB-35): the request reaches the lab once it is paid.
+ */
 export function LabProfile({ slug }: { slug: string }) {
   const { t, locale } = useI18n();
   const router = useRouter();
   const me = useMe();
   const lab = useLab(slug);
   const book = useCreateLabBooking(slug);
+  const pay = usePayLabBooking();
+  const [payMethod, setPayMethod] = useState<'at_lab' | 'online'>('at_lab');
+  const params = useSearchParams();
+  const preset = params.get('tests');
+  const applied = useRef(false);
   const [picked, setPicked] = useState<string[]>([]);
+  useEffect(() => {
+    if (applied.current || !lab.data || !preset) return;
+    const known = new Set(lab.data.catalogue.tests.map((test) => test.id));
+    const ids = preset.split(',').filter((id) => known.has(id));
+    if (ids.length) setPicked(ids);
+    applied.current = true;
+  }, [lab.data, preset]);
   const [filter, setFilter] = useState('');
   const [name, setName] = useState('');
   const [mode, setMode] = useState<'lab' | 'home'>('lab');
   const [date, setDate] = useState(() => plusDays(todayIst(), 1));
-  const [window, setWindow] = useState<(typeof WINDOWS)[number]>('morning');
+  const [window, setWindow] = useState<LabDayChoice>('morning');
   const [address, setAddress] = useState('');
   const [note, setNote] = useState('');
+  const [consent, setConsent] = useState(false);
   const [errors, setErrors] = useState<{
     tests?: string;
     name?: string;
@@ -52,6 +70,11 @@ export function LabProfile({ slug }: { slug: string }) {
   const total = chosen.reduce((sum, x) => sum + x.pricePaise, 0);
   const homeOk =
     Boolean(lab.data?.homeCollection) && chosen.length > 0 && chosen.every((x) => x.homeCollection);
+  // What is shown is what is sent: home needs every test to allow it, and the time of day must be
+  // one the lab is open for on that day.
+  const visit: 'lab' | 'home' = mode === 'home' && homeOk ? 'home' : 'lab';
+  const openWindows = openLabWindows(lab.data?.hours ?? [], date);
+  const slot = openWindows.includes(window) ? window : (openWindows[0] ?? window);
   // Group by category, the lab's own order inside each.
   const needle = filter.trim().toLowerCase();
   const groups = useMemo(() => {
@@ -73,22 +96,38 @@ export function LabProfile({ slug }: { slug: string }) {
     const next: typeof errors = {};
     if (chosen.length === 0) next.tests = t('labs.errTests');
     if (name.trim().length < 2) next.name = t('labs.errName');
-    if (mode === 'home' && address.trim().length < 5) next.address = t('labs.errAddress');
+    if (visit === 'home' && address.trim().length < 5) next.address = t('labs.errAddress');
+    if (!consent) next.form = t('labs.errConsent');
     setErrors(next);
     if (Object.keys(next).length > 0) return;
+    const online = payMethod === 'online' && lab.data?.onlinePayment === true && total > 0;
     book.mutate(
       {
         testIds: chosen.map((x) => x.id),
         patientName: name.trim(),
-        mode: mode === 'home' && homeOk ? 'home' : 'lab',
+        mode: visit,
         date,
-        window,
-        ...(mode === 'home' ? { address: address.trim() } : {}),
+        window: slot,
+        ...(visit === 'home' ? { address: address.trim() } : {}),
         ...(note.trim() ? { note: note.trim() } : {}),
+        recordsConsent: true,
+        ...(online ? { paymentMethod: 'online' as const } : {}),
       },
       {
-        onSuccess: (b) => {
-          toast.success(t('labs.sent'));
+        onSuccess: async (b) => {
+          if (b.status !== 'payment_pending') {
+            toast.success(t('labs.sent'));
+            router.push(`/lab-bookings/${b.id}`);
+            return;
+          }
+          // Pay at once; if it does not finish, the booking page offers the payment again.
+          try {
+            const result = await pay.mutateAsync({ booking: b, patientPhone: me.data?.phone });
+            if (result.kind === 'paid') toast.success(t('labs.sentPaid'));
+            else toast.error(t(result.kind === 'unavailable' ? 'labs.payUnavailable' : 'labs.payNotDone'));
+          } catch {
+            toast.error(t('labs.payNotDone'));
+          }
           router.push(`/lab-bookings/${b.id}`);
         },
         onError: (err) =>
@@ -150,6 +189,14 @@ export function LabProfile({ slug }: { slug: string }) {
             </Badge>
           )}
         </div>
+        {data.phone && <p className="text-sm text-ink">{data.phone}</p>}
+        {data.about && <p className="text-sm text-ink-muted">{data.about}</p>}
+        {data.hours.length > 0 && (
+          <p className="text-sm text-ink-muted">
+            {t('labs.hoursLabel')}:{' '}
+            {data.hours.map((h) => `${h.start}–${h.end}`).filter((v, i, a) => a.indexOf(v) === i).join(', ')}
+          </p>
+        )}
       </header>
 
       <section aria-labelledby="tests-title" className="space-y-3">
@@ -226,9 +273,11 @@ export function LabProfile({ slug }: { slug: string }) {
             {t('labs.selected', { count: chosen.length })} ·{' '}
             <strong>{t('labs.total', { amount: money(total) })}</strong>
           </p>
-          <p className="text-xs text-ink-muted">{t('labs.payAtLab')}</p>
+          {!data.onlinePayment && <p className="text-xs text-ink-muted">{t('labs.payAtLab')}</p>}
 
-          {me.isPending ? (
+          {!data.acceptingRequests ? (
+            <p role="status" className="text-sm text-ink">{t('labs.notTaking')}</p>
+          ) : me.isPending ? (
             <Skeleton className="h-12 w-full" />
           ) : !me.data ? (
             <Link
@@ -264,7 +313,7 @@ export function LabProfile({ slug }: { slug: string }) {
                   <input
                     type="radio"
                     name="mode"
-                    checked={mode === 'lab'}
+                    checked={visit === 'lab'}
                     onChange={() => setMode('lab')}
                     className="size-5 accent-brand-600"
                   />
@@ -274,7 +323,7 @@ export function LabProfile({ slug }: { slug: string }) {
                   <input
                     type="radio"
                     name="mode"
-                    checked={mode === 'home'}
+                    checked={visit === 'home'}
                     disabled={!homeOk}
                     onChange={() => setMode('home')}
                     className="size-5 accent-brand-600"
@@ -285,10 +334,14 @@ export function LabProfile({ slug }: { slug: string }) {
                   <p className="text-xs text-ink-muted">{t('labs.homeUnavailable')}</p>
                 )}
               </fieldset>
-              {mode === 'home' && homeOk && (
+              {visit === 'home' && (
                 <Field
                   label={t('labs.address2')}
-                  hint={t('labs.addressHint')}
+                  hint={
+                    data.homePins.length > 0
+                      ? t('labs.pinsHint', { pins: data.homePins.join(', ') })
+                      : t('labs.addressHint')
+                  }
                   error={errors.address}
                 >
                   {({ id, describedBy, invalid }) => (
@@ -310,7 +363,7 @@ export function LabProfile({ slug }: { slug: string }) {
                       id={id}
                       type="date"
                       min={todayIst()}
-                      max={plusDays(todayIst(), 30)}
+                      max={plusDays(todayIst(), LAB_BOOK_AHEAD_DAYS)}
                       value={date}
                       onChange={(e) => setDate(e.target.value)}
                     />
@@ -321,10 +374,10 @@ export function LabProfile({ slug }: { slug: string }) {
                     <select
                       id={id}
                       className={inputClass}
-                      value={window}
+                      value={slot}
                       onChange={(e) => setWindow(e.target.value as typeof window)}
                     >
-                      {WINDOWS.map((w) => (
+                      {openWindows.map((w) => (
                         <option key={w} value={w}>
                           {t(`labs.window_${w}` as const)}
                         </option>
@@ -333,6 +386,13 @@ export function LabProfile({ slug }: { slug: string }) {
                   )}
                 </Field>
               </div>
+              {data.closedDates.includes(date) && (
+                <p role="alert" className="text-sm text-danger">{t('labs.closedDay')}</p>
+              )}
+              {!data.closedDates.includes(date) &&
+                openWindows.length === 0 && (
+                  <p role="alert" className="text-sm text-danger">{t('labs.windowClosed')}</p>
+                )}
               <Field label={t('labs.note')}>
                 {({ id }) => (
                   <Textarea
@@ -343,14 +403,60 @@ export function LabProfile({ slug }: { slug: string }) {
                   />
                 )}
               </Field>
+              {data.onlinePayment && (
+                <fieldset className="space-y-1">
+                  <legend className="mb-1 text-sm font-medium text-ink">{t('labs.payHow')}</legend>
+                  <label className="flex min-h-tap items-center gap-3 text-sm">
+                    <input
+                      type="radio"
+                      name="payment"
+                      checked={payMethod === 'at_lab'}
+                      onChange={() => setPayMethod('at_lab')}
+                      className="size-5 accent-brand-600"
+                    />
+                    {t('labs.payAtLabOption')}
+                  </label>
+                  <label className="flex min-h-tap items-center gap-3 text-sm">
+                    <input
+                      type="radio"
+                      name="payment"
+                      checked={payMethod === 'online'}
+                      onChange={() => setPayMethod('online')}
+                      className="size-5 accent-brand-600"
+                    />
+                    {t('labs.payOnlineOption')}
+                  </label>
+                  <p className="text-xs text-ink-muted">
+                    {payMethod === 'online' ? t('labs.payOnlineNote') : t('labs.payAtLab')}
+                  </p>
+                </fieldset>
+              )}
               {errors.form && (
                 <p role="alert" className="text-sm text-danger">
                   {errors.form}
                 </p>
               )}
-              <p className="text-xs leading-relaxed text-ink-muted">{t('labs.recordsNote')}</p>
-              <Button type="submit" size="lg" className="w-full" loading={book.isPending}>
-                {t('labs.submit')}
+              <label className="flex items-start gap-3 text-sm leading-relaxed text-ink">
+                <input
+                  type="checkbox"
+                  className="mt-1 size-4 shrink-0"
+                  checked={consent}
+                  onChange={(e) => setConsent(e.target.checked)}
+                />
+                <span>
+                  <span className="font-semibold">{t('labs.acceptNotice')}</span>
+                  <span className="mt-1 block text-ink-muted">{t('labs.recordsNote')}</span>
+                </span>
+              </label>
+              <Button
+                type="submit"
+                size="lg"
+                className="w-full"
+                loading={book.isPending || pay.isPending}
+              >
+                {payMethod === 'online' && data.onlinePayment && total > 0
+                  ? t('labs.payNow', { amount: money(total) })
+                  : t('labs.submit')}
               </Button>
             </form>
           )}

@@ -1369,6 +1369,316 @@ Preview:
 Doqto
 ```
 
+## doqto_lab_request_expired
+
+- Category: **UTILITY**
+- Code keys: `lab_request_expired`
+- Sent when: A lab booking request nobody answered within 24 hours expires (LB-09). Lab name, booking code and a link only: never a test name or a result.
+
+### English (en)
+
+Body:
+
+```
+Your request {{1}} at {{2}} was not answered within 24 hours, so it has expired.
+
+You can book another time here: {{3}}
+
+Doqto
+```
+
+Samples:
+
+1. bookingCode: K7Q2MX
+2. labName: City Diagnostics, Pune
+3. bookingLink: https://doqto.in/lab-bookings/7Kp2Qx
+
+Preview:
+
+```
+Your request K7Q2MX at City Diagnostics, Pune was not answered within 24 hours, so it has expired.
+
+You can book another time here: https://doqto.in/lab-bookings/7Kp2Qx
+
+Doqto
+```
+
+### Hindi (hi)
+
+Body:
+
+```
+आपका अनुरोध {{1}} ({{2}}) का 24 घंटे में जवाब नहीं मिला, इसलिए यह समाप्त हो गया।
+
+दूसरा समय यहाँ बुक कर सकते हैं: {{3}}
+
+Doqto
+```
+
+Samples:
+
+1. bookingCode: K7Q2MX
+2. labName: सिटी डायग्नोस्टिक्स, पुणे
+3. bookingLink: https://doqto.in/lab-bookings/7Kp2Qx
+
+Preview:
+
+```
+आपका अनुरोध K7Q2MX (सिटी डायग्नोस्टिक्स, पुणे) का 24 घंटे में जवाब नहीं मिला, इसलिए यह समाप्त हो गया।
+
+दूसरा समय यहाँ बुक कर सकते हैं: https://doqto.in/lab-bookings/7Kp2Qx
+
+Doqto
+```
+
+## doqto_lab_booking_accepted
+
+- Category: **UTILITY**
+- Code keys: `lab_booking_accepted`
+- Sent when: A lab accepts a booking request (LB-01). Code, lab name and a link only.
+
+### English (en)
+
+Body:
+
+```
+Your request {{1}} at {{2}} is accepted.
+
+See the time and place here: {{3}}
+
+Doqto
+```
+
+Samples:
+
+1. bookingCode: K7Q2MX
+2. labName: City Diagnostics, Pune
+3. bookingLink: https://doqto.in/lab-bookings/7Kp2Qx
+
+Preview:
+
+```
+Your request K7Q2MX at City Diagnostics, Pune is accepted.
+
+See the time and place here: https://doqto.in/lab-bookings/7Kp2Qx
+
+Doqto
+```
+
+### Hindi (hi)
+
+Body:
+
+```
+आपका अनुरोध {{1}} (लैब {{2}}) स्वीकार हो गया है।
+
+समय और जगह यहाँ देखें: {{3}}
+
+Doqto
+```
+
+Samples:
+
+1. bookingCode: K7Q2MX
+2. labName: सिटी डायग्नोस्टिक्स, पुणे
+3. bookingLink: https://doqto.in/lab-bookings/7Kp2Qx
+
+Preview:
+
+```
+आपका अनुरोध K7Q2MX (लैब सिटी डायग्नोस्टिक्स, पुणे) स्वीकार हो गया है।
+
+समय और जगह यहाँ देखें: https://doqto.in/lab-bookings/7Kp2Qx
+
+Doqto
+```
+
+## doqto_lab_booking_rejected
+
+- Category: **UTILITY**
+- Code keys: `lab_booking_rejected`
+- Sent when: A lab declines a booking request (LB-01). The reason stays in the app. Code, lab name and a link only.
+
+### English (en)
+
+Body:
+
+```
+Your request {{1}} at {{2}} was not accepted.
+
+See the details here: {{3}}
+
+Doqto
+```
+
+Samples:
+
+1. bookingCode: K7Q2MX
+2. labName: City Diagnostics, Pune
+3. bookingLink: https://doqto.in/lab-bookings/7Kp2Qx
+
+Preview:
+
+```
+Your request K7Q2MX at City Diagnostics, Pune was not accepted.
+
+See the details here: https://doqto.in/lab-bookings/7Kp2Qx
+
+Doqto
+```
+
+### Hindi (hi)
+
+Body:
+
+```
+आपका अनुरोध {{1}} (लैब {{2}}) स्वीकार नहीं हुआ।
+
+विवरण यहाँ देखें: {{3}}
+
+Doqto
+```
+
+Samples:
+
+1. bookingCode: K7Q2MX
+2. labName: सिटी डायग्नोस्टिक्स, पुणे
+3. bookingLink: https://doqto.in/lab-bookings/7Kp2Qx
+
+Preview:
+
+```
+आपका अनुरोध K7Q2MX (लैब सिटी डायग्नोस्टिक्स, पुणे) स्वीकार नहीं हुआ।
+
+विवरण यहाँ देखें: https://doqto.in/lab-bookings/7Kp2Qx
+
+Doqto
+```
+
+## doqto_lab_sample_collected
+
+- Category: **UTILITY**
+- Code keys: `lab_sample_collected`
+- Sent when: A lab marks the sample collected (LB-01). Code, lab name and a link only.
+
+### English (en)
+
+Body:
+
+```
+The sample for your request {{1}} at {{2}} has been collected.
+
+Follow it here: {{3}}
+
+Doqto
+```
+
+Samples:
+
+1. bookingCode: K7Q2MX
+2. labName: City Diagnostics, Pune
+3. bookingLink: https://doqto.in/lab-bookings/7Kp2Qx
+
+Preview:
+
+```
+The sample for your request K7Q2MX at City Diagnostics, Pune has been collected.
+
+Follow it here: https://doqto.in/lab-bookings/7Kp2Qx
+
+Doqto
+```
+
+### Hindi (hi)
+
+Body:
+
+```
+आपके अनुरोध {{1}} का नमूना {{2}} में ले लिया गया है।
+
+यहाँ देखें: {{3}}
+
+Doqto
+```
+
+Samples:
+
+1. bookingCode: K7Q2MX
+2. labName: सिटी डायग्नोस्टिक्स, पुणे
+3. bookingLink: https://doqto.in/lab-bookings/7Kp2Qx
+
+Preview:
+
+```
+आपके अनुरोध K7Q2MX का नमूना सिटी डायग्नोस्टिक्स, पुणे में ले लिया गया है।
+
+यहाँ देखें: https://doqto.in/lab-bookings/7Kp2Qx
+
+Doqto
+```
+
+## doqto_lab_report_ready
+
+- Category: **UTILITY**
+- Code keys: `lab_report_ready`
+- Sent when: A lab uploads a report for the first time (LB-01). The file is not in the message. Code, lab name and a link only.
+
+### English (en)
+
+Body:
+
+```
+The report for your request {{1}} at {{2}} is ready.
+
+Open it in the Doqto app: {{3}}
+
+Doqto
+```
+
+Samples:
+
+1. bookingCode: K7Q2MX
+2. labName: City Diagnostics, Pune
+3. bookingLink: https://doqto.in/lab-bookings/7Kp2Qx
+
+Preview:
+
+```
+The report for your request K7Q2MX at City Diagnostics, Pune is ready.
+
+Open it in the Doqto app: https://doqto.in/lab-bookings/7Kp2Qx
+
+Doqto
+```
+
+### Hindi (hi)
+
+Body:
+
+```
+आपके अनुरोध {{1}} की रिपोर्ट {{2}} में तैयार है।
+
+Doqto ऐप में खोलें: {{3}}
+
+Doqto
+```
+
+Samples:
+
+1. bookingCode: K7Q2MX
+2. labName: सिटी डायग्नोस्टिक्स, पुणे
+3. bookingLink: https://doqto.in/lab-bookings/7Kp2Qx
+
+Preview:
+
+```
+आपके अनुरोध K7Q2MX की रिपोर्ट सिटी डायग्नोस्टिक्स, पुणे में तैयार है।
+
+Doqto ऐप में खोलें: https://doqto.in/lab-bookings/7Kp2Qx
+
+Doqto
+```
+
 ## doqto_pharmacy_dispute_resolved
 
 - Category: **UTILITY**

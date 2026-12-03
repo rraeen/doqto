@@ -12,6 +12,8 @@ import { useState } from 'react';
 import { useT } from '@/i18n/provider';
 import { canOpenArea } from '@/lib/app-config';
 import { decideLabBooking, labBookingsKey, progressLabBooking } from '@/lib/lab-api';
+import { LabPaymentRecord } from './lab-payment';
+import { LabProblemsPanel } from './lab-problems-panel';
 import { BookingFacts, useLabBookings, useLabErrorText, useLabUnit } from './lab-shared';
 
 type Tab = 'requests' | 'open' | 'all';
@@ -115,6 +117,7 @@ function BookingRow({
           </Button>
         </form>
       )}
+      {canDecide && <LabPaymentRecord b={b} unitId={unitId} />}
       {message && (
         <p role="status" className={message.ok ? 'text-sm text-success' : 'text-sm text-danger'}>
           {message.text}
@@ -181,6 +184,7 @@ export function LabBookingsScreen() {
           </ul>
         )}
       </Panel>
+      {canDecide && <LabProblemsPanel unitId={unitId!} />}
     </>
   );
 }

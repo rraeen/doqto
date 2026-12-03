@@ -1,8 +1,14 @@
 'use client';
 
-import type { CreateLabBookingRequest } from '@doqto/shared';
+import type {
+  CreateLabBookingRequest,
+  LabBooking,
+  RescheduleLabBookingRequest,
+} from '@doqto/shared';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { isApiError } from './api/errors';
 import { labsApi } from './api/lazy';
+import { payWithRazorpay } from './razorpay';
 
 /**
  * Fetches a short-lived link to the report and saves the file. Demo storage is served by the API;
@@ -38,11 +44,33 @@ export const labKey = (slug: string) => ['lab', slug] as const;
 export const myLabBookingsKey = ['lab-bookings'] as const;
 export const myLabBookingKey = (id: string) => ['lab-bookings', id] as const;
 
-/** The approved labs, optionally only those in one city. */
-export function useLabs(city?: string) {
+/** One row per matching test. `city` only matters for "nearest", where its labs come first. */
+export function useLabCompare(q: string, sort: 'price' | 'nearest', city = '') {
+  const near = sort === 'nearest' ? city.trim() : '';
   return useQuery({
-    queryKey: labsKey(city),
-    queryFn: ({ signal }) => labsApi.listLabs(city, signal),
+    queryKey: ['labs', 'compare', q, sort, near],
+    queryFn: ({ signal }) =>
+      labsApi.compareLabs({ q, sort, ...(near ? { city: near } : {}) }, signal),
+    enabled: q.trim().length >= 2,
+    staleTime: 60_000,
+  });
+}
+
+/** The approved labs. The text is matched against test names, lab names and cities. */
+export function useLabs(q?: string) {
+  return useQuery({
+    queryKey: labsKey(q),
+    queryFn: ({ signal }) => labsApi.listLabs(q, signal),
+    staleTime: 60_000,
+  });
+}
+
+/** Labs for a city and a test or name. Used by the search page. */
+export function useLabSearch(input: { city?: string; q?: string }, enabled = true) {
+  return useQuery({
+    queryKey: ['labs', 'search', input.city ?? '', input.q ?? ''],
+    queryFn: ({ signal }) => labsApi.listLabs(input, signal),
+    enabled,
     staleTime: 60_000,
   });
 }
@@ -74,11 +102,31 @@ export function useMyLabBooking(id: string, enabled: boolean) {
   });
 }
 
+/** Lab staff who opened this report. Empty until someone at the lab opens it. */
+export function useLabReportOpens(id: string, enabled: boolean) {
+  return useQuery({
+    queryKey: [...myLabBookingKey(id), 'access'],
+    queryFn: ({ signal }) => labsApi.listLabReportOpens(id, signal),
+    enabled,
+  });
+}
+
 export function useCreateLabBooking(slug: string) {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: (body: CreateLabBookingRequest) => labsApi.createLabBooking(slug, body),
     onSuccess: () => void qc.invalidateQueries({ queryKey: myLabBookingsKey }),
+  });
+}
+
+export function useRescheduleLabBooking(id: string) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (body: RescheduleLabBookingRequest) => labsApi.rescheduleLabBooking(id, body),
+    onSuccess: (b) => {
+      qc.setQueryData(myLabBookingKey(id), b);
+      void qc.invalidateQueries({ queryKey: myLabBookingsKey });
+    },
   });
 }
 
@@ -88,6 +136,67 @@ export function useCancelLabBooking(id: string) {
     mutationFn: () => labsApi.cancelLabBooking(id),
     onSuccess: (b) => {
       qc.setQueryData(myLabBookingKey(id), b);
+      void qc.invalidateQueries({ queryKey: myLabBookingsKey });
+    },
+  });
+}
+
+export type LabPayResult =
+  | { kind: 'paid'; booking: LabBooking }
+  | { kind: 'dismissed' }
+  | { kind: 'failed' }
+  | { kind: 'unavailable' };
+
+/**
+ * Pays a `payment_pending` booking (LB-35), the same two ways a pharmacy order is paid: the demo
+ * gateway confirms at once; Razorpay opens Checkout and the API verifies the signature. A payment
+ * that did not finish is not an error: the booking stays payable until its time runs out. After a
+ * failed attempt the API is asked for a fresh gateway order first.
+ */
+export function usePayLabBooking() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async (input: { booking: LabBooking; patientPhone?: string }): Promise<LabPayResult> => {
+      let booking = input.booking;
+      if (booking.status !== 'payment_pending') return { kind: 'paid', booking };
+      if (booking.onlinePayment?.status === 'failed' || !booking.onlinePayment?.checkout) {
+        booking = await labsApi.retryLabPayment(booking.id);
+      }
+      const checkout = booking.onlinePayment?.checkout;
+      if (!checkout) return { kind: 'paid', booking };
+      if (checkout.provider === 'razorpay' && checkout.keyId) {
+        let result;
+        try {
+          result = await payWithRazorpay({
+            keyId: checkout.keyId,
+            orderId: checkout.orderId,
+            amount: checkout.amount,
+            doctorName: booking.lab.name,
+            patientName: booking.patientName,
+            patientPhone: input.patientPhone ?? '',
+          });
+        } catch {
+          return { kind: 'unavailable' };
+        }
+        if (result.kind === 'dismissed') return { kind: 'dismissed' };
+        if (result.kind === 'failed') return { kind: 'failed' };
+        try {
+          const paid = await labsApi.verifyLabPayment(booking.id, {
+            razorpayOrderId: result.response.razorpay_order_id,
+            razorpayPaymentId: result.response.razorpay_payment_id,
+            razorpaySignature: result.response.razorpay_signature,
+          });
+          return { kind: 'paid', booking: paid };
+        } catch (err) {
+          if (isApiError(err, 'VALIDATION_FAILED')) return { kind: 'failed' };
+          throw err;
+        }
+      }
+      return { kind: 'paid', booking: await labsApi.payLabBookingDemo(booking.id) };
+    },
+    onSuccess: (result, vars) => {
+      if (result.kind === 'paid') qc.setQueryData(myLabBookingKey(result.booking.id), result.booking);
+      else void qc.invalidateQueries({ queryKey: myLabBookingKey(vars.booking.id) });
       void qc.invalidateQueries({ queryKey: myLabBookingsKey });
     },
   });

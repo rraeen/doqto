@@ -21,7 +21,7 @@ import { Unit } from './organization.schema';
 import { requireOwner, WorkspacesService } from './workspaces.service';
 
 /** The kinds of service whose public profile the owner edits and the Doqto team approves. */
-export type ProfileKind = Extract<WorkspaceType, 'doctor' | 'facility'>;
+export type ProfileKind = Extract<WorkspaceType, 'doctor' | 'facility' | 'lab'>;
 
 /** The form fields (of this kind of service) whose answers differ. Both sides come from `checkUnitProfile`. */
 export function changedFields(

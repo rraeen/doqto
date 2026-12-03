@@ -20,7 +20,7 @@ import {
 } from './unit-profile.service';
 import { UnitPublishingService } from './unit-publishing.service';
 
-const PROFILE_KINDS: ProfileKind[] = ['doctor', 'facility'];
+const PROFILE_KINDS: ProfileKind[] = ['doctor', 'facility', 'lab'];
 
 /**
  * The Doqto team's review of changes doctors and Hospitals / Clinics made to their profile.
@@ -112,7 +112,7 @@ export class PlatformProfileChangesService {
         const updated = (await this.units.findById(unit._id).exec())!;
         const org = await this.organizations.findById(updated.organizationId).exec();
         if (org) await this.publishing.sync(updated, org.ownerAccountId);
-        if (change.photoKey && change.photoUrl) {
+        if (change.photoKey && change.photoUrl && kind !== 'lab') {
           await this.publishing.setPhoto(updated._id, kind, change.photoKey, change.photoUrl);
         }
       } catch (e) {

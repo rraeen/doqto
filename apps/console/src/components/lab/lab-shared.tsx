@@ -29,6 +29,7 @@ export const rupees = (paise: number) =>
   '₹' + (paise / 100).toLocaleString('en-IN', { maximumFractionDigits: 2 });
 
 const TONES: Record<LabBookingStatus, StatusTone> = {
+  payment_pending: 'neutral',
   requested: 'warning',
   accepted: 'info',
   sample_collected: 'info',

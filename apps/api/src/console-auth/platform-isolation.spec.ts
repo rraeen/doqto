@@ -6,9 +6,15 @@ import { PharmacyCashController } from '../pharmacy/pharmacy-cash.controller';
 import { PharmacyAdminController } from '../pharmacy/pharmacy-admin.controller';
 import { PharmacyAdminOrdersController } from '../pharmacy/pharmacy-admin-orders.controller';
 import { PharmacyDeliveryFeeController } from '../pharmacy/pharmacy-delivery-fee.controller';
+import { LabAdminProblemsController } from '../labs/lab-problems.controller';
 import { PharmacyAdminDisputesController } from '../pharmacy/pharmacy-cases.controllers';
 import { PharmacyAdminSettlementsController } from '../pharmacy/pharmacy-settlements.controller';
 import { ZonesController } from '../zones/zones.controller';
+import { LabNumbersController } from '../labs/lab-numbers.controller';
+import {
+  PlatformLabCommissionsController,
+  PlatformLabSettlementsController,
+} from '../labs/lab-settlements.controller';
 import { PlatformAuthGuard } from './platform-auth.guard';
 import { PlatformMeController } from './platform-me.controller';
 import { PLATFORM_ANY_ROLE_KEY, PLATFORM_PERMISSION_KEY } from './platform-permission';
@@ -31,6 +37,7 @@ import { TeamController } from './team.controller';
  * zone A cannot match zone B.
  */
 const CONTROLLERS = [
+  LabNumbersController,
   PlatformMeController,
   PlatformReportsController,
   ZonesController,
@@ -40,6 +47,7 @@ const CONTROLLERS = [
   PharmacyAdminController,
   PharmacyAdminOrdersController,
   PharmacyAdminDisputesController,
+  LabAdminProblemsController,
   PharmacyAdminSettlementsController,
   PharmacyCashController,
   PharmacyDeliveryFeeController,
@@ -47,6 +55,8 @@ const CONTROLLERS = [
   PlatformTotpController,
   PlatformViewLogController,
   PlatformSecurityController,
+  PlatformLabSettlementsController,
+  PlatformLabCommissionsController,
 ];
 
 function routedMethods(ctrl: new (...args: never[]) => unknown): string[] {

@@ -2,6 +2,7 @@ import {
   RECORD_FILE_MAX_BYTES,
   type HealthRecord,
   type HealthRecordsPage,
+  type LabReportConsent,
   type RecordFileLink,
 } from '@doqto/shared';
 import {
@@ -46,6 +47,21 @@ export class RecordsController {
   @ApiOkResponse({ description: 'HealthRecordsPage' })
   list(@CurrentUser() user: AuthUser, @Query() q: RecordsQueryDto): Promise<HealthRecordsPage> {
     return this.records.list(user.id, q);
+  }
+
+  /** The Records notice this patient accepted for lab reports. */
+  @Get('lab-notice')
+  @ApiOkResponse({ description: 'LabReportConsent' })
+  labNotice(@CurrentUser() user: AuthUser): Promise<LabReportConsent> {
+    return this.records.labNotice(user.id);
+  }
+
+  /** Stops new lab copies and deletes the ones already kept. */
+  @Post('lab-notice/withdraw')
+  @HttpCode(204)
+  @ApiNoContentResponse()
+  async withdraw(@CurrentUser() user: AuthUser): Promise<void> {
+    await this.records.withdrawLabCopies(user.id);
   }
 
   /** Multipart: the `file` (PDF, JPEG, PNG or WebP, up to 5 MB) and the text fields. */

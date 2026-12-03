@@ -48,7 +48,10 @@ describe('lab reports in the patient’s Records', () => {
     await post('console/auth/verify', { identifier: admin, code: DEMO_CODE }).expect(200);
     await db
       .collection('accounts')
-      .updateOne({ email: admin }, { $set: { platformRole: 'admin', totpConfirmedAt: new Date() } });
+      .updateOne(
+        { email: admin },
+        { $set: { platformRole: 'admin', totpConfirmedAt: new Date() } },
+      );
     const adminJar = cookieJar(
       await post('console/auth/login', { identifier: admin, password: PASSWORD }).expect(200),
     );
@@ -127,6 +130,7 @@ describe('lab reports in the patient’s Records', () => {
             mode: 'lab',
             date: addDays(istDate(), 1),
             window: 'morning',
+            recordsConsent: true,
           })
           .expect(201)
       ).body,
@@ -154,7 +158,12 @@ describe('lab reports in the patient’s Records', () => {
     const b = await collected(patient);
     expect((await records(patient)).total).toBe(0);
 
-    await http().put(b.url('report')).set('Cookie', ownerJar).attach('file', PDF, pdf).expect(200);
+    await http()
+      .put(b.url('report'))
+      .set('Cookie', ownerJar)
+      .field('reason', 'Corrected file')
+      .attach('file', PDF, pdf)
+      .expect(200);
     const page = await records(patient);
     expect(page.total).toBe(1);
     expect(page.items[0]).toMatchObject({
@@ -183,7 +192,12 @@ describe('lab reports in the patient’s Records', () => {
     const patient = await login(app);
     const other = await login(app);
     const b = await collected(patient);
-    await http().put(b.url('report')).set('Cookie', ownerJar).attach('file', PDF, pdf).expect(200);
+    await http()
+      .put(b.url('report'))
+      .set('Cookie', ownerJar)
+      .field('reason', 'Corrected file')
+      .attach('file', PDF, pdf)
+      .expect(200);
     const id = (await records(patient)).items[0]!.id;
     expect((await records(other)).total).toBe(0);
     await http().get(`/api/v1/me/records/${id}/file`).set('Authorization', other.auth).expect(404);
@@ -193,11 +207,17 @@ describe('lab reports in the patient’s Records', () => {
   it('a replaced report updates the same copy instead of adding another', async () => {
     const patient = await login(app);
     const b = await collected(patient);
-    await http().put(b.url('report')).set('Cookie', ownerJar).attach('file', PDF, pdf).expect(200);
+    await http()
+      .put(b.url('report'))
+      .set('Cookie', ownerJar)
+      .field('reason', 'Corrected file')
+      .attach('file', PDF, pdf)
+      .expect(200);
     const first = (await records(patient)).items[0]!;
     await http()
       .put(b.url('report'))
       .set('Cookie', ownerJar)
+      .field('reason', 'Corrected file')
       .attach('file', PNG, { filename: 'cbc.png', contentType: 'image/png' })
       .expect(200);
     const page = await records(patient);
@@ -209,13 +229,23 @@ describe('lab reports in the patient’s Records', () => {
   it('the patient can delete it; it stays deleted when the lab replaces the report, and the lab booking keeps its report', async () => {
     const patient = await login(app);
     const b = await collected(patient);
-    await http().put(b.url('report')).set('Cookie', ownerJar).attach('file', PDF, pdf).expect(200);
+    await http()
+      .put(b.url('report'))
+      .set('Cookie', ownerJar)
+      .field('reason', 'Corrected file')
+      .attach('file', PDF, pdf)
+      .expect(200);
     const id = (await records(patient)).items[0]!.id;
     await http().delete(`/api/v1/me/records/${id}`).set('Authorization', patient.auth).expect(204);
     expect((await records(patient)).total).toBe(0);
 
     // The lab replaces the report: no copy comes back.
-    await http().put(b.url('report')).set('Cookie', ownerJar).attach('file', PDF, pdf).expect(200);
+    await http()
+      .put(b.url('report'))
+      .set('Cookie', ownerJar)
+      .field('reason', 'Corrected file')
+      .attach('file', PDF, pdf)
+      .expect(200);
     expect((await records(patient)).total).toBe(0);
     // The lab booking still has the report for the patient to download.
     const mine = LabBookingSchema.parse(
@@ -236,7 +266,12 @@ describe('lab reports in the patient’s Records', () => {
   it('deleting the account deletes the copy too', async () => {
     const patient = await login(app);
     const b = await collected(patient);
-    await http().put(b.url('report')).set('Cookie', ownerJar).attach('file', PDF, pdf).expect(200);
+    await http()
+      .put(b.url('report'))
+      .set('Cookie', ownerJar)
+      .field('reason', 'Corrected file')
+      .attach('file', PDF, pdf)
+      .expect(200);
     expect((await records(patient)).total).toBe(1);
     await http()
       .delete('/api/v1/me')
@@ -258,6 +293,7 @@ describe('lab reports in the patient’s Records', () => {
       await http()
         .put(b.url('report'))
         .set('Cookie', ownerJar)
+        .field('reason', 'Corrected file')
         .attach('file', PDF, pdf)
         .expect(200);
       // As if the report was uploaded before copies were made.
@@ -290,6 +326,7 @@ describe('lab reports in the patient’s Records', () => {
       await http()
         .put(b.url('report'))
         .set('Cookie', ownerJar)
+        .field('reason', 'Corrected file')
         .attach('file', PDF, pdf)
         .expect(200);
       const id = (await records(patient)).items[0]!.id;
@@ -300,6 +337,7 @@ describe('lab reports in the patient’s Records', () => {
       await http()
         .put(b.url('report'))
         .set('Cookie', ownerJar)
+        .field('reason', 'Corrected file')
         .attach('file', PDF, pdf)
         .expect(200);
       expect((await records(patient)).total).toBe(0);
@@ -309,6 +347,7 @@ describe('lab reports in the patient’s Records', () => {
       await http()
         .put(b.url('report'))
         .set('Cookie', ownerJar)
+        .field('reason', 'Corrected file')
         .attach('file', PNG, { filename: 'c.png', contentType: 'image/png' })
         .expect(200);
       const page = await records(patient);
@@ -324,6 +363,7 @@ describe('lab reports in the patient’s Records', () => {
       await http()
         .put(b.url('report'))
         .set('Cookie', ownerJar)
+        .field('reason', 'Corrected file')
         .attach('file', PDF, pdf)
         .expect(200);
       await save(other, b.id).expect(404);

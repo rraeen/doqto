@@ -28,6 +28,7 @@ export const notificationsApi = lazyModule(() => import('./notifications'));
 export const recordsApi = lazyModule(() => import('./records'));
 export const chatsApi = lazyModule(() => import('./chats'));
 export const labsApi = lazyModule(() => import('./labs'));
+export const labProblemsApi = lazyModule(() => import('./lab-problems'));
 export const facilitiesApi = lazyModule(() => import('./facilities'));
 export const favouritesApi = lazyModule(() => import('./favourites'));
 export const pharmacyApi = lazyModule(() => import('./pharmacy'));

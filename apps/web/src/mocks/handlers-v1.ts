@@ -471,7 +471,7 @@ export const handlersV1 = [
   http.get(url(ENDPOINTS.search), ({ request }) => {
     const q = new URL(request.url).searchParams.get('q') ?? '';
     const doctors = db.searchListed({ q, radiusKm: 25 }).slice(0, 12);
-    return ok(SearchResponseSchema, { facilities: [], doctors });
+    return ok(SearchResponseSchema, { facilities: [], doctors, labs: [] });
   }),
 
   /* ---------- Saved doctors ---------- */

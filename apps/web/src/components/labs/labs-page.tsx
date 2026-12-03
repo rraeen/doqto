@@ -9,14 +9,21 @@ import { EmptyState } from '@/components/ui/empty-state';
 import { Input } from '@/components/ui/input';
 import { Skeleton } from '@/components/ui/skeleton';
 import { useI18n } from '@/i18n/provider';
+import { PILOT_CITIES } from '@/lib/cities';
 import { useDebounced } from '@/lib/records';
-import { useLabs } from '@/lib/labs';
+import { useLabCompare, useLabs } from '@/lib/labs';
+import { formatRupees } from '@/lib/money';
 
 /** The approved labs: search by city, open one to pick tests and send a request. */
 export function LabsPage() {
-  const { t } = useI18n();
+  const { t, locale } = useI18n();
   const [search, setSearch] = useState('');
-  const labs = useLabs(useDebounced(search, 300).trim() || undefined);
+  const [sort, setSort] = useState<'price' | 'nearest'>('price');
+  const [city, setCity] = useState('');
+  const q = useDebounced(search, 300).trim();
+  const labs = useLabs(q || undefined);
+  const compare = useLabCompare(q, sort, useDebounced(city, 300));
+  const money = (paise: number) => formatRupees(paise, locale === 'hi' ? 'hi-IN' : 'en-IN');
 
   return (
     <div className="space-y-6">
@@ -41,6 +48,65 @@ export function LabsPage() {
           onChange={(e) => setSearch(e.target.value)}
         />
       </div>
+
+      {q.length >= 2 && (
+        <section className="space-y-3">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <h2 className="text-base font-bold text-ink">{t('labs.compareTitle')}</h2>
+            <div className="flex gap-2">
+              <button type="button" className="text-sm font-semibold underline" aria-pressed={sort === 'price'} onClick={() => setSort('price')}>
+                {t('labs.comparePrice')}
+              </button>
+              <button type="button" className="text-sm font-semibold underline" aria-pressed={sort === 'nearest'} onClick={() => setSort('nearest')}>
+                {t('labs.compareNear')}
+              </button>
+            </div>
+          </div>
+          {/* Labs have no map point yet, so "nearest" means the patient's city first. */}
+          {sort === 'nearest' && (
+            <div className="max-w-sm space-y-1">
+              <label className="block space-y-1">
+                <span className="text-sm font-medium">{t('labs.compareCity')}</span>
+                <Input
+                  list="doqto-lab-cities"
+                  value={city}
+                  maxLength={80}
+                  placeholder={t('search.cityPlaceholder')}
+                  autoComplete="address-level2"
+                  onChange={(e) => setCity(e.target.value)}
+                />
+              </label>
+              <datalist id="doqto-lab-cities">
+                {PILOT_CITIES.map((c) => (
+                  <option key={c} value={c} />
+                ))}
+              </datalist>
+              {!city.trim() && <p className="text-sm text-ink-muted">{t('labs.compareCityHint')}</p>}
+            </div>
+          )}
+          {compare.isPending ? null : compare.isError ? (
+            <p role="alert" className="text-sm text-danger">{t('common.somethingWrong')}</p>
+          ) : compare.data && compare.data.items.length === 0 ? (
+            <p className="text-sm text-ink-muted">{t('labs.compareEmpty')}</p>
+          ) : (
+            <ul className="divide-y divide-line rounded-3xl border border-line bg-white">
+              {compare.data?.items.map((row) => (
+                <li key={`${row.labId}-${row.testId}`} className="flex flex-wrap items-center justify-between gap-3 px-4 py-3">
+                  <div>
+                    <p className="font-semibold text-ink">{row.testName}</p>
+                    <p className="text-sm text-ink-muted">
+                      {row.labName} · {row.city} · {row.homeCollection ? t('labs.compareHome') : t('labs.compareVisit')}
+                    </p>
+                  </div>
+                  <Link href={`/labs/${row.slug}?tests=${row.testId}`} className="font-semibold text-brand-700">
+                    {money(row.pricePaise)}
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          )}
+        </section>
+      )}
 
       {labs.isPending ? (
         <div className="space-y-3" aria-busy>

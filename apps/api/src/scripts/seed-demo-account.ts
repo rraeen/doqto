@@ -273,31 +273,35 @@ async function main(): Promise<void> {
 
     // ---- Pharmacy: shop settings, categories and products, platform delivery fees -------------
     const shopSvc = get(PharmacyShopService);
-    await shopSvc.put(accountId, pharmacyUnitId, {
-      name: 'Arjun Medical Store',
-      logoUrl: null,
-      phone: DEMO_ACCOUNT.phone,
-      about: 'Medicines, health devices and home delivery in Civil Lines, Bareilly.',
-      addressLine: '18 Station Road, Civil Lines, Bareilly 243001',
-      area: 'Civil Lines',
-      city: CITY,
-      state: 'Uttar Pradesh',
-      pincode: '243001',
-      location: { type: 'Point', coordinates: PIN },
-      gstNumber: '09ABCDE1234F1Z5',
-      hours: ALL_DAYS.map((day) => ({ day, start: '09:00', end: '21:00' })),
-      delivery: {
-        enabled: true,
-        area: { type: 'pincodes', pincodes: ['243001'] },
-        feePaise: 2000,
-        freeAbovePaise: 50000,
-        minOrderPaise: 10000,
-        etaMinutes: 45,
-        cutoffTime: null,
-      },
-      pickupEnabled: true,
-      codEnabled: true,
-    });
+    const putShop = (start: string, end: string) =>
+      shopSvc.put(accountId, pharmacyUnitId, {
+        name: 'Arjun Medical Store',
+        logoUrl: null,
+        phone: DEMO_ACCOUNT.phone,
+        about: 'Medicines, health devices and home delivery in Civil Lines, Bareilly.',
+        addressLine: '18 Station Road, Civil Lines, Bareilly 243001',
+        area: 'Civil Lines',
+        city: CITY,
+        state: 'Uttar Pradesh',
+        pincode: '243001',
+        location: { type: 'Point', coordinates: PIN },
+        gstNumber: '09ABCDE1234F1Z5',
+        hours: ALL_DAYS.map((day) => ({ day, start, end })),
+        delivery: {
+          enabled: true,
+          area: { type: 'pincodes', pincodes: ['243001'] },
+          feePaise: 2000,
+          freeAbovePaise: 50000,
+          minOrderPaise: 10000,
+          etaMinutes: 45,
+          cutoffTime: null,
+        },
+        pickupEnabled: true,
+        codEnabled: true,
+      });
+    // Open all day while seeding: the demo order below needs an open shop, and the seed must work
+    // at any hour. The shop gets its usual hours once the order is in.
+    await putShop('00:00', '23:59');
     await shopSvc.setOpen(accountId, pharmacyUnitId, { isOpen: true });
     const shops = model<PharmacyShop>(PharmacyShop);
     await shops
@@ -353,6 +357,7 @@ async function main(): Promise<void> {
           { upToKm: 6, feePaise: 4000 },
           { upToKm: 10, feePaise: 6000 },
         ],
+        reason: 'Demo account seed',
       },
     );
 
@@ -448,6 +453,7 @@ async function main(): Promise<void> {
       await get(PharmacyInvoicesService).ensureInvoice(doc);
       orderCount = 1;
     }
+    await putShop('09:00', '21:00');
 
     console.warn(
       `Demo account ready in ${dbName}: ${DEMO_ACCOUNT.name} (${DEMO_ACCOUNT.phone}, console ` +

@@ -30,7 +30,7 @@ import { toast } from '@/components/ui/toast';
 import { useI18n } from '@/i18n/provider';
 import { env } from '@/lib/env';
 import { downloadTextFile } from '@/lib/prescription';
-import { downloadRecordFile, fromApiRecord, useDeleteRecord, useRecords } from '@/lib/records';
+import { downloadRecordFile, fromApiRecord, useDeleteRecord, useLabReportConsent, useRecords, useWithdrawLabCopies } from '@/lib/records';
 import {
   NO_FILTERS,
   STATUS_LABEL,
@@ -347,6 +347,8 @@ export function RecordsPage() {
         )}
       </div>
 
+      {live && !preview && <LabCopyNotice />}
+
       {live && (
         <div className="space-y-4 sm:space-y-6">
           <label className="neu-inset flex h-12 w-full items-center gap-3 rounded-2xl px-5 sm:h-14">
@@ -391,5 +393,62 @@ export function RecordsPage() {
         }}
       />
     </div>
+  );
+}
+
+function LabCopyNotice() {
+  const { t, locale } = useI18n();
+  const notice = useLabReportConsent(true);
+  const withdraw = useWithdrawLabCopies();
+  const [open, setOpen] = useState(false);
+  const stamp = (at: string) =>
+    new Intl.DateTimeFormat(locale === 'hi' ? 'hi-IN' : 'en-IN', {
+      dateStyle: 'medium',
+      timeStyle: 'short',
+      timeZone: 'Asia/Kolkata',
+    }).format(new Date(at));
+  if (!notice.data?.acceptedAt) return null;
+  const agreed = notice.data;
+  const acceptedAt = agreed.acceptedAt;
+  if (!acceptedAt) return null;
+  return (
+    <section className="rounded-3xl border border-line p-4 sm:p-5">
+      <h2 className="text-base font-bold text-ink">{t('records.consentTitle')}</h2>
+      <p className="mt-1 text-sm leading-relaxed text-ink-muted">{t('records.consentNote')}</p>
+      <p className="mt-2 text-sm text-ink">
+        {t('records.consentAgreed', { date: stamp(acceptedAt), version: agreed.noticeVersion })}
+      </p>
+      {agreed.withdrawnAt ? (
+        <p className="mt-1 text-sm text-ink-muted">
+          {t('records.consentWithdrawn', { date: stamp(agreed.withdrawnAt) })}
+        </p>
+      ) : (
+        <Button type="button" variant="outline" className="mt-3" onClick={() => setOpen(true)}>
+          {t('records.withdraw')}
+        </Button>
+      )}
+      <ConfirmSheet
+        open={open}
+        onOpenChange={setOpen}
+        title={t('records.withdrawTitle')}
+        description={t('records.withdrawBody')}
+        confirmLabel={t('records.withdraw')}
+        cancelLabel={t('common.cancel')}
+        danger
+        loading={withdraw.isPending}
+        onConfirm={() =>
+          withdraw.mutate(undefined, {
+            onSuccess: () => {
+              setOpen(false);
+              toast.success(t('records.withdrew'));
+            },
+            onError: () => {
+              setOpen(false);
+              toast.error(t('records.withdrawFailed'));
+            },
+          })
+        }
+      />
+    </section>
   );
 }

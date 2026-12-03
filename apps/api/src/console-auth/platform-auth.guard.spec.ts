@@ -59,7 +59,7 @@ describe('PlatformAuthGuard', () => {
     const { ok, user } = await run('plain');
     expect(ok).toBe(true);
     expect(user?.roles).toEqual(['super_admin']);
-    expect(user?.permissions).toHaveLength(22);
+    expect(user?.permissions).toHaveLength(23);
     expect(user?.id).toBe(id);
   });
 

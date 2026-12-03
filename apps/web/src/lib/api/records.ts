@@ -2,10 +2,12 @@ import {
   ENDPOINTS,
   HealthRecordSchema,
   HealthRecordsPageSchema,
+  LabReportConsentSchema,
   RecordFileLinkSchema,
   type CreateRecordFields,
   type HealthRecord,
   type HealthRecordsPage,
+  type LabReportConsent,
   type RecordFileLink,
 } from '@doqto/shared';
 import { z } from 'zod';
@@ -59,4 +61,12 @@ export function getRecordFileLink(id: string): Promise<RecordFileLink> {
 
 export function deleteRecord(id: string): Promise<void> {
   return apiRequest(ENDPOINTS.myRecord(id), { method: 'DELETE', schema: NoContent });
+}
+
+export function getLabReportConsent(signal?: AbortSignal): Promise<LabReportConsent> {
+  return apiRequest(ENDPOINTS.myLabReportConsent, { schema: LabReportConsentSchema, signal });
+}
+
+export function withdrawLabReportConsent(): Promise<void> {
+  return apiRequest(ENDPOINTS.myLabReportConsentWithdraw, { method: 'POST', schema: NoContent });
 }

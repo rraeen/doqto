@@ -227,6 +227,7 @@ describe('hospitals and clinics, public', () => {
     );
     expect(res.facilities.map((f) => f.name)).toEqual(['Sunrise Hospital']);
     expect(res.doctors).toEqual([]);
+    expect(res.labs).toEqual([]);
 
     const both = SearchResponseSchema.parse(
       (await http().get('/api/v1/search').query({ q: 'pub', city: CITY }).expect(200)).body,
@@ -236,6 +237,7 @@ describe('hospitals and clinics, public', () => {
     // "pub" also starts the city name, so both hospitals match
     expect(both.facilities.map((f) => f.name)).toEqual(['Lotus Nursing Home', 'Sunrise Hospital']);
     expect(both.facilities.find((f) => f.slug === LOTUS.slug)!.addressLine).toBe('9 Gokul Road');
+    expect(both.labs).toEqual([]);
 
     await http().get('/api/v1/search').expect(400);
     await http().get('/api/v1/search').query({ q: 'a' }).expect(400);

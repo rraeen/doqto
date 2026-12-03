@@ -25,6 +25,7 @@ import { toast } from '@/components/ui/toast';
 import { useT } from '@/i18n/provider';
 import { searchApi } from '@/lib/api/lazy';
 import { authErrorMessage } from '@/lib/api/messages';
+import { PILOT_CITIES } from '@/lib/cities';
 import type { DoctorSearchParams } from '@/lib/api/doctors';
 import { formatRupees } from '@/lib/money';
 import {
@@ -45,12 +46,11 @@ import {
 } from '@/lib/search-filters';
 import { DoctorCard, formatDistance } from './doctor-card';
 import { FacilitiesGroup } from './facilities-group';
+import { LabsGroup } from './labs-group';
 import { FiltersSheet } from './filters-sheet';
 
 // Kept here too: other modules and tests import it from the search page.
 export { formatDistance };
-
-const PILOT_CITIES = ['Bareilly', 'Lucknow', 'Kanpur', 'Moradabad', 'Shahjahanpur', 'Agra'];
 
 interface Coords {
   lat: number;
@@ -78,6 +78,7 @@ export function SearchPage({
   const urlSpecialty = params.get('specialty') ?? '';
   const urlQ = params.get('q') ?? '';
   const nearOn = params.get('near') === '1';
+  const forLabs = params.get('for') === 'labs';
   const filters = readFilters(params);
 
   // The boxes start from the link (a shared or reloaded search) and drive it from then on. No city
@@ -94,19 +95,24 @@ export function SearchPage({
     q?: string;
     near?: boolean;
     filters?: SearchFilters;
+    forLabs?: boolean;
   }) => {
     const sp = new URLSearchParams();
+    const labsMode = next.forLabs ?? forLabs;
     const c = (next.city ?? city).trim();
-    const s = next.specialty ?? specialty;
     const n = (next.q ?? q).trim();
     if (c) sp.set('city', c);
-    if (s) sp.set('specialty', s);
     if (n.length >= 2) sp.set('q', n);
-    const near = next.near ?? nearOn;
-    if (near) sp.set('near', '1');
-    // "Nearest" only means something with a location: turning near-me off puts the order back.
-    const f = next.filters ?? filters;
-    writeFilters(sp, near || f.sort !== 'nearest' ? f : { ...f, sort: 'best' });
+    if (labsMode) {
+      sp.set('for', 'labs');
+    } else {
+      const s = next.specialty ?? specialty;
+      if (s) sp.set('specialty', s);
+      const near = next.near ?? nearOn;
+      if (near) sp.set('near', '1');
+      const f = next.filters ?? filters;
+      writeFilters(sp, near || f.sort !== 'nearest' ? f : { ...f, sort: 'best' });
+    }
     router.replace(`/search${sp.size ? `?${sp}` : ''}`, { scroll: false });
   };
 
@@ -169,7 +175,9 @@ export function SearchPage({
 
   // Every box is optional: with none filled in, the page lists every doctor, a page at a time.
   // (With Near me on, wait for the location.)
-  const query: DoctorSearchParams | null = nearOn
+  const query: DoctorSearchParams | null = forLabs
+    ? null
+    : nearOn
     ? coords
       ? {
           near: `${coords.lat.toFixed(5)},${coords.lng.toFixed(5)}`,
@@ -200,6 +208,7 @@ export function SearchPage({
   // Hospitals and clinics are found by name or city; the doctor-only choices (speciality, fee,
   // language, near me) mean the patient is looking for a doctor, so the group stays out of the way.
   const showPlaces =
+    !forLabs &&
     !nearOn &&
     !urlSpecialty &&
     activeFilterCount(filters) === 0 &&
@@ -210,7 +219,7 @@ export function SearchPage({
     <div className="space-y-4 lg:grid lg:grid-cols-[340px_1fr] lg:items-start lg:gap-x-8 lg:gap-y-2 lg:space-y-0">
       <div className="lg:col-span-2">
         <div className="flex items-center justify-between gap-3">
-          <PageTitle>{t('search.title')}</PageTitle>
+          <PageTitle>{forLabs ? t('search.labsTitle') : t('search.title')}</PageTitle>
           <Link
             href="/saved"
             className="inline-flex min-h-11 items-center gap-1.5 text-sm font-semibold text-brand-700 hover:underline"
@@ -218,6 +227,28 @@ export function SearchPage({
             <Heart className="size-4" aria-hidden />
             {t('search.savedDoctors')}
           </Link>
+        </div>
+        <div role="group" aria-label={t('search.lookingFor')} className="mt-3 flex gap-2">
+          <Button
+            type="button"
+            variant={forLabs ? 'outline' : 'secondary'}
+            aria-pressed={!forLabs}
+            onClick={() => go({ forLabs: false })}
+          >
+            {t('search.forDoctors')}
+          </Button>
+          <Button
+            type="button"
+            variant={forLabs ? 'secondary' : 'outline'}
+            aria-pressed={forLabs}
+            onClick={() => {
+              setSpecialty('');
+              setCoords(null);
+              go({ forLabs: true, specialty: '', near: false });
+            }}
+          >
+            {t('search.forLabs')}
+          </Button>
         </div>
       </div>
       <form
@@ -241,21 +272,23 @@ export function SearchPage({
               onChange={(e) => setCity(e.target.value)}
             />
           </label>
-          <label className="space-y-1">
-            <span className="text-sm font-medium">{t('search.specialtyLabel')}</span>
-            <select
-              className="neu-inset h-tap w-full rounded-2xl border-0 px-4 text-base focus:outline-none focus:ring-2 focus:ring-brand-500/40"
-              value={specialty}
-              onChange={(e) => setSpecialty(e.target.value)}
-            >
-              <option value="">{t('search.anySpecialty')}</option>
-              {specialties.map((s) => (
-                <option key={s.key} value={s.key}>
-                  {s.label}
-                </option>
-              ))}
-            </select>
-          </label>
+          {!forLabs && (
+            <label className="space-y-1">
+              <span className="text-sm font-medium">{t('search.specialtyLabel')}</span>
+              <select
+                className="neu-inset h-tap w-full rounded-2xl border-0 px-4 text-base focus:outline-none focus:ring-2 focus:ring-brand-500/40"
+                value={specialty}
+                onChange={(e) => setSpecialty(e.target.value)}
+              >
+                <option value="">{t('search.anySpecialty')}</option>
+                {specialties.map((s) => (
+                  <option key={s.key} value={s.key}>
+                    {s.label}
+                  </option>
+                ))}
+              </select>
+            </label>
+          )}
         </div>
         <datalist id="doqto-cities">
           {PILOT_CITIES.map((c) => (
@@ -264,30 +297,32 @@ export function SearchPage({
         </datalist>
         <label className="block space-y-1">
           <span className="text-sm font-medium">
-            {t('search.nameLabel')} ({t('form.optional')})
+            {forLabs ? t('search.labsNameLabel') : t('search.nameLabel')} ({t('form.optional')})
           </span>
           <Input
             value={q}
             maxLength={60}
-            placeholder={t('search.namePlaceholder')}
+            placeholder={forLabs ? t('search.labsNamePlaceholder') : t('search.namePlaceholder')}
             onChange={(e) => setQ(e.target.value)}
           />
         </label>
-        <div className="grid grid-cols-2 gap-2">
-          <Button type="submit">
+        <div className={forLabs ? '' : 'grid grid-cols-2 gap-2'}>
+          <Button type="submit" className={forLabs ? 'w-full' : undefined}>
             <Search className="size-5" aria-hidden />
             {t('search.search')}
           </Button>
-          <Button
-            type="button"
-            variant={nearOn && coords ? 'secondary' : 'outline'}
-            loading={locating}
-            aria-pressed={nearOn && Boolean(coords)}
-            onClick={locate}
-          >
-            <Crosshair className="size-5" aria-hidden />
-            {t('search.nearMe')}
-          </Button>
+          {!forLabs && (
+            <Button
+              type="button"
+              variant={nearOn && coords ? 'secondary' : 'outline'}
+              loading={locating}
+              aria-pressed={nearOn && Boolean(coords)}
+              onClick={locate}
+            >
+              <Crosshair className="size-5" aria-hidden />
+              {t('search.nearMe')}
+            </Button>
+          )}
         </div>
       </form>
 
@@ -315,7 +350,24 @@ export function SearchPage({
           />
         )}
 
-        {showPlaces && <FacilitiesGroup city={urlCity} q={urlQ.length >= 2 ? urlQ : ''} />}
+        {forLabs ? (
+          <LabsGroup city={urlCity} q={urlQ} all />
+        ) : (
+          showPlaces && (
+            <>
+              <FacilitiesGroup city={urlCity} q={urlQ.length >= 2 ? urlQ : ''} />
+              <LabsGroup
+                city={urlCity}
+                q={urlQ.length >= 2 ? urlQ : ''}
+                onSeeAll={() => {
+                  setSpecialty('');
+                  setCoords(null);
+                  go({ forLabs: true, specialty: '', near: false });
+                }}
+              />
+            </>
+          )
+        )}
 
         {query && (
           <ResultControls
