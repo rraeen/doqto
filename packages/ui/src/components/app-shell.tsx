@@ -100,9 +100,7 @@ export function AppShell({
                     onClick={() => setOpen(false)}
                     className={cn(
                       'flex h-10 items-center gap-3 rounded-full px-3.5 text-sm font-medium transition-colors',
-                      isActive
-                        ? 'neu-glow'
-                        : 'text-ink-muted hover:bg-brand-50 hover:text-ink',
+                      isActive ? 'neu-glow' : 'text-ink-muted hover:bg-brand-50 hover:text-ink',
                     )}
                   >
                     {Icon && <Icon className="size-[18px] shrink-0" aria-hidden />}
@@ -169,7 +167,9 @@ export function AppShell({
         <header
           className={cn(
             'sticky top-0 z-20 flex h-14 items-center gap-3 border-b px-3 sm:px-5',
-            tone === 'admin' ? 'border-ink bg-ink text-white' : 'glass-bar border-transparent text-ink',
+            tone === 'admin'
+              ? 'border-ink bg-ink text-white'
+              : 'glass-bar border-transparent text-ink',
           )}
         >
           <button

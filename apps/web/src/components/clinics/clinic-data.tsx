@@ -39,5 +39,9 @@ export function addressLine(c: ClinicPrivate) {
 }
 
 export function StickySave({ children }: { children: ReactNode }) {
-  return <div className="sticky bottom-[var(--nav-clearance)] z-10 md:bottom-20 [&_button]:shadow-lg">{children}</div>;
+  return (
+    <div className="sticky bottom-[var(--nav-clearance)] z-10 md:bottom-20 [&_button]:shadow-lg">
+      {children}
+    </div>
+  );
 }

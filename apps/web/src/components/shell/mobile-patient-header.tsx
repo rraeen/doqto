@@ -20,9 +20,7 @@ export function MobilePatientHeader() {
 
   return (
     <header
-      className={cn(
-        'sticky top-0 z-30 px-2 pt-[max(0.5rem,env(safe-area-inset-top))] md:hidden',
-      )}
+      className={cn('sticky top-0 z-30 px-2 pt-[max(0.5rem,env(safe-area-inset-top))] md:hidden')}
     >
       <div
         className={cn(

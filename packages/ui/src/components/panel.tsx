@@ -18,7 +18,10 @@ export function Panel({
   actions?: ReactNode;
 }) {
   return (
-    <section className={cn('min-w-0 rounded-2xl border border-line bg-white shadow-xs', className)} {...props}>
+    <section
+      className={cn('min-w-0 rounded-2xl border border-line bg-white shadow-xs', className)}
+      {...props}
+    >
       {(title || actions) && (
         <header className="flex flex-wrap items-start justify-between gap-3 border-b border-line px-4 py-3">
           <div className="min-w-0">

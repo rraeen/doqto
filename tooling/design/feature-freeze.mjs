@@ -25,7 +25,9 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
     console.error('Usage: node tooling/design/feature-freeze.mjs <base-ref>');
     process.exit(2);
   }
-  const bad = violations(execFileSync('git', ['diff', '--name-status', base], { encoding: 'utf8' }));
+  const bad = violations(
+    execFileSync('git', ['diff', '--name-status', base], { encoding: 'utf8' }),
+  );
   if (bad.length) {
     console.error(`Not presentation-only:\n${bad.join('\n')}`);
     process.exit(1);
