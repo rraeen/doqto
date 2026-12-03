@@ -39,7 +39,7 @@ export function QueueBadge({ visit }: { visit: AppointmentCardData }) {
           : null;
   if (!text) return null;
   return (
-    <Badge tone="brand" className="px-2.5 py-1 text-xs font-bold">
+    <Badge tone="brand" className="bg-brand-600 px-3 py-1 text-xs font-semibold text-white ring-0">
       {v.token !== null && `${t('queue.badgeToken', { token: v.token })} · `}
       {text}
     </Badge>

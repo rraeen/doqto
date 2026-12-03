@@ -7,7 +7,6 @@ import {
   CalendarClock,
   CalendarDays,
   CalendarPlus,
-  Clock,
   FileText,
   FlaskConical,
   LayoutGrid,
@@ -48,18 +47,28 @@ import { useNow } from '@/lib/use-now';
 
 function SectionTitle({ icon: Icon, children }: { icon: LucideIcon; children: string }) {
   return (
-    <h2 className="mb-4 flex items-center gap-2 text-lg font-bold text-ink sm:mb-5 sm:text-xl">
+    <h2 className="mb-4 flex items-center gap-2 text-xl font-semibold text-ink">
       <Icon className="size-5 text-brand-600" aria-hidden />
       {children}
     </h2>
   );
 }
 
-function IconBubble({ icon: Icon, className }: { icon: LucideIcon; className?: string }) {
+/** The raised square behind a section icon. `red` marks the things to act on. */
+function IconBubble({
+  icon: Icon,
+  red,
+  className,
+}: {
+  icon: LucideIcon;
+  red?: boolean;
+  className?: string;
+}) {
   return (
     <span
       className={cn(
-        'flex size-12 shrink-0 items-center justify-center rounded-full bg-brand-500/10 text-brand-600',
+        'neu-raised flex size-12 shrink-0 items-center justify-center rounded-2xl',
+        red ? 'bg-accent-red/10 text-accent-red' : 'bg-brand-100/70 text-brand-700',
         className,
       )}
     >
@@ -70,28 +79,24 @@ function IconBubble({ icon: Icon, className }: { icon: LucideIcon; className?: s
 
 const nextVisitCardShell = 'h-full w-full lg:flex lg:min-h-0 lg:flex-1 lg:flex-col';
 
-/** Matches `neu-card` default (`--radius-xl`) for search, tiles, and inset panels on home. */
-const homeSurfaceRadius = 'rounded-xl';
+const cardAction =
+  'inline-flex h-tap w-full select-none items-center justify-center gap-2 rounded-full px-3 text-sm font-semibold whitespace-nowrap sm:text-base transition-[box-shadow,filter,transform] hover:brightness-105 active:scale-[0.98]';
 
 const nextVisitActionClass = cn(
-  'neu-inset inline-flex h-tap w-full select-none items-center justify-center gap-2 px-3 text-sm font-bold whitespace-nowrap text-brand-700 sm:text-base transition-[box-shadow,filter] hover:brightness-[0.98] active:scale-[0.98] active:shadow-[inset_7px_7px_14px_#bcc7bc,inset_-7px_-7px_14px_#ffffff]',
-  homeSurfaceRadius,
+  cardAction,
+  'neu-raised text-brand-700 ring-1 ring-inset ring-brand-600/15 active:neu-inset',
 );
 
-const nextVisitPrimaryActionClass = cn(
-  'inline-flex h-tap w-full select-none items-center justify-center gap-2 bg-brand-700 px-3 text-sm font-extrabold whitespace-nowrap text-white sm:text-base shadow-[4px_4px_12px_rgb(8_122_8/0.25)] transition-[filter,transform] hover:brightness-110 active:scale-[0.98]',
-  homeSurfaceRadius,
-);
+const nextVisitPrimaryActionClass = cn(cardAction, 'neu-glow');
 
-/** Soft green corner glow — aligned with `body::before` and the mobile home bar. */
+/** The doctor's picture, or a stethoscope on the soft violet tile. */
+const doctorTile =
+  'neu-raised flex size-[4.25rem] shrink-0 items-center justify-center overflow-hidden rounded-[22px] bg-brand-200 text-brand-900 sm:size-20';
+
 function NextVisitCard({ className, children }: { className?: string; children: ReactNode }) {
   return (
-    <div className={cn('neu-card relative overflow-hidden', nextVisitCardShell, className)}>
-      <div
-        aria-hidden
-        className="pointer-events-none absolute inset-0 bg-[radial-gradient(22rem_16rem_at_0%_0%,rgb(210_243_210/0.95)_0%,transparent_62%),radial-gradient(18rem_14rem_at_100%_0%,rgb(193_230_163/0.4)_0%,transparent_52%),radial-gradient(16rem_12rem_at_100%_100%,rgb(135_213_84/0.14)_0%,transparent_58%)]"
-      />
-      <div className="relative flex min-h-0 flex-1 flex-col">{children}</div>
+    <div className={cn('neu-card overflow-hidden rounded-[28px]', nextVisitCardShell, className)}>
+      <div className="flex min-h-0 flex-1 flex-col">{children}</div>
     </div>
   );
 }
@@ -104,11 +109,8 @@ function NextVisit({ visit, now }: { visit: AppointmentCardData | undefined; now
     return (
       <NextVisitCard className="p-5 sm:p-6">
         <div className="flex items-center gap-4">
-          <span
-            aria-hidden
-            className="flex size-20 shrink-0 items-center justify-center rounded-lg bg-linear-to-br from-brand-600 to-brand-700 shadow-md"
-          >
-            <Stethoscope className="size-9 text-white" strokeWidth={1.75} />
+          <span aria-hidden className={doctorTile}>
+            <Stethoscope className="size-9" strokeWidth={1.75} />
           </span>
           <div className="min-w-0 flex-1">
             <p className="text-xl font-bold text-ink">{t('home.noVisit')}</p>
@@ -145,7 +147,7 @@ function NextVisit({ visit, now }: { visit: AppointmentCardData | undefined; now
         <span
           className={cn(
             'inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-2xs font-bold uppercase tracking-wide',
-            statusTone === 'success' && 'bg-brand-50 text-brand-700 ring-1 ring-brand-500/25',
+            statusTone === 'success' && 'bg-success-bg text-success ring-1 ring-success/20',
             statusTone === 'warning' && 'bg-warning-bg text-warning ring-1 ring-warning/20',
             statusTone === 'info' && 'bg-info-bg text-info ring-1 ring-info/20',
             statusTone === 'danger' && 'bg-danger-bg text-danger ring-1 ring-danger/20',
@@ -154,7 +156,7 @@ function NextVisit({ visit, now }: { visit: AppointmentCardData | undefined; now
           <span
             className={cn(
               'size-1.5 shrink-0 rounded-full',
-              statusTone === 'success' && 'bg-brand-500',
+              statusTone === 'success' && 'bg-success',
               statusTone === 'warning' && 'bg-warning',
               statusTone === 'info' && 'bg-info',
               statusTone === 'danger' && 'bg-danger',
@@ -170,10 +172,7 @@ function NextVisit({ visit, now }: { visit: AppointmentCardData | undefined; now
 
       <div className="mt-4 flex gap-3 sm:items-center sm:gap-4 lg:mt-5">
         <div className="relative shrink-0">
-          <span
-            aria-hidden
-            className="flex size-[4.25rem] items-center justify-center overflow-hidden rounded-lg bg-linear-to-br from-brand-600 to-brand-700 shadow-[4px_4px_12px_rgb(8_122_8/0.25)] sm:size-20"
-          >
+          <span aria-hidden className={doctorTile}>
             {visit.doctor.photoUrl ? (
               // eslint-disable-next-line @next/next/no-img-element
               <img
@@ -182,12 +181,12 @@ function NextVisit({ visit, now }: { visit: AppointmentCardData | undefined; now
                 className="size-full object-cover"
               />
             ) : (
-              <Stethoscope className="size-8 text-white sm:size-9" strokeWidth={1.75} />
+              <Stethoscope className="size-8 sm:size-9" strokeWidth={1.75} />
             )}
           </span>
           <span
             aria-hidden
-            className="absolute -bottom-0.5 -right-0.5 size-3.5 rounded-full border-2 border-surface bg-brand-500"
+            className="absolute -bottom-0.5 -right-0.5 size-3.5 rounded-full border-2 border-surface bg-success"
           />
         </div>
         <div className="min-w-0 flex-1 pt-0.5">
@@ -305,7 +304,7 @@ function NearbyDoctors() {
   const label = (keys: string[]) =>
     keys.map((k) => SPECIALTIES.find((s) => s.key === k)?.[locale] ?? k).join(', ');
 
-  if (isPending) return <Skeleton className="h-56 w-full rounded-xl" aria-busy />;
+  if (isPending) return <Skeleton className="h-56 w-full rounded-[28px]" aria-busy />;
   if (picked.length === 0) return <NextVisit visit={undefined} now={0} />;
 
   return (
@@ -316,11 +315,8 @@ function NearbyDoctors() {
           <div key={d.id} className="flex w-full shrink-0 snap-start">
             <NextVisitCard className="p-4 sm:p-5 lg:p-6">
               <div className="flex gap-3 sm:items-center sm:gap-4">
-                <span
-                  aria-hidden
-                  className="flex size-[4.25rem] shrink-0 items-center justify-center rounded-lg bg-linear-to-br from-brand-600 to-brand-700 shadow-[4px_4px_12px_rgb(8_122_8/0.25)] sm:size-20"
-                >
-                  <Stethoscope className="size-8 text-white sm:size-9" strokeWidth={1.75} />
+                <span aria-hidden className={doctorTile}>
+                  <Stethoscope className="size-8 sm:size-9" strokeWidth={1.75} />
                 </span>
                 <div className="min-w-0 flex-1">
                   <p className="text-2xs font-bold uppercase tracking-wider text-brand-600">
@@ -360,39 +356,27 @@ function NearbyDoctors() {
 }
 
 function Reminder({
-  tone,
-  icon: Icon,
+  red,
+  icon,
   title,
   body,
   meta,
 }: {
-  tone: 'brand' | 'info';
+  red?: boolean;
   icon: LucideIcon;
   title: string;
   body: string;
   meta: string;
 }) {
-  const brand = tone === 'brand';
   return (
-    <li
-      className={cn(
-        'neu-card flex gap-4 border-l-4 p-4 sm:p-5',
-        brand ? 'border-brand-500' : 'border-info',
-        'lg:min-h-0 lg:flex-1',
-      )}
-    >
-      <span
-        className={cn(
-          'flex size-10 shrink-0 items-center justify-center rounded-md',
-          brand ? 'bg-brand-500/10 text-brand-600' : 'bg-info/10 text-info',
-        )}
-      >
-        <Icon className="size-5" aria-hidden />
-      </span>
+    <li className="neu-card flex items-center gap-4 rounded-3xl p-4 sm:p-5">
+      <IconBubble icon={icon} red={red} />
       <div className="min-w-0">
-        <p className="text-sm font-bold text-ink">{title}</p>
-        <p className="mt-0.5 text-xs text-ink-muted">{body}</p>
-        <p className={cn('mt-2 text-xs font-bold', brand ? 'text-brand-700' : 'text-info')}>
+        <p className="font-semibold text-ink">{title}</p>
+        <p className="mt-0.5 text-sm text-ink-muted">{body}</p>
+        <p
+          className={cn('mt-1.5 text-sm font-semibold', red ? 'text-accent-red' : 'text-brand-700')}
+        >
           {meta}
         </p>
       </div>
@@ -436,51 +420,55 @@ export function HomeDashboard() {
   ];
 
   return (
-    <main className="mx-auto w-full max-w-6xl px-4 pb-32 pt-2 sm:px-6 md:pt-6">
-      <div className="mb-5 sm:mb-6">
-        {me.isPending ? (
-          <Skeleton className="h-10 w-64" />
-        ) : (
-          <h1 className="text-2xl font-bold tracking-tight text-ink md:text-3xl">{greeting}</h1>
-        )}
-        <p className="mt-1 text-base font-medium text-brand-700 sm:text-lg">
+    <main className="mx-auto w-full max-w-6xl px-4 pb-32 pt-3 sm:px-6 md:pt-8">
+      <div className="mb-8 grid grid-cols-[minmax(0,1fr)_5.25rem] items-center gap-x-3 md:mb-10 md:grid-cols-[minmax(0,1fr)_14rem] md:gap-x-8 md:grid-rows-[1fr_auto_auto]">
+        <div className="col-start-1 row-start-1 min-w-0 self-end">
+          {me.isPending ? (
+            <Skeleton className="h-10 w-64 max-w-full" />
+          ) : (
+            <h1 className="text-[1.65rem] font-semibold leading-tight tracking-tight text-ink md:text-5xl">
+              {greeting}
+            </h1>
+          )}
+        </div>
+        <p className="col-start-1 row-start-2 mt-1.5 self-start text-base font-medium text-brand-700 md:text-lg">
           {t('home.greetingSub')}
         </p>
+        {/* Decoration only. */}
+        {/* eslint-disable-next-line @next/next/no-img-element */}
+        <img
+          src="/art/heart.webp"
+          alt=""
+          width={880}
+          height={1040}
+          className="heart-beat col-start-2 row-span-2 row-start-1 h-auto w-full md:row-span-3 md:w-52 md:justify-self-center"
+        />
+
+        <form
+          action="/search"
+          role="search"
+          className="neu-inset col-span-2 row-start-3 mt-4 flex max-w-2xl items-center gap-2 rounded-full py-1.5 pl-4 pr-1.5 focus-within:ring-2 focus-within:ring-brand-600/50 sm:gap-3 sm:pl-6 md:col-span-1 md:mt-6"
+        >
+          <Search className="size-5 shrink-0 text-ink-muted" aria-hidden />
+          <input
+            type="search"
+            name="q"
+            aria-label={t('home.searchLabel')}
+            placeholder={t('home.searchPlaceholder')}
+            className="min-w-0 flex-1 bg-transparent text-base font-medium text-ink placeholder:text-ink-muted/70 focus:outline-none"
+          />
+          <button
+            type="submit"
+            className="neu-glow inline-flex h-tap shrink-0 items-center gap-1.5 rounded-full px-4 text-sm font-semibold hover:brightness-110 sm:px-6"
+          >
+            <span className="sm:hidden">{t('home.findDoctors')}</span>
+            <span className="hidden sm:inline">{t('home.findDoctorFull')}</span>
+            <ArrowRight className="size-4 shrink-0" aria-hidden />
+          </button>
+        </form>
       </div>
 
-      <form
-        action="/search"
-        role="search"
-        className={cn(
-          'neu-inset mb-8 flex items-center gap-2 py-2.5 pl-4 pr-2.5 sm:mb-10 sm:gap-3 sm:px-6 sm:py-3',
-          homeSurfaceRadius,
-        )}
-      >
-        <Search
-          className="size-4 shrink-0 text-ink-muted sm:size-6 sm:text-brand-600"
-          aria-hidden
-        />
-        <input
-          type="search"
-          name="q"
-          aria-label={t('home.searchLabel')}
-          placeholder={t('home.searchPlaceholder')}
-          className="min-w-0 flex-1 bg-transparent text-base font-medium text-ink placeholder:text-ink-muted/60 focus:outline-none"
-        />
-        <button
-          type="submit"
-          className={cn(
-            'neu-glow inline-flex shrink-0 items-center gap-1.5 px-4 py-2.5 text-sm font-bold hover:brightness-110 sm:px-5',
-            homeSurfaceRadius,
-          )}
-        >
-          <span className="sm:hidden">{t('home.findDoctors')}</span>
-          <span className="hidden sm:inline">{t('home.findDoctorFull')}</span>
-          <ArrowRight className="size-4 shrink-0" aria-hidden />
-        </button>
-      </form>
-
-      <div className="grid grid-cols-[minmax(0,1fr)] gap-8 sm:gap-10 lg:grid-cols-3 lg:items-stretch">
+      <div className="grid grid-cols-[minmax(0,1fr)] gap-8 lg:grid-cols-3 lg:items-stretch">
         <section
           aria-labelledby="next-visit"
           className="flex min-h-0 flex-col lg:col-span-2 lg:col-start-1 lg:row-start-1"
@@ -504,22 +492,24 @@ export function HomeDashboard() {
             {t('home.quickTitle')}
           </h2>
           <SectionTitle icon={LayoutGrid}>{t('home.quickTitle')}</SectionTitle>
-          <ul className="grid grid-cols-5 gap-1.5 sm:gap-4">
-            {quick.map((q) => (
+          <ul className="grid grid-cols-3 gap-3 sm:auto-cols-fr sm:grid-flow-col sm:grid-cols-none">
+            {quick.map((q, i) => (
               <li key={q.href}>
                 <Link
                   href={q.href}
-                  className="group flex flex-col items-center gap-2.5 text-center sm:gap-3"
+                  className={cn(
+                    'group flex h-full flex-col items-center gap-2.5 rounded-3xl px-2 py-4 text-center transition-[translate,box-shadow] hover:-translate-y-0.5 active:translate-y-0',
+                    // The first one, booking, is the main thing to do from here.
+                    i === 0 ? 'neu-glow' : 'neu-card active:neu-inset',
+                  )}
                 >
+                  <IconBubble icon={q.icon} className={i === 0 ? 'bg-white/20 text-white' : ''} />
                   <span
                     className={cn(
-                      'neu-raised flex size-14 items-center justify-center text-brand-600 transition-all group-hover:bg-brand-500/10 group-active:shadow-[inset_4px_4px_8px_#bcc7bc,inset_-4px_-4px_8px_#ffffff] sm:size-24',
-                      homeSurfaceRadius,
+                      'text-sm font-medium leading-tight',
+                      i === 0 ? 'text-white' : 'text-ink',
                     )}
                   >
-                    <q.icon className="size-7 sm:size-9" aria-hidden />
-                  </span>
-                  <span className="text-xs font-bold leading-tight text-ink sm:text-sm">
                     {q.label}
                   </span>
                 </Link>
@@ -536,9 +526,9 @@ export function HomeDashboard() {
             {t('home.remindersTitle')}
           </h2>
           <SectionTitle icon={BellRing}>{t('home.remindersTitle')}</SectionTitle>
-          <ul className="space-y-4 lg:flex lg:min-h-0 lg:flex-1 lg:flex-col lg:justify-stretch lg:gap-4 lg:space-y-0">
+          <ul className="space-y-3 lg:grid lg:flex-1 lg:auto-rows-fr lg:gap-3 lg:space-y-0">
             <Reminder
-              tone="info"
+              red
               icon={Pill}
               title={t('home.remMedTitle')}
               body={t('home.remMedBody')}
@@ -546,7 +536,6 @@ export function HomeDashboard() {
             />
             {upcoming.length === 0 && (
               <Reminder
-                tone="brand"
                 icon={CalendarClock}
                 title={t('home.remApptTitle')}
                 body={t('home.remApptBody')}
@@ -554,7 +543,6 @@ export function HomeDashboard() {
               />
             )}
             <Reminder
-              tone="brand"
               icon={Bell}
               title={t('home.remDelayTitle')}
               body={t('home.remDelayBody')}
@@ -571,16 +559,16 @@ export function HomeDashboard() {
             {t('home.whyTitle')}
           </h2>
           <SectionTitle icon={ShieldCheck}>{t('home.whyTitle')}</SectionTitle>
-          <div className="grid gap-4 sm:gap-6 md:grid-cols-2">
-            <div className="neu-card flex items-start gap-4 p-5 sm:block sm:p-6">
-              <IconBubble icon={Radio} className="sm:mb-4" />
+          <div className="grid gap-4 md:grid-cols-2">
+            <div className="neu-card flex items-start gap-4 rounded-3xl p-5">
+              <IconBubble icon={Radio} />
               <div>
                 <p className="font-bold text-ink">{t('home.liveTitle')}</p>
                 <p className="mt-1 text-sm leading-relaxed text-ink-muted">{t('home.liveBody')}</p>
               </div>
             </div>
-            <div className="neu-card flex items-start gap-4 p-5 sm:block sm:p-6">
-              <IconBubble icon={ShieldCheck} className="sm:mb-4" />
+            <div className="neu-card flex items-start gap-4 rounded-3xl p-5">
+              <IconBubble icon={ShieldCheck} />
               <div>
                 <p className="font-bold text-ink">{t('home.reviewsTitle')}</p>
                 <p className="mt-1 text-sm leading-relaxed text-ink-muted">
@@ -599,24 +587,9 @@ export function HomeDashboard() {
             {t('home.tipTitle')}
           </h2>
           <SectionTitle icon={Lightbulb}>{t('home.tipTitle')}</SectionTitle>
-          <div className="neu-card flex flex-col overflow-hidden border-l-4 border-brand-500 lg:min-h-0 lg:flex-1">
-            <div
-              className="relative flex min-h-36 items-center justify-center overflow-hidden bg-linear-to-br from-brand-100 via-brand-50/90 to-surface sm:min-h-40 lg:min-h-0 lg:flex-1"
-              aria-hidden
-            >
-              <div className="absolute -left-10 top-6 size-36 rounded-full bg-brand-200/50 blur-2xl" />
-              <div className="absolute -right-6 bottom-4 size-28 rounded-full bg-brand-500/15 blur-xl" />
-              <Clock className="absolute left-[12%] top-[22%] size-7 text-brand-600/25 sm:size-8" />
-              <MapPin className="absolute bottom-[20%] right-[14%] size-7 text-brand-600/25 sm:size-8" />
-              <span className="relative flex size-20 items-center justify-center rounded-lg bg-surface/90 shadow-md ring-1 ring-brand-500/10 sm:size-24">
-                <Lightbulb className="size-10 text-brand-600 sm:size-11" strokeWidth={1.75} />
-              </span>
-            </div>
-            <div className="border-t border-line/60 p-5 sm:p-6">
-              <p className="text-sm leading-relaxed text-ink-muted lg:text-base">
-                {t('home.tipBody')}
-              </p>
-            </div>
+          <div className="neu-card flex flex-1 flex-col items-center justify-center gap-5 rounded-3xl p-6 text-center">
+            <IconBubble icon={Lightbulb} red className="size-20 rounded-full" />
+            <p className="text-lg font-medium leading-relaxed text-ink">{t('home.tipBody')}</p>
           </div>
         </section>
       </div>

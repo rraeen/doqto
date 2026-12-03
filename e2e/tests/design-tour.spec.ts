@@ -31,7 +31,21 @@ const ROUTES: Route[] = [
   { app: 'web', path: '/labs', signedIn: true },
   { app: 'web', path: '/pharmacy', signedIn: true },
   { app: 'web', path: '/profile', signedIn: true },
+  { app: 'web', path: '/appointments/new', signedIn: true },
+  { app: 'web', path: '/consult', signedIn: true },
+  { app: 'web', path: '/notifications', signedIn: true },
+  { app: 'web', path: '/saved', signedIn: true },
+  { app: 'web', path: '/profile/edit', signedIn: true },
+  { app: 'web', path: '/profile/settings', signedIn: true },
+  { app: 'web', path: '/help', signedIn: true },
+  { app: 'web', path: '/login', signedIn: false },
+  { app: 'web', path: '/clinic/login', signedIn: false },
+  { app: 'web', path: '/install', signedIn: false },
+  { app: 'web', path: '/privacy', signedIn: false },
 ];
+
+// The first test of a file also signs in; each opens every route.
+test.setTimeout(240_000);
 
 const SIZES = [
   { width: 320, height: 700 },

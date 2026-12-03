@@ -41,10 +41,14 @@ export function HomeSwitch({ landing }: { landing: ReactNode }) {
   if (me.isPending) {
     // Checking the session: a skeleton, never an empty screen.
     return (
-      <div className="min-h-dvh space-y-4 bg-surface px-4 pt-24" aria-busy aria-live="polite">
+      <div
+        className="mx-auto min-h-dvh w-full max-w-6xl space-y-5 px-4 pt-24 sm:px-6"
+        aria-busy
+        aria-live="polite"
+      >
         <Skeleton className="h-12 w-2/3" />
-        <Skeleton className="h-40 w-full rounded-3xl" />
-        <Skeleton className="h-28 w-full rounded-3xl" />
+        <Skeleton className="h-14 w-full max-w-2xl rounded-full" />
+        <Skeleton className="h-56 w-full rounded-[28px]" />
       </div>
     );
   }
