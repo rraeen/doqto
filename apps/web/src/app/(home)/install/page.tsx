@@ -24,7 +24,7 @@ export default async function InstallPage() {
             width={112}
             height={112}
             priority
-            className="size-28 rounded-[28%] shadow-[10px_10px_24px_#bcc7bc,-10px_-10px_24px_#ffffff]"
+            className="size-28 rounded-full shadow-lg"
           />
           <div className="space-y-3">
             <h1 className="text-4xl font-extrabold tracking-tight text-ink sm:text-5xl">

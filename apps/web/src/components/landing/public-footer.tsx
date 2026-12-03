@@ -21,7 +21,7 @@ function Group({
 }) {
   return (
     <nav aria-label={title} className={className}>
-      <h2 className="mb-1 text-xs font-bold uppercase tracking-widest text-ink">{title}</h2>
+      <h2 className="mb-1 text-base font-semibold text-ink">{title}</h2>
       <ul className={rowOnPhone ? 'flex flex-wrap gap-x-6 md:block' : undefined}>
         {links.map((l) => (
           <li key={l.href}>

@@ -23,6 +23,29 @@
   --nav-clearance: calc(5.5rem + env(safe-area-inset-bottom));
 }
 
+/* The rendered heart on the landing page and the signed-in welcome: a slow double beat. */
+@utility heart-beat {
+  filter: drop-shadow(0 26px 30px rgb(150 30 70 / 0.28));
+  transform-origin: 50% 65%;
+  animation: heart-beat 1.8s ease-in-out infinite;
+}
+@keyframes heart-beat {
+  0%,
+  42%,
+  100% {
+    scale: 1;
+  }
+  9% {
+    scale: 1.028;
+  }
+  18% {
+    scale: 0.996;
+  }
+  27% {
+    scale: 1.018;
+  }
+}
+
 @utility pb-safe {
   padding-bottom: env(safe-area-inset-bottom);
 }
