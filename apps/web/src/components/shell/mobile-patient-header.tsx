@@ -21,16 +21,22 @@ export function MobilePatientHeader() {
   return (
     <header
       className={cn(
-        'sticky top-0 z-30 flex items-center justify-between gap-3 px-4 pb-3 pt-[max(0.75rem,env(safe-area-inset-top))] transition-[background] duration-300 md:hidden',
-        scrolled ? 'mobile-home-bar-scrolled' : 'mobile-home-bar-top',
+        'sticky top-0 z-30 px-2 pt-[max(0.5rem,env(safe-area-inset-top))] md:hidden',
       )}
     >
-      <Link href="/" aria-label="Doqto" className="min-w-0 shrink">
-        <Logo />
-      </Link>
-      <div className="flex shrink-0 items-center gap-2">
-        <NotificationsBell />
-        <AccountChip />
+      <div
+        className={cn(
+          'flex items-center justify-between gap-3 rounded-full px-3 py-2 transition-[background-color,box-shadow] duration-300',
+          scrolled && 'glass-bar',
+        )}
+      >
+        <Link href="/" aria-label="Doqto" className="min-w-0 shrink">
+          <Logo />
+        </Link>
+        <div className="flex shrink-0 items-center gap-2">
+          <NotificationsBell />
+          <AccountChip />
+        </div>
       </div>
     </header>
   );

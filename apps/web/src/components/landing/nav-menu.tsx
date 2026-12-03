@@ -34,7 +34,7 @@ export function NavMenu({ label, items, findLabel }: NavMenuProps) {
         aria-expanded={open}
         aria-controls={panelId}
         onClick={() => setOpen((o) => !o)}
-        className="neu-raised flex size-10 items-center justify-center rounded-full text-ink active:shadow-[inset_4px_4px_8px_#bcc7bc,inset_-4px_-4px_8px_#ffffff]"
+        className="neu-raised flex size-10 items-center justify-center rounded-full text-ink active:neu-inset"
       >
         {open ? <X className="size-5" aria-hidden /> : <Menu className="size-5" aria-hidden />}
       </button>
@@ -42,7 +42,7 @@ export function NavMenu({ label, items, findLabel }: NavMenuProps) {
         <nav
           id={panelId}
           aria-label={label}
-          className="neu-card absolute inset-x-0 top-full mt-3 flex flex-col gap-2 rounded-[2rem] p-4"
+          className="neu-card absolute inset-x-0 top-full mt-3 flex flex-col gap-2 rounded-[2rem] bg-white/95 p-4"
         >
           {items.map((item) => {
             const className = item.primary

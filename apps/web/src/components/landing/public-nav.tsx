@@ -39,7 +39,7 @@ export async function PublicNav() {
         {/* <LanguageSwitch compact className="hidden md:inline-flex" /> */}
         <LoginModal
           otpLength={OTP_LENGTH}
-          className={`${control} neu-inset gap-1.5 px-3 text-ink-muted hover:text-brand-600 sm:gap-2 sm:px-5`}
+          className={`${control} neu-raised gap-1.5 px-3 text-brand-700 hover:text-brand-600 active:neu-inset sm:gap-2 sm:px-5`}
         >
           <UserRound className="size-4 shrink-0" aria-hidden />
           {t('landing.login')}

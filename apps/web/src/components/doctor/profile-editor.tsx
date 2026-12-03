@@ -202,7 +202,7 @@ export function ProfileEditor({
         <FeesSection form={form} set={set} errors={errors} config={config} />
       </Block>
 
-      <div className="sticky bottom-[calc(5.5rem+env(safe-area-inset-bottom))] z-10 rounded-2xl bg-surface p-3 shadow-md md:bottom-4">
+      <div className="sticky bottom-[var(--nav-clearance)] z-10 rounded-3xl bg-white/95 p-3 shadow-md md:bottom-4">
         <Button size="lg" loading={saving} disabled={!patch} onClick={() => void save()}>
           {t('form.saveChanges')}
         </Button>

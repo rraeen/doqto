@@ -19,36 +19,38 @@ export function isActive(pathname: string, item: Pick<NavItem, 'href' | 'exact'>
     : pathname === item.href || pathname.startsWith(`${item.href}/`);
 }
 
+/** The phone bar: a floating dock whose current item lifts into a violet pill. */
 export function BottomNav({ items, label }: { items: NavItem[]; label: string }) {
   const pathname = usePathname();
   return (
     <nav
       aria-label={label}
-      className="fixed inset-x-0 bottom-0 z-40 flex justify-center px-4 pb-5 md:hidden"
+      className="pointer-events-none fixed inset-x-0 bottom-0 z-40 flex justify-center px-2.5 pb-[calc(0.625rem+env(safe-area-inset-bottom))] md:hidden"
     >
-      <ul className="neu-raised flex w-full max-w-md rounded-full px-3">
+      <ul className="nav-dock pointer-events-auto flex w-full max-w-md px-1.5 py-2">
         {items.map((item) => {
           const active = isActive(pathname, item);
           const Icon = item.icon;
           return (
-            <li key={item.href} className="flex-1">
+            <li key={item.href} className="min-w-0 flex-auto">
               <Link
                 href={item.href}
                 aria-current={active ? 'page' : undefined}
                 className={cn(
-                  'flex h-[4.5rem] flex-col items-center justify-center gap-0.5 text-2xs font-semibold transition-opacity',
-                  active ? 'text-brand-700' : 'text-ink-muted hover:text-ink',
+                  'group flex min-h-14 flex-col items-center justify-center gap-1 text-[length:clamp(0.6rem,2.9vw,0.72rem)] leading-tight',
+                  active ? 'font-bold text-brand-700' : 'font-medium text-ink-muted',
                 )}
               >
                 <span
+                  data-slot="nav-icon"
                   className={cn(
-                    'flex size-9 items-center justify-center rounded-full transition-shadow',
-                    active && 'neu-inset',
+                    'flex h-[34px] w-[min(52px,100%)] items-center justify-center rounded-full transition-[box-shadow,translate] duration-200',
+                    active ? 'neu-glow -translate-y-0.5' : 'group-active:neu-inset',
                   )}
                 >
-                  <Icon className="size-5" aria-hidden strokeWidth={active ? 2.4 : 1.8} />
+                  <Icon className="size-[21px]" aria-hidden strokeWidth={active ? 2.2 : 1.8} />
                 </span>
-                {item.label}
+                <span className="max-w-full truncate px-0.5">{item.label}</span>
               </Link>
             </li>
           );
@@ -74,7 +76,7 @@ export function TopNav({ items, label }: { items: NavItem[]; label: string }) {
                 aria-current={active ? 'page' : undefined}
                 className={cn(
                   'flex h-10 items-center gap-2 rounded-full px-4 text-sm font-bold transition-shadow',
-                  active ? 'neu-inset text-brand-700' : 'text-ink hover:text-brand-600',
+                  active ? 'neu-glow' : 'text-ink hover:bg-white/70 hover:text-brand-700',
                 )}
               >
                 <Icon className="size-4" aria-hidden />

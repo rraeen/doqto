@@ -96,7 +96,7 @@ export function AdminNav() {
                 aria-current={active ? 'page' : undefined}
                 className={cn(
                   'flex h-10 items-center justify-center gap-2 rounded-full px-2 text-xs font-bold whitespace-nowrap sm:px-4 sm:text-sm',
-                  active ? 'neu-raised text-brand-700' : 'text-ink-muted hover:text-brand-600',
+                  active ? 'neu-glow' : 'text-ink-muted hover:text-brand-600',
                 )}
               >
                 <Icon className="hidden size-4 sm:block" aria-hidden />

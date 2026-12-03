@@ -17,7 +17,7 @@ export function AppFooter() {
   if (/^\/consult\/[^/]+/.test(pathname)) return null;
 
   return (
-    <footer className="hidden border-t border-line bg-surface/80 md:block">
+    <footer className="hidden border-t border-line bg-white/50 md:block">
       <div className="mx-auto flex w-full max-w-6xl flex-col gap-6 px-4 py-8 sm:px-6 lg:flex-row lg:items-center lg:justify-between">
         <div className="min-w-0 space-y-1">
           <p className="text-sm font-bold text-ink">{t('common.appName')}</p>

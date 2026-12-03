@@ -35,7 +35,7 @@ function Item({
 }
 
 const profileAvatarClass =
-  'neu-inset flex shrink-0 items-center justify-center overflow-hidden rounded-full text-brand-700 transition-[box-shadow,filter] hover:brightness-[0.98] active:shadow-[inset_7px_7px_14px_#bcc7bc,inset_-7px_-7px_14px_#ffffff]';
+  'neu-raised bg-brand-100 flex shrink-0 items-center justify-center overflow-hidden rounded-full text-brand-700 transition-[box-shadow,filter] hover:brightness-[0.98] active:neu-inset';
 
 function ProfileAvatar({
   className,
@@ -100,7 +100,7 @@ export function AccountChip() {
           id={menuId}
           role="menu"
           aria-label={t('profile.menuAccount')}
-          className="neu-card absolute right-0 top-full z-50 mt-3 w-64 rounded-2xl p-2"
+          className="neu-card absolute right-0 top-full z-50 mt-3 w-64 rounded-3xl bg-white/95 p-2"
         >
           <Link
             href="/profile"

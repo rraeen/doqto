@@ -18,7 +18,7 @@ export function NotificationsBell({ className }: { className?: string }) {
       href="/notifications"
       aria-label={unread > 0 ? `${t('nav.notifications')} (${unread})` : t('nav.notifications')}
       className={cn(
-        'relative flex size-10 shrink-0 items-center justify-center text-brand-700 transition-colors hover:text-brand-600',
+        'neu-raised relative flex size-11 shrink-0 items-center justify-center rounded-full text-brand-700 transition-[box-shadow,color] hover:text-brand-600 active:neu-inset',
         className,
       )}
     >
@@ -26,7 +26,7 @@ export function NotificationsBell({ className }: { className?: string }) {
       {unread > 0 && (
         <span
           aria-hidden
-          className="absolute right-1 top-1 flex min-w-4 items-center justify-center rounded-full bg-danger px-1 text-[0.625rem] font-bold leading-4 text-white"
+          className="absolute right-1 top-1 flex min-w-4 items-center justify-center rounded-full bg-accent-red px-1 text-[0.625rem] font-bold leading-4 text-white"
         >
           {unread > 9 ? '9+' : unread}
         </span>

@@ -51,7 +51,7 @@ export function InstallPrompt() {
     <aside
       role="dialog"
       aria-label={t(showIos ? 'pwa.iosTitle' : 'pwa.installTitle')}
-      className="neu-card fixed inset-x-3 bottom-28 z-40 mx-auto flex max-w-md items-start gap-4 rounded-2xl p-4 md:bottom-6"
+      className="neu-card fixed inset-x-3 bottom-[calc(var(--nav-clearance)+0.5rem)] z-40 mx-auto flex max-w-md items-start gap-4 rounded-3xl bg-white/95 p-4 md:bottom-6"
     >
       <span className="neu-glow flex size-11 shrink-0 items-center justify-center rounded-xl">
         {showIos ? (

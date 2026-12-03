@@ -18,19 +18,13 @@
   }
 }
 
-@utility pb-safe {
-  padding-bottom: env(safe-area-inset-bottom);
+/* The room the phone bottom bar takes, for anything that floats or sticks above it. */
+:root {
+  --nav-clearance: calc(5.5rem + env(safe-area-inset-bottom));
 }
 
-/* Mobile home top bar: opaque blends that mirror `body::before` (no alpha, so scroll cannot bleed through). */
-@utility mobile-home-bar-top {
-  background:
-    radial-gradient(34rem 26rem at 0 0, #e6dcff 0%, #f4f1fd 70%),
-    #f4f1fd;
-}
-@utility mobile-home-bar-scrolled {
-  background: #f9f7ff;
-  box-shadow: 0 8px 18px -12px rgb(74 34 184 / 0.4);
+@utility pb-safe {
+  padding-bottom: env(safe-area-inset-bottom);
 }
 
 /* No pop-up messages on phones. The container stays in the page (so screen readers still hear

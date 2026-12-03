@@ -8,9 +8,9 @@ import { Logo } from './logo';
 import { useScrolled } from './use-scrolled';
 
 /**
- * Floating pill header shared by the patient, clinic, admin and sign-in shells. At the top of a
- * page it is transparent, so the page shows through; once you scroll it takes the page's surface
- * colour and raised look so content passing underneath stays readable. `center` holds the desktop
+ * Floating pill header shared by the patient, clinic, admin and sign-in shells. On a desktop it is
+ * always a glass bar; on a phone it is transparent at the top of a page and turns to glass once
+ * you scroll, so content passing underneath stays readable. `center` holds the desktop
  * links; on phones the bottom nav takes over (the header shows the logo and account actions).
  */
 export function AppHeader({
@@ -34,17 +34,14 @@ export function AppHeader({
   return (
     <header
       className={cn(
-        // On phones the bar is a full-width strip from the top edge, with no gap around it.
-        'sticky top-0 z-40 w-full bg-transparent max-md:px-0 max-md:pt-0 md:px-6 md:pt-[max(1rem,env(safe-area-inset-top))]',
+        'sticky top-0 z-40 w-full bg-transparent px-2 pt-[max(0.5rem,env(safe-area-inset-top))] md:px-6 md:pt-[max(0.75rem,env(safe-area-inset-top))]',
         className,
       )}
     >
       <div
         className={cn(
-          'mx-auto grid max-w-[1100px] grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-2 rounded-full px-3 py-2 max-md:rounded-none max-md:px-4 max-md:pt-[max(0.5rem,env(safe-area-inset-top))] sm:gap-3 sm:px-6 transition-[background-color,box-shadow] duration-300',
-          scrolled
-            ? 'neu-raised max-md:border-0 max-md:bg-canvas max-md:shadow-none'
-            : 'bg-transparent shadow-none',
+          'mx-auto grid max-w-[1100px] grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-2 rounded-full px-3 py-2 transition-[background-color,box-shadow] duration-300 sm:gap-3 sm:px-4',
+          scrolled ? 'glass-bar' : 'md:glass-bar',
         )}
       >
         <Link href={href} className="flex items-center gap-2 pl-2 sm:pl-0">

@@ -41,24 +41,47 @@ const SIZES = [
 ];
 const LANGUAGES = ['en', 'hi'] as const;
 
-type Session = Awaited<ReturnType<BrowserContext['storageState']>>;
-let patientSession: Session;
+/**
+ * One signed-in context for the whole file. Refresh tokens rotate, and a copied session that reuses
+ * an old one is signed out by the API.
+ */
+let patient: BrowserContext;
 
-async function signInPatient(browser: Browser): Promise<Session> {
+async function signInPatient(browser: Browser): Promise<BrowserContext> {
   const context = await browser.newContext({ baseURL: APPS.web });
   const page = await context.newPage();
   await page.goto('/login?next=/profile');
   await page.getByLabel('Mobile number').fill(PATIENT_PHONE);
   await page.getByRole('button', { name: 'Send code' }).click();
   await page.getByLabel('Digit 1').pressSequentially(DEMO_OTP);
-  await expect(page).toHaveURL(/\/profile/);
-  const state = await context.storageState();
-  await context.close();
-  return state;
+  // The sign-in page's own address contains 'next=/profile', so match the whole URL.
+  await expect(page).toHaveURL(`${APPS.web}/profile`);
+  await page.close();
+  return context;
+}
+
+/** A page in the patient's context or a new visitor's, at one size and language. */
+async function open(
+  browser: Browser,
+  route: Pick<Route, 'app' | 'signedIn'>,
+  size: { width: number; height: number },
+  lang: string,
+) {
+  const base = APPS[route.app];
+  const context = route.signedIn ? patient : await browser.newContext({ baseURL: base });
+  await context.addCookies([{ name: 'doqto_lang', value: lang, url: base }]);
+  const page = await context.newPage();
+  await page.setViewportSize(size);
+  const close = () => (route.signedIn ? page.close() : context.close());
+  return { page, close };
 }
 
 test.beforeAll(async ({ browser }) => {
-  patientSession = await signInPatient(browser);
+  patient = await signInPatient(browser);
+});
+
+test.afterAll(async () => {
+  await patient?.close();
 });
 
 for (const size of SIZES) {
@@ -66,15 +89,9 @@ for (const size of SIZES) {
     test(`screens fit at ${size.width}px in ${lang}`, async ({ browser }) => {
       const problems: string[] = [];
       for (const route of ROUTES) {
-        const base = APPS[route.app];
-        const context = await browser.newContext({
-          baseURL: base,
-          viewport: size,
-          ...(route.signedIn ? { storageState: patientSession } : {}),
-        });
-        await context.addCookies([{ name: 'doqto_lang', value: lang, url: base }]);
-        const page = await context.newPage();
+        const { page, close } = await open(browser, route, size, lang);
         await page.goto(route.path, { waitUntil: 'networkidle' });
+        if (route.signedIn) expect(page.url(), route.path).not.toContain('/login');
         const wider = await page.evaluate(
           () => document.documentElement.scrollWidth - window.innerWidth,
         );
@@ -82,11 +99,43 @@ for (const size of SIZES) {
         const name = `${route.app}${route.path.replace(/\//g, '-')}-${who}-${size.width}-${lang}`;
         if (wider > 0) problems.push(`${name} scrolls sideways by ${wider}px`);
         await page.screenshot({ path: path.join(SHOTS, `${name}.png`), fullPage: true });
-        // Refresh tokens rotate: keep the newest session for the next page.
-        if (route.signedIn) patientSession = await context.storageState();
-        await context.close();
+        await close();
       }
       expect(problems).toEqual([]);
     });
   }
+}
+
+for (const lang of LANGUAGES) {
+  test(`the phone bar fits and hides nothing at 320px in ${lang}`, async ({ browser }) => {
+    const size = { width: 320, height: 640 };
+    const { page, close } = await open(browser, { app: 'web', signedIn: true }, size, lang);
+    await page.goto('/search', { waitUntil: 'networkidle' });
+    const doctor = await page.locator('a[href^="/d/"]').first().getAttribute('href');
+    expect(doctor, 'the demo search lists a doctor').toBeTruthy();
+    for (const route of ['/appointments', '/profile', doctor!]) {
+      await page.goto(route, { waitUntil: 'networkidle' });
+      await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
+      const found = await page.evaluate(() => {
+        const dock = document.querySelector('ul.nav-dock');
+        if (!dock) return null;
+        const bar = dock.getBoundingClientRect();
+        const links = [...dock.querySelectorAll('a')].map((a) => a.getBoundingClientRect());
+        const controls = [...document.querySelectorAll('main button, main a')].filter(
+          (el) => el.getClientRects().length > 0,
+        );
+        const last = controls.at(-1)?.getBoundingClientRect();
+        return {
+          outside: links.filter((r) => r.left < bar.left - 1 || r.right > bar.right + 1).length,
+          small: links.filter((r) => r.height < 44 || r.width < 44).length,
+          covered: Boolean(last && last.bottom > bar.top && last.top < bar.bottom),
+        };
+      });
+      expect(found, route).toEqual({ outside: 0, small: 0, covered: false });
+      await page.screenshot({
+        path: path.join(SHOTS, `bar${route.replace(/\//g, '-')}-${lang}.png`),
+      });
+    }
+    await close();
+  });
 }
