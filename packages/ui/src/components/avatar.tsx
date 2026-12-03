@@ -1,7 +1,7 @@
 import { cn } from '../cn';
 import { UserRoundIcon } from './user-round-icon';
 
-/** Round green-bordered doctor avatar, with an optional presence dot. */
+/** Round violet-bordered doctor avatar, with an optional presence dot. */
 export function Avatar({
   className,
   online,
@@ -10,7 +10,7 @@ export function Avatar({
   /** The person's photo; the generic figure shows when there is none. */
   src?: string | null;
   className?: string;
-  /** `true` green dot, `false` grey dot, `undefined` none. */
+  /** `true` violet dot, `false` grey dot, `undefined` none. */
   online?: boolean;
 }) {
   return (
@@ -27,7 +27,7 @@ export function Avatar({
         <span
           className={cn(
             'absolute bottom-0 right-0 size-3.5 rounded-full border-2 border-surface',
-            online ? 'bg-brand-500' : 'bg-ink-muted/40',
+            online ? 'bg-brand-600' : 'bg-ink-muted/40',
           )}
         />
       )}

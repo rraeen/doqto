@@ -2,8 +2,8 @@ import type { HTMLAttributes, ReactNode } from 'react';
 import { cn } from '../cn';
 
 /**
- * Flat bordered surface for lists, tables and forms in the console. The soft
- * raised `Card` stays for sign-in screens and highlight tiles; dense screens use this.
+ * Flat white surface for lists, tables and forms in the console, where dense rows must stay easy to
+ * read. The soft raised `Card` stays for sign-in screens and highlight tiles; dense screens use this.
  */
 export function Panel({
   className,
@@ -18,7 +18,7 @@ export function Panel({
   actions?: ReactNode;
 }) {
   return (
-    <section className={cn('rounded-sm border border-line bg-white', className)} {...props}>
+    <section className={cn('rounded-2xl border border-line bg-white shadow-xs', className)} {...props}>
       {(title || actions) && (
         <header className="flex flex-wrap items-start justify-between gap-3 border-b border-line px-4 py-3">
           <div className="min-w-0">

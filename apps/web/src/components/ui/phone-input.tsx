@@ -24,7 +24,7 @@ export function PhoneInput({
   return (
     <div
       className={cn(
-        'neu-inset flex h-tap w-full items-center overflow-hidden rounded-2xl focus-within:ring-2 focus-within:ring-brand-500/40 has-[[aria-invalid=true]]:ring-2 has-[[aria-invalid=true]]:ring-danger/50',
+        'neu-inset flex h-tap w-full items-center overflow-hidden rounded-2xl focus-within:ring-2 focus-within:ring-brand-600/50 has-[[aria-invalid=true]]:ring-2 has-[[aria-invalid=true]]:ring-danger/50',
         className,
       )}
     >

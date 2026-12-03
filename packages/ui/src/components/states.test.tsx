@@ -1,0 +1,59 @@
+import { render, screen } from '@testing-library/react';
+import { describe, expect, it } from 'vitest';
+import { Button } from './button';
+import { Chip } from './chip';
+import { Input } from './input';
+import { Panel } from './panel';
+import { StatCard } from './stat-card';
+
+describe('the states of the redesigned primitives', () => {
+  it('draws the main action filled and the others as outlined buttons', () => {
+    render(
+      <>
+        <Button>Save</Button>
+        <Button variant="outline">Cancel</Button>
+      </>,
+    );
+    expect(screen.getByRole('button', { name: 'Save' }).className).toContain('neu-glow');
+    const cancel = screen.getByRole('button', { name: 'Cancel' });
+    // Soft shadows alone do not say "button": a ring does.
+    expect(cancel.className).toContain('ring-brand-600/15');
+    expect(cancel.className).toContain('active:neu-inset');
+  });
+
+  it('keeps a disabled button flat and grey', () => {
+    render(<Button disabled>Save</Button>);
+    const button = screen.getByRole('button', { name: 'Save' });
+    expect(button).toHaveProperty('disabled', true);
+    expect(button.className).toContain('disabled:bg-line');
+    expect(button.className).toContain('disabled:text-ink-muted');
+  });
+
+  it('marks a selected chip with a check, not with shadow alone', () => {
+    render(<Chip selected>Skin</Chip>);
+    const chip = screen.getByRole('checkbox', { name: 'Skin' });
+    expect(chip.getAttribute('aria-checked')).toBe('true');
+    expect(chip.querySelector('svg')).not.toBeNull();
+  });
+
+  it('rings an invalid input in the danger colour', () => {
+    render(<Input aria-label="Phone" invalid />);
+    const input = screen.getByRole('textbox', { name: 'Phone' });
+    expect(input.getAttribute('aria-invalid')).toBe('true');
+    expect(input.className).toContain('ring-danger');
+  });
+
+  it('draws number cards as raised surfaces', () => {
+    const { container } = render(<StatCard label="Visits" value={4} />);
+    const card = container.firstElementChild!;
+    expect(card.className).toContain('neu-raised');
+    expect(card.className).not.toContain('bg-white');
+  });
+
+  it('keeps list and table panels flat and white', () => {
+    const { container } = render(<Panel>rows</Panel>);
+    const panel = container.firstElementChild!;
+    expect(panel.className).toContain('bg-white');
+    expect(panel.className).toContain('rounded-2xl');
+  });
+});

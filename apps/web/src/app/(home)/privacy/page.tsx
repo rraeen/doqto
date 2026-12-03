@@ -29,7 +29,7 @@ export default async function PrivacyPage() {
                 <li key={line} className="flex gap-3 leading-relaxed text-ink-muted">
                   <span
                     aria-hidden
-                    className="mt-2.5 size-1.5 shrink-0 rounded-full bg-brand-500"
+                    className="mt-2.5 size-1.5 shrink-0 rounded-full bg-brand-600"
                   />
                   <span className="min-w-0">{line}</span>
                 </li>

@@ -557,7 +557,7 @@ export function BookingFlow({ specialties }: { specialties: Record<string, strin
                         {ok && !selected && (
                           <span
                             aria-hidden
-                            className="absolute bottom-1 size-1 rounded-full bg-brand-500"
+                            className="absolute bottom-1 size-1 rounded-full bg-brand-600"
                           />
                         )}
                       </button>
@@ -565,7 +565,7 @@ export function BookingFlow({ specialties }: { specialties: Record<string, strin
                   })}
             </div>
             <p className="mt-3 flex items-center gap-2 px-1 text-xs text-ink-muted">
-              <span aria-hidden className="size-1.5 rounded-full bg-brand-500" />
+              <span aria-hidden className="size-1.5 rounded-full bg-brand-600" />
               {doctor ? t('booking.availableDay') : t('booking.pickDays')}
             </p>
           </section>

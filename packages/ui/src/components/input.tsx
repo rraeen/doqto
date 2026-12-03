@@ -3,7 +3,7 @@ import { useId } from 'react';
 import { cn } from '../cn';
 
 export const inputClass =
-  'neu-inset h-tap w-full rounded-2xl border-0 px-4 text-base text-ink placeholder:text-ink-muted/60 focus:outline-none focus:ring-2 focus:ring-brand-500/40 disabled:opacity-60 aria-[invalid=true]:ring-2 aria-[invalid=true]:ring-danger/50';
+  'neu-inset h-tap w-full rounded-2xl border-0 px-4 text-base text-ink placeholder:text-ink-muted/60 focus:outline-none focus:ring-2 focus:ring-brand-600/50 disabled:opacity-60 aria-[invalid=true]:ring-2 aria-[invalid=true]:ring-danger/50';
 
 /** `invalid` is not a DOM attribute. Only a real error is written, as `aria-invalid`. */
 function ariaInvalid(

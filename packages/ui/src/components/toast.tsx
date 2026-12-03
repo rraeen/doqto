@@ -56,7 +56,7 @@ export function Toaster() {
         unstyled: true,
         classNames: {
           toast:
-            'neu-raised flex w-[22rem] max-w-[calc(100vw-3rem)] items-center gap-3.5 rounded-2xl p-3.5 pr-5 text-ink',
+            'neu-raised bg-white/95 flex w-[22rem] max-w-[calc(100vw-3rem)] items-center gap-3.5 rounded-2xl p-3.5 pr-5 text-ink',
           icon: 'm-0 flex shrink-0 items-center justify-center',
           content: 'min-w-0 flex-1',
           title: 'text-sm font-semibold leading-snug text-ink',

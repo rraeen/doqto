@@ -16,7 +16,7 @@ export function StatCard({
   className?: string;
 }) {
   return (
-    <div className={cn('rounded-sm border border-line bg-white p-4', className)}>
+    <div className={cn('neu-raised rounded-3xl p-4', className)}>
       <p className="text-sm font-medium text-ink-muted">{label}</p>
       <p className="mt-1 text-3xl font-bold tabular-nums text-ink">{value}</p>
       {hint && (

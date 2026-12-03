@@ -57,7 +57,7 @@ export function RatingBars({ summary }: { summary: RatingSummary }) {
                 className="neu-inset h-2.5 overflow-hidden rounded-full"
               >
                 <div
-                  className="h-full rounded-full bg-brand-500"
+                  className="h-full rounded-full bg-brand-600"
                   style={{ width: `${(value / 5) * 100}%` }}
                 />
               </div>

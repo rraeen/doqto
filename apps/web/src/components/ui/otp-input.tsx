@@ -85,7 +85,7 @@ export function OtpInput({
           onPaste={handlePaste}
           onFocus={(e) => e.target.select()}
           className={cn(
-            'neu-inset h-14 w-full min-w-0 max-w-12 rounded-2xl text-center text-2xl font-semibold text-ink focus:outline-none focus:ring-2 focus:ring-brand-500/40 disabled:opacity-50',
+            'neu-inset h-14 w-full min-w-0 max-w-12 rounded-2xl text-center text-2xl font-semibold text-ink focus:outline-none focus:ring-2 focus:ring-brand-600/50 disabled:opacity-50',
             invalid && 'ring-2 ring-danger/50',
           )}
         />
