@@ -682,7 +682,7 @@ function VirtualDoctors({
 
   return (
     <>
-      <div className="sticky top-[4.25rem] z-10 -mx-1 flex items-center justify-between gap-3 bg-surface px-1 pb-2 pt-4">
+      <div className="glass-bar sticky top-[4.75rem] z-10 flex items-center justify-between gap-3 rounded-full px-4 py-2.5 md:top-[5.75rem]">
         <p className="text-sm font-semibold text-ink">
           {total === 1 ? t('search.foundOne') : t('search.found', { count: total })}
         </p>

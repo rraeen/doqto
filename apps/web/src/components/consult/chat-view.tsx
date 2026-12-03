@@ -27,7 +27,7 @@ function Bubble({ m, time }: { m: ChatMessage; time: string }) {
       <div
         className={cn(
           'max-w-[85%] rounded-2xl px-4 py-2.5 text-base text-ink sm:max-w-[70%]',
-          mine ? 'rounded-br-md bg-brand-500/20' : 'rounded-bl-md bg-white shadow-sm',
+          mine ? 'rounded-br-md bg-brand-200 shadow-xs' : 'rounded-bl-md bg-white shadow-xs',
         )}
       >
         <p className="whitespace-pre-line break-words">{m.text}</p>
@@ -223,7 +223,7 @@ export function ChatView({ id, specialties }: { id: string; specialties: Record<
         {thread.open ? (
           <form
             onSubmit={submit}
-            className="shrink-0 border-t border-line px-4 py-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] sm:px-6 sm:py-4 lg:pb-4"
+            className="glass-bar shrink-0 px-4 py-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] sm:px-6 sm:py-4 lg:pb-4"
           >
             <div className="flex items-center gap-3">
               <label className="neu-inset flex min-w-0 flex-1 items-center rounded-full px-4 py-2.5 sm:px-5 sm:py-3">

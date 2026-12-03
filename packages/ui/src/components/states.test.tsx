@@ -5,6 +5,7 @@ import { Chip } from './chip';
 import { Input } from './input';
 import { Panel } from './panel';
 import { StatCard } from './stat-card';
+import { Switch } from './switch';
 
 describe('the states of the redesigned primitives', () => {
   it('draws the main action filled and the others as outlined buttons', () => {
@@ -55,5 +56,12 @@ describe('the states of the redesigned primitives', () => {
     const panel = container.firstElementChild!;
     expect(panel.className).toContain('bg-white');
     expect(panel.className).toContain('rounded-2xl');
+  });
+
+  it('keeps a switch that is off visible against the white surfaces', () => {
+    render(<Switch checked={false} onCheckedChange={() => undefined} aria-label="Alerts" />);
+    const toggle = screen.getByRole('switch', { name: 'Alerts' });
+    expect(toggle.className).toContain('bg-brand-200');
+    expect(toggle.firstElementChild!.className).toContain('bg-white');
   });
 });
