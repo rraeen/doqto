@@ -102,10 +102,10 @@ export function ProfileOverview({ me }: { me: Me }) {
       <div className="flex flex-col gap-6">
         <section
           className="neu-card rounded-3xl p-5 sm:p-8 sm:text-center"
-          // A very light green wash from the top-left corner.
+          // A very light violet wash from the top-left corner.
           style={{
             backgroundImage:
-              'radial-gradient(120% 90% at 0% 0%, rgba(135, 213, 84, 0.22), rgba(135, 213, 84, 0) 60%)',
+              'radial-gradient(120% 90% at 0% 0%, rgba(183, 156, 255, 0.28), rgba(183, 156, 255, 0) 60%)',
           }}
         >
           <div className="flex items-center gap-4 sm:flex-col sm:gap-0">

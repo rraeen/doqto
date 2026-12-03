@@ -265,7 +265,7 @@ export function BookingFlow({ specialties }: { specialties: Record<string, strin
                         className={cn(
                           'neu-raised flex items-center gap-4 rounded-xl border-2 p-4 text-left transition-shadow sm:flex-col sm:justify-center sm:gap-3 sm:p-6 sm:text-center',
                           active
-                            ? 'border-brand-500 shadow-[0_0_18px_rgba(135,213,84,0.45)]'
+                            ? 'border-brand-500 shadow-[0_0_18px_rgba(109,59,232,0.35)]'
                             : 'border-transparent hover:brightness-105',
                         )}
                       >
@@ -323,7 +323,7 @@ export function BookingFlow({ specialties }: { specialties: Record<string, strin
                           className={cn(
                             'neu-raised flex flex-wrap items-center justify-between gap-3 rounded-xl border-2 p-4 transition-shadow',
                             active
-                              ? 'border-brand-500 shadow-[0_0_18px_rgba(135,213,84,0.45)]'
+                              ? 'border-brand-500 shadow-[0_0_18px_rgba(109,59,232,0.35)]'
                               : 'border-transparent',
                           )}
                         >
