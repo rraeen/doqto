@@ -3,7 +3,7 @@
 @import '@doqto/ui/theme.css';
 @source '../../../../packages/ui/src';
 
-/* Patient app only: the soft green glow behind every screen; the top-left matches the phone top bar so the two merge. */
+/* Patient app only: three soft halos behind every screen; the top-left one matches the phone top bar. */
 @layer base {
   body::before {
     content: '';
@@ -12,8 +12,9 @@
     z-index: -1;
     pointer-events: none;
     background:
-      radial-gradient(26rem 18rem at 18% -10px, rgb(210 243 210) 0%, rgb(210 243 210 / 0) 68%),
-      radial-gradient(34rem 34rem at 85% 85%, rgb(135 213 84 / 0.08), transparent 70%);
+      radial-gradient(34rem 26rem at 0 0, #e6dcff 0%, transparent 70%),
+      radial-gradient(40rem 30rem at 72% 14rem, #cdbcff 0%, transparent 70%),
+      radial-gradient(30rem 30rem at 100% 82%, #ffd3dc 0%, transparent 70%);
   }
 }
 
@@ -21,16 +22,15 @@
   padding-bottom: env(safe-area-inset-bottom);
 }
 
-/* Mobile home top bar: opaque blends that mirror `body::before` (no alpha — scroll must not bleed through). */
+/* Mobile home top bar: opaque blends that mirror `body::before` (no alpha, so scroll cannot bleed through). */
 @utility mobile-home-bar-top {
   background:
-    radial-gradient(26rem 18rem at 18% -10px, rgb(210 243 210) 0%, rgb(240 244 240) 68%),
-    rgb(240 244 240);
+    radial-gradient(34rem 26rem at 0 0, #e6dcff 0%, #f4f1fd 70%),
+    #f4f1fd;
 }
 @utility mobile-home-bar-scrolled {
-  background:
-    radial-gradient(26rem 18rem at 18% -10px, rgb(210 243 210) 0%, rgb(240 244 240) 68%),
-    rgb(240 244 240);
+  background: #f9f7ff;
+  box-shadow: 0 8px 18px -12px rgb(74 34 184 / 0.4);
 }
 
 /* No pop-up messages on phones. The container stays in the page (so screen readers still hear

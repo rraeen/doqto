@@ -6,26 +6,29 @@
  *   @import '@doqto/ui/theme.css';
  *   @source '../../../../packages/ui/src';   (path relative to that CSS file)
  *
- * Colours meet WCAG AA on their paired surface. Patient-only touches (the green glow behind every
- * screen, phone safe-area helpers) stay in apps/web.
+ * Colours meet WCAG AA on their paired surface (tooling/design/theme-contrast.test.mjs). Patient-only
+ * touches (the coloured halos behind every screen, phone safe-area helpers) stay in apps/web.
+ * There is one light theme only.
  */
 @theme {
-  /* Brand green. 500 is the bright fill (use with dark ink text); 600 and up are for text on light surfaces. */
-  --color-brand-50: #f1f9ea;
-  --color-brand-100: #ddf1cc;
-  --color-brand-200: #c1e6a3;
-  --color-brand-500: #87d554;
-  --color-brand-600: #087a08;
-  --color-brand-700: #066306;
-  --color-brand-900: #063306;
+  /* Brand violet. 500 is the light fill (use with dark ink text); 600 and up are for text on light surfaces. */
+  --color-brand-50: #f3efff;
+  --color-brand-100: #e8e0ff;
+  --color-brand-200: #d4c5ff;
+  --color-brand-500: #b79cff;
+  --color-brand-600: #6d3be8;
+  --color-brand-700: #4a22b8;
+  --color-brand-900: #24104f;
 
-  --color-ink: #13201e;
-  --color-ink-muted: #4d5e5b;
-  --color-ink-subtle: #77878480;
-  /* Neumorphic: cards and controls share one surface colour and are drawn with light and shadow. */
-  --color-surface: #f0f4f0;
-  --color-canvas: #f0f4f0;
-  --color-line: #dfe6df;
+  --color-ink: #1c1530;
+  --color-ink-muted: #5f5878;
+  --color-ink-subtle: #5f587880;
+  /* Surfaces are translucent white over this colour, drawn with light and shadow. */
+  --color-surface: #f4f1fd;
+  --color-canvas: #f4f1fd;
+  --color-line: #e3dcf6;
+  /* Decoration and "act now" only; statuses keep their own colours. */
+  --color-accent-red: #d92c45;
 
   --color-success: #166534;
   --color-success-bg: #e8f6ed;
@@ -37,7 +40,7 @@
   --color-info-bg: #e8effd;
 
   --font-sans:
-    var(--font-manrope), var(--font-noto-deva), system-ui, -apple-system, 'Segoe UI', Roboto,
+    var(--font-outfit, 'Outfit'), var(--font-noto-deva, 'Noto Sans Devanagari'), system-ui, -apple-system, 'Segoe UI', Roboto,
     'Noto Sans', 'Noto Sans Devanagari', sans-serif;
 
   /* Type scale: size / line height. Body is 16px so Android never zooms inputs. */
@@ -69,10 +72,10 @@
   --radius-lg: 1.5rem;
   --radius-xl: 2rem;
 
-  --shadow-xs: 3px 3px 6px #bcc7bc, -3px -3px 6px #ffffff;
-  --shadow-sm: 4px 4px 8px #bcc7bc, -4px -4px 8px #ffffff;
-  --shadow-md: 6px 6px 10px #bcc7bc, -6px -6px 10px #ffffff;
-  --shadow-lg: 10px 10px 20px #bcc7bc, -10px -10px 20px #ffffff;
+  --shadow-xs: 3px 3px 6px -1px rgb(112 86 190 / 0.2), -3px -3px 6px -1px #ffffff;
+  --shadow-sm: 4px 4px 9px -1px rgb(112 86 190 / 0.22), -4px -4px 9px -1px #ffffff;
+  --shadow-md: 6px 7px 14px -3px rgb(112 86 190 / 0.24), -6px -6px 12px -3px #ffffff;
+  --shadow-lg: 10px 12px 26px -6px rgb(112 86 190 / 0.28), -9px -9px 22px -6px #ffffff;
 
   /* Minimum touch targets: 44px default, 56px for front-desk actions. */
   --spacing-tap: 2.75rem;
@@ -118,43 +121,86 @@
   }
 }
 
-/* Neumorphic look for the sign-in screens, from the Stitch "Unified Healthcare Login" design. */
+/*
+ * Glass with a neumorphic touch. One light source, top left: raised things are pressed or read as a
+ * block, pressed-in things are where you type or choose. The white edge is an inset shadow, not a
+ * border, so `border-*` utilities on the same element still work. Colour and sheen are separate
+ * properties, so `bg-*` utilities can tint a surface. Only `glass-bar` and `nav-dock` blur.
+ */
+:root {
+  --light: rgb(255 255 255 / 0.95);
+  --shade: rgb(112 86 190 / 0.22);
+}
 @utility neu-surface {
-  background: #f0f4f0;
+  background-color: var(--color-canvas);
 }
 @utility neu-card {
-  background: #f0f4f0;
+  background-color: rgb(255 255 255 / 0.66);
+  background-image: linear-gradient(150deg, rgb(255 255 255 / 0.5), rgb(255 255 255 / 0) 52%);
   border-radius: var(--radius-xl);
   box-shadow:
-    12px 12px 24px #bcc7bc,
-    -12px -12px 24px #ffffff;
-}
-@utility neu-inset {
-  background: #f0f4f0;
-  box-shadow:
-    inset 5px 5px 9px #bcc7bc,
-    inset -5px -5px 9px #ffffff;
+    9px 11px 24px -8px var(--shade),
+    -8px -8px 20px -6px var(--light),
+    inset 0 0 0 1px var(--light);
 }
 @utility neu-raised {
-  background: #f0f4f0;
+  background-color: rgb(255 255 255 / 0.68);
+  background-image: linear-gradient(150deg, rgb(255 255 255 / 0.5), rgb(255 255 255 / 0) 52%);
   box-shadow:
-    6px 6px 10px #bcc7bc,
-    -6px -6px 10px #ffffff;
+    4px 5px 11px -2px var(--shade),
+    -4px -4px 9px -2px var(--light),
+    inset 0 0 0 1px var(--light);
+}
+@utility neu-inset {
+  background-color: rgb(255 255 255 / 0.55);
+  box-shadow:
+    inset 4px 4px 9px -2px var(--shade),
+    inset -4px -4px 9px -1px var(--light),
+    0 0 0 1px var(--light);
+}
+@utility glass-bar {
+  background-color: rgb(255 255 255 / 0.72);
+  -webkit-backdrop-filter: blur(22px) saturate(1.45);
+  backdrop-filter: blur(22px) saturate(1.45);
+  box-shadow:
+    9px 11px 24px -8px var(--shade),
+    -8px -8px 20px -6px var(--light),
+    inset 0 0 0 1px var(--light);
+  @supports not (backdrop-filter: blur(2px)) {
+    background-color: rgb(255 255 255 / 0.96);
+  }
+}
+/* The phone bottom bar: nearly opaque, because content scrolls right under the labels. */
+@utility nav-dock {
+  background-image: linear-gradient(180deg, rgb(255 255 255 / 0.98), rgb(246 242 255 / 0.95));
+  border-radius: 30px;
+  box-shadow:
+    0 18px 34px -16px rgb(74 34 184 / 0.48),
+    0 -6px 18px -10px var(--shade),
+    inset 1px 1px 1px #ffffff,
+    inset -1px -2px 3px rgb(112 86 190 / 0.14);
 }
 @utility neu-bar {
-  background: #f0f4f0;
-  box-shadow: 0 -4px 10px #bcc7bc;
+  background-color: rgb(255 255 255 / 0.96);
+  box-shadow: 0 -6px 16px -6px var(--shade);
 }
 @utility neu-bar-top {
-  background: #f0f4f0;
-  box-shadow: 0 4px 10px #bcc7bc;
+  background-color: rgb(255 255 255 / 0.96);
+  box-shadow: 0 6px 16px -6px var(--shade);
 }
 @utility neu-glow {
-  background: #077007;
+  background-color: var(--color-brand-600);
+  background-image: linear-gradient(145deg, rgb(255 255 255 / 0.2), rgb(255 255 255 / 0) 55%, rgb(30 0 100 / 0.16));
   color: white;
   box-shadow:
-    0 0 14px rgba(135, 213, 84, 0.5),
-    6px 6px 10px #bcc7bc;
+    6px 8px 16px -6px rgb(109 59 232 / 0.7),
+    -4px -4px 12px -3px var(--light),
+    inset 1px 1px 1px rgb(255 255 255 / 0.45),
+    inset -2px -2px 4px rgb(30 0 100 / 0.22);
+  /* A disabled button takes its flat grey; the sheen would hide that. */
+  &:disabled {
+    background-image: none;
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {

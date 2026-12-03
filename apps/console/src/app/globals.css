@@ -1,3 +1,15 @@
 @import 'tailwindcss';
 @import '@doqto/ui/theme.css';
 @source '../../../../packages/ui/src';
+
+/* One faint halo; the console is a work tool. */
+@layer base {
+  body::before {
+    content: '';
+    position: fixed;
+    inset: 0;
+    z-index: -1;
+    pointer-events: none;
+    background: radial-gradient(40rem 28rem at 70% -6rem, #e6dcff 0%, transparent 70%);
+  }
+}
