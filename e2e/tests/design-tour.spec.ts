@@ -181,3 +181,59 @@ test('a printed page is plain: white paper, no halos, no shadows', async ({ brow
   expect(found).toEqual({ paper: 'rgb(255, 255, 255)', halo: 'none', shadows: 0 });
   await close();
 });
+
+// The demo account of `apps/api/src/scripts/seed-demo-account.ts`.
+const OWNER = { identifier: 'arjun.mehta@doqto.test', password: 'DemoArjun2026' };
+const CONSOLE_ROUTES = [
+  '/doctor',
+  '/doctor/appointments',
+  '/doctor/profile',
+  '/services',
+  '/lab',
+  '/lab/bookings',
+  '/lab/catalogue',
+  '/pharmacy',
+  '/pharmacy/orders',
+  '/pharmacy/products',
+];
+
+for (const size of [SIZES[0]!, SIZES[3]!]) {
+  test(`console screens fit at ${size.width}px`, async ({ browser }) => {
+    const context = await browser.newContext({ baseURL: APPS.console, viewport: size });
+    const page = await context.newPage();
+    const problems: string[] = [];
+    const look = async (route: string, who: string) => {
+      await page.goto(route, { waitUntil: 'networkidle' });
+      if (who === 'in') expect(page.url(), route).not.toContain('/login');
+      const wider = await page.evaluate(
+        () => document.documentElement.scrollWidth - window.innerWidth,
+      );
+      const name = `console${route.replace(/\//g, '-')}-${who}-${size.width}`;
+      if (wider > 0) {
+        // Name the outermost things that stick out, so the failure says what to fix.
+        const culprits = await page.evaluate(() =>
+          [...document.querySelectorAll('body *')]
+            .filter((el) => {
+              const over = el.getBoundingClientRect().right > window.innerWidth + 1;
+              const parent = el.parentElement!.getBoundingClientRect().right;
+              return over && parent <= window.innerWidth + 1;
+            })
+            .slice(0, 3)
+            .map((el) => `<${el.tagName.toLowerCase()} class="${el.getAttribute('class')}">`),
+        );
+        problems.push(`${name} scrolls sideways by ${wider}px: ${culprits.join(' ')}`);
+      }
+      await page.screenshot({ path: path.join(SHOTS, `${name}.png`), fullPage: true });
+    };
+    await look('/', 'out');
+    await look('/register', 'out');
+    await look('/login', 'out');
+    await page.getByLabel('Phone, email or username').fill(OWNER.identifier);
+    await page.getByLabel('Password', { exact: true }).fill(OWNER.password);
+    await page.getByRole('button', { name: 'Sign in', exact: true }).click();
+    await expect(page).not.toHaveURL(/\/login/);
+    for (const route of CONSOLE_ROUTES) await look(route, 'in');
+    await context.close();
+    expect(problems).toEqual([]);
+  });
+}

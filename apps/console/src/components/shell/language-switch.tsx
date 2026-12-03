@@ -15,12 +15,12 @@ export function LanguageSwitch({ dark = false }: { dark?: boolean }) {
           aria-pressed={l === locale}
           onClick={() => setLocale(l)}
           className={cn(
-            'h-8 rounded-sm px-2 text-xs font-semibold transition-colors',
+            'h-8 rounded-full px-2.5 text-xs font-semibold transition-colors',
             l === locale
-              ? 'bg-brand-500 text-ink'
+              ? 'bg-brand-600 text-white'
               : dark
                 ? 'text-white/70 hover:bg-white/10'
-                : 'text-ink-muted hover:bg-surface',
+                : 'text-ink-muted hover:bg-brand-50',
           )}
         >
           {localeNames[l]}

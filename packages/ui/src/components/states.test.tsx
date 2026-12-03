@@ -1,5 +1,6 @@
 import { render, screen } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
+import { AppShell } from './app-shell';
 import { Button } from './button';
 import { Chip } from './chip';
 import { Input } from './input';
@@ -63,5 +64,22 @@ describe('the states of the redesigned primitives', () => {
     const toggle = screen.getByRole('switch', { name: 'Alerts' });
     expect(toggle.className).toContain('bg-brand-200');
     expect(toggle.firstElementChild!.className).toContain('bg-white');
+  });
+
+  it('fills the current console page violet and keeps the admin bar unmistakably dark', () => {
+    render(
+      <AppShell
+        productName="Console"
+        tone="admin"
+        activePath="/admin/doctors"
+        nav={[{ items: [{ href: '/admin/doctors', label: 'Doctors' }] }]}
+      >
+        page
+      </AppShell>,
+    );
+    const current = screen.getByRole('link', { name: 'Doctors' });
+    expect(current.getAttribute('aria-current')).toBe('page');
+    expect(current.className).toContain('neu-glow');
+    expect(screen.getByRole('banner').className).toContain('bg-ink');
   });
 });

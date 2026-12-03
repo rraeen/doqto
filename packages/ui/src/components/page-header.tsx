@@ -26,7 +26,12 @@ export function PageHeader({
         <h1 className="text-2xl font-bold text-ink">{title}</h1>
         {description && <p className="mt-1 max-w-2xl text-sm text-ink-muted">{description}</p>}
       </div>
-      {actions && <div className="flex flex-wrap items-center gap-2">{actions}</div>}
+      {actions && (
+        // A long button label wraps on a phone instead of pushing the page sideways.
+        <div className="flex max-w-full flex-wrap items-center gap-2 max-sm:[&>*]:h-auto max-sm:[&>*]:min-h-tap max-sm:[&>*]:whitespace-normal max-sm:[&>*]:py-1.5">
+          {actions}
+        </div>
+      )}
     </div>
   );
 }

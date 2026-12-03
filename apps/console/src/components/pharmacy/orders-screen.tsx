@@ -282,66 +282,68 @@ export function PharmacyOrdersPanel({
             )
           ) : (
             <>
-              <table className="w-full text-left text-sm">
-                <thead className="text-xs uppercase tracking-wide text-ink-muted">
-                  <tr>
-                    <th className="py-2 pr-3">{m('colOrder')}</th>
-                    <th className="py-2 pr-3">{m('colPatient')}</th>
-                    <th className="py-2 pr-3 text-right">{m('colTotal')}</th>
-                    <th className="py-2 pr-3">{m('colStatus')}</th>
-                    <th className="py-2">{m('colTime')}</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-line">
-                  {rows.map((r) => (
-                    <tr key={r.id} className={cn(openId === r.id && 'bg-brand-50')}>
-                      <td className="py-3 pr-3">
-                        <button
-                          type="button"
-                          aria-label={m('open', { number: r.number })}
-                          aria-current={openId === r.id ? 'true' : undefined}
-                          onClick={() => setOpenId(r.id)}
-                          className="font-semibold text-brand-700 hover:underline focus-visible:underline"
-                        >
-                          {r.number}
-                        </button>
-                        <div className="text-xs text-ink-muted">
-                          {new Intl.DateTimeFormat('en-IN', {
-                            dateStyle: 'medium',
-                            timeStyle: 'short',
-                          }).format(new Date(r.placedAt))}
-                        </div>
-                      </td>
-                      <td className="py-3 pr-3">
-                        {r.patientName}
-                        <div className="text-xs text-ink-muted">
-                          {r.itemCount} {m('colItems')}
-                        </div>
-                      </td>
-                      <td className="py-3 pr-3 text-right tabular-nums">
-                        {formatRupees(r.totalPaise)}
-                      </td>
-                      <td className="py-3 pr-3">
-                        <StatusChip tone={STATUS_TONE[r.status]}>
-                          {m(statusKey(r.status))}
-                        </StatusChip>
-                        {r.fulfilment === 'pickup' && (
-                          <StatusChip tone="info" className="ml-1">
-                            {m('pickupBadge')}
-                          </StatusChip>
-                        )}
-                      </td>
-                      <td className="py-3 text-sm">
-                        {r.status === 'placed' ? (
-                          <TimeLeft respondBy={r.respondBy} now={now} m={m} />
-                        ) : (
-                          '—'
-                        )}
-                      </td>
+              <div className="relative overflow-x-auto">
+                <table className="w-full text-left text-sm">
+                  <thead className="text-xs uppercase tracking-wide text-ink-muted">
+                    <tr>
+                      <th className="py-2 pr-3">{m('colOrder')}</th>
+                      <th className="py-2 pr-3">{m('colPatient')}</th>
+                      <th className="py-2 pr-3 text-right">{m('colTotal')}</th>
+                      <th className="py-2 pr-3">{m('colStatus')}</th>
+                      <th className="py-2">{m('colTime')}</th>
                     </tr>
-                  ))}
-                </tbody>
-              </table>
+                  </thead>
+                  <tbody className="divide-y divide-line">
+                    {rows.map((r) => (
+                      <tr key={r.id} className={cn(openId === r.id && 'bg-brand-50')}>
+                        <td className="py-3 pr-3">
+                          <button
+                            type="button"
+                            aria-label={m('open', { number: r.number })}
+                            aria-current={openId === r.id ? 'true' : undefined}
+                            onClick={() => setOpenId(r.id)}
+                            className="font-semibold text-brand-700 hover:underline focus-visible:underline"
+                          >
+                            {r.number}
+                          </button>
+                          <div className="text-xs text-ink-muted">
+                            {new Intl.DateTimeFormat('en-IN', {
+                              dateStyle: 'medium',
+                              timeStyle: 'short',
+                            }).format(new Date(r.placedAt))}
+                          </div>
+                        </td>
+                        <td className="py-3 pr-3">
+                          {r.patientName}
+                          <div className="text-xs text-ink-muted">
+                            {r.itemCount} {m('colItems')}
+                          </div>
+                        </td>
+                        <td className="py-3 pr-3 text-right tabular-nums">
+                          {formatRupees(r.totalPaise)}
+                        </td>
+                        <td className="py-3 pr-3">
+                          <StatusChip tone={STATUS_TONE[r.status]}>
+                            {m(statusKey(r.status))}
+                          </StatusChip>
+                          {r.fulfilment === 'pickup' && (
+                            <StatusChip tone="info" className="ml-1">
+                              {m('pickupBadge')}
+                            </StatusChip>
+                          )}
+                        </td>
+                        <td className="py-3 text-sm">
+                          {r.status === 'placed' ? (
+                            <TimeLeft respondBy={r.respondBy} now={now} m={m} />
+                          ) : (
+                            '—'
+                          )}
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
               {list.hasNextPage && (
                 <div className="mt-3">
                   <Button

@@ -99,10 +99,10 @@ export function AppShell({
                     aria-current={isActive ? 'page' : undefined}
                     onClick={() => setOpen(false)}
                     className={cn(
-                      'flex h-10 items-center gap-3 rounded-sm px-3 text-sm font-medium transition-colors',
+                      'flex h-10 items-center gap-3 rounded-full px-3.5 text-sm font-medium transition-colors',
                       isActive
-                        ? 'bg-brand-50 text-brand-700'
-                        : 'text-ink-muted hover:bg-surface hover:text-ink',
+                        ? 'neu-glow'
+                        : 'text-ink-muted hover:bg-brand-50 hover:text-ink',
                     )}
                   >
                     {Icon && <Icon className="size-[18px] shrink-0" aria-hidden />}
@@ -126,7 +126,7 @@ export function AppShell({
         {skipLabel}
       </a>
 
-      <aside className="fixed inset-y-0 left-0 z-30 hidden w-64 border-r border-line bg-white lg:block">
+      <aside className="glass-bar fixed inset-y-0 left-0 z-30 hidden w-64 lg:block">
         <div className="flex h-14 items-center gap-2 border-b border-line px-4">
           {logo}
           <span className="truncate text-base font-bold text-ink">{productName}</span>
@@ -147,7 +147,7 @@ export function AppShell({
             role="dialog"
             aria-modal="true"
             aria-label={productName}
-            className="absolute inset-y-0 left-0 w-72 max-w-[85vw] bg-white shadow-lg"
+            className="absolute inset-y-0 left-0 w-72 max-w-[85vw] rounded-r-3xl bg-white shadow-lg"
           >
             <div className="flex h-14 items-center justify-between border-b border-line px-4">
               <span className="truncate text-base font-bold text-ink">{productName}</span>
@@ -169,7 +169,7 @@ export function AppShell({
         <header
           className={cn(
             'sticky top-0 z-20 flex h-14 items-center gap-3 border-b px-3 sm:px-5',
-            tone === 'admin' ? 'border-ink bg-ink text-white' : 'border-line bg-white text-ink',
+            tone === 'admin' ? 'border-ink bg-ink text-white' : 'glass-bar border-transparent text-ink',
           )}
         >
           <button

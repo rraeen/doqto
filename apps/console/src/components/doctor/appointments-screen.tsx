@@ -273,7 +273,7 @@ export function AppointmentsScreen() {
       <Panel
         title={t('appointments.dayTitle')}
         actions={
-          <div className="flex items-center gap-1">
+          <div className="flex max-w-full flex-wrap items-center gap-1">
             <Button
               variant="ghost"
               size="icon"
