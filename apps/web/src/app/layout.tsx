@@ -1,5 +1,5 @@
 import type { Metadata, Viewport } from 'next';
-import { Manrope, Noto_Sans_Devanagari } from 'next/font/google';
+import { Noto_Sans_Devanagari, Outfit } from 'next/font/google';
 import type { ReactNode } from 'react';
 import { InstallPrompt } from '@/components/pwa/install-prompt';
 import { OfflineBanner } from '@/components/pwa/offline-banner';
@@ -13,10 +13,10 @@ import { env } from '@/lib/env';
 import { Providers } from './providers';
 import './globals.css';
 
-// Manrope for Latin text; Noto Sans Devanagari fills in for Hindi, glyph by glyph. The Hindi font
+// Outfit for Latin text; Noto Sans Devanagari fills in for Hindi, glyph by glyph. The Hindi font
 // is not preloaded: its 119 KB file would otherwise be fetched on every English page, which is
 // painful on 3G. The browser still downloads it the moment a Devanagari character appears.
-const manrope = Manrope({ subsets: ['latin'], variable: '--font-manrope', display: 'swap' });
+const outfit = Outfit({ subsets: ['latin'], variable: '--font-outfit', display: 'swap' });
 const devanagari = Noto_Sans_Devanagari({
   subsets: ['devanagari'],
   variable: '--font-noto-deva',
@@ -50,14 +50,14 @@ export const viewport: Viewport = {
   initialScale: 1,
   // Draw under the notch and home indicator; the layout adds safe-area padding where it matters.
   viewportFit: 'cover',
-  themeColor: '#f0f4f0',
+  themeColor: '#f4f1fd',
   colorScheme: 'light',
 };
 
 export default async function RootLayout({ children }: { children: ReactNode }) {
   const { locale } = await getTranslator();
   return (
-    <html lang={locale} className={`${manrope.variable} ${devanagari.variable}`}>
+    <html lang={locale} className={`${outfit.variable} ${devanagari.variable}`}>
       <body>
         <I18nProvider locale={locale} messages={getMessages(locale)}>
           <Providers>

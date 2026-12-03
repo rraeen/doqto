@@ -1,6 +1,6 @@
 import { Toaster } from '@doqto/ui/toast';
 import type { Metadata, Viewport } from 'next';
-import { Manrope, Noto_Sans_Devanagari } from 'next/font/google';
+import { Noto_Sans_Devanagari, Outfit } from 'next/font/google';
 import type { ReactNode } from 'react';
 import { getMessages } from '@/i18n/config';
 import { I18nProvider } from '@/i18n/provider';
@@ -9,7 +9,7 @@ import { productName } from '@/lib/app-config';
 import { Providers } from './providers';
 import './globals.css';
 
-const manrope = Manrope({ subsets: ['latin'], variable: '--font-manrope', display: 'swap' });
+const outfit = Outfit({ subsets: ['latin'], variable: '--font-outfit', display: 'swap' });
 const devanagari = Noto_Sans_Devanagari({
   subsets: ['devanagari'],
   variable: '--font-noto-deva',
@@ -28,14 +28,14 @@ export const metadata: Metadata = {
 export const viewport: Viewport = {
   width: 'device-width',
   initialScale: 1,
-  themeColor: '#f0f4f0',
+  themeColor: '#f4f1fd',
   colorScheme: 'light',
 };
 
 export default async function RootLayout({ children }: { children: ReactNode }) {
   const { locale } = await getTranslator();
   return (
-    <html lang={locale} className={manrope.variable + ' ' + devanagari.variable}>
+    <html lang={locale} className={outfit.variable + ' ' + devanagari.variable}>
       <body>
         <I18nProvider locale={locale} messages={getMessages(locale)}>
           <Providers>

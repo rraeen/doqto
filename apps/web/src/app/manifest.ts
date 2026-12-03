@@ -1,7 +1,7 @@
 import type { MetadataRoute } from 'next';
 
 /** The colour of the app's surface, so the status bar and splash screen blend into the app. */
-const SURFACE = '#f0f4f0';
+const SURFACE = '#f4f1fd';
 
 export default function manifest(): MetadataRoute.Manifest {
   return {

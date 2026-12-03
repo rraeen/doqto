@@ -91,7 +91,7 @@ export async function payWithRazorpay(input: CheckoutInput): Promise<CheckoutRes
       name: 'Doqto',
       description: input.doctorName,
       prefill: { name: input.patientName, contact: input.patientPhone },
-      theme: { color: '#087a08' },
+      theme: { color: '#6d3be8' },
       handler: (response) => resolve({ kind: 'paid', response }),
       modal: { ondismiss: () => resolve({ kind: 'dismissed' }) },
     });
