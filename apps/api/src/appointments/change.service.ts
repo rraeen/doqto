@@ -108,6 +108,7 @@ export class ChangeService {
     if (a.slotStart?.toISOString() === new Date(body.slotStart).toISOString()) {
       throw conflict('That is already your time');
     }
+    await this.slots.assertNotSuspended(a.doctorId);
     const slot = await this.slots.resolveOnlineSlot(a.doctorId, a.clinicId, body.slotStart, now);
 
     // A confirmation was for the old time, so the doctor has to accept the new one: the booking

@@ -1,5 +1,5 @@
-import { PlannedScreen } from '@/components/admin/admin-planned-screen';
+import { PlatformSettingsScreen } from '@/components/admin/platform-settings';
 
 export default function Page() {
-  return <PlannedScreen area="settings" />;
+  return <PlatformSettingsScreen />;
 }

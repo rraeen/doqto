@@ -6,8 +6,9 @@ import { HydratedDocument } from 'mongoose';
 export class AdminViewLog {
   @Prop({ required: true }) accountId: string;
   @Prop({ required: true }) orderId: string;
-  /** Set when `orderId` is a lab booking id (LB-21). */
-  @Prop({ type: String, enum: ['labBooking'] }) subject?: 'labBooking';
+  /** Set when `orderId` is a lab booking id (LB-21) or an appointment id (AD-03). */
+  @Prop({ type: String, enum: ['labBooking', 'appointment'] })
+  subject?: 'labBooking' | 'appointment';
   @Prop({ type: String, enum: ['phone', 'address', 'name'], required: true })
   field: 'phone' | 'address' | 'name';
   @Prop({ required: true }) at: Date;

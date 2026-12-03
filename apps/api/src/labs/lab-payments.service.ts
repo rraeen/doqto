@@ -1,5 +1,4 @@
 import {
-  LAB_PAYMENT_WINDOW_MINUTES,
   VerifyLabPaymentRequestSchema,
   type LabBooking as LabBookingDto,
 } from '@doqto/shared';
@@ -25,7 +24,7 @@ import { LabLedgerService } from './lab-ledger.service';
 import { LabNotificationsService } from './lab-notifications.service';
 import { LabRefundService } from './lab-refund.service';
 import { Lab, LabBooking, type LabBookingDocument } from './lab.schema';
-import { toLabBooking } from './lab-presenters';
+import { labPaymentDeadline, toLabBooking } from './lab-presenters';
 
 const conflict = (message: string) => new AppException(HttpStatus.CONFLICT, 'CONFLICT', message);
 
@@ -143,8 +142,7 @@ export class LabPaymentsService implements PaymentEventHandler, OnModuleInit {
   async retry(userId: string, id: string, now = new Date()): Promise<LabBookingDto> {
     const b = await this.own(userId, id);
     if (b.status !== 'payment_pending') throw conflict('This booking is not waiting for payment');
-    const createdAt = (b as unknown as { createdAt: Date }).createdAt;
-    if (now.getTime() > createdAt.getTime() + LAB_PAYMENT_WINDOW_MINUTES * 60_000) {
+    if (now.getTime() > labPaymentDeadline(b).getTime()) {
       throw conflict('The time to pay for this booking has passed');
     }
     const p = b.onlinePayment!;

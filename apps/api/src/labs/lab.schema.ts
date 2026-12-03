@@ -155,6 +155,8 @@ class OnlinePayment {
   @Prop({ required: true }) amountPaise: number;
   @Prop({ type: String, default: null }) paymentId: string | null;
   @Prop({ type: Date, default: null }) paidAt: Date | null;
+  /** The payment window saved by the team when the booking was made (AD-06); absent: built-in. */
+  @Prop({ type: Number }) windowMinutes?: number;
   /** Reserved for refunds before the gateway is called (LB-36); never above `amountPaise`. */
   @Prop({ default: 0 }) refundRequestedPaise: number;
   /** Confirmed back to the patient. */

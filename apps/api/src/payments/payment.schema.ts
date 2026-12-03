@@ -27,6 +27,8 @@ export class Payment {
   @Prop({ type: RefundInfoSchema }) refund?: RefundInfo;
   /** Why a refund is owed but the gateway call has not gone through yet (the job retries it). */
   @Prop() refundOwedReason?: string;
+  /** Set while one caller is sending the refund to the gateway, so no second caller does. */
+  @Prop() refundClaimedAt?: Date;
   /** Gateway event ids already applied: gateways retry webhooks, so each is applied once. */
   @Prop({ type: [String], default: [] }) processedEventIds: string[];
   @Prop({ default: false }) isDemo: boolean;

@@ -86,43 +86,45 @@ export function PharmacyAdminList({ client }: { client?: PharmacyAdminClient }) 
         ) : q.data.items.length === 0 ? (
           <p className="p-4 text-sm text-ink-muted">{t('pharmacyAdmin.empty')}</p>
         ) : (
-          <table className="w-full text-left text-sm">
-            <thead className="text-xs uppercase tracking-wide text-ink-muted">
-              <tr>
-                <th className="px-4 py-2">{t('pharmacyAdmin.colName')}</th>
-                <th className="px-4 py-2">{t('pharmacyAdmin.colLicence')}</th>
-                <th className="px-4 py-2">{t('pharmacyAdmin.colProducts')}</th>
-                <th className="px-4 py-2">{t('pharmacyAdmin.colHidden')}</th>
-                <th className="px-4 py-2">{t('pharmacyAdmin.colStatus')}</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-line">
-              {q.data.items.map((p) => (
-                <tr key={p.unitId}>
-                  <td className="px-4 py-3">
-                    <Link
-                      href={basePath + '/pharmacies/' + p.unitId}
-                      className="font-semibold text-brand-700 hover:underline"
-                    >
-                      {p.name}
-                    </Link>
-                    <div className="text-xs text-ink-muted">{p.city ?? '—'}</div>
-                  </td>
-                  <td className="px-4 py-3 text-ink">{p.licenceNumber ?? '—'}</td>
-                  <td className="px-4 py-3 tabular-nums">{p.productCount}</td>
-                  <td className="px-4 py-3 tabular-nums">{p.hiddenCount}</td>
-                  <td className="px-4 py-3">
-                    <StatusChip tone={unitStatusTone[p.status]}>
-                      {t(('unitStatus.' + p.status) as Parameters<typeof t>[0])}
-                    </StatusChip>
-                    <div className="mt-1 text-xs text-ink-muted">
-                      {t(p.listed ? 'pharmacyAdmin.listed' : 'pharmacyAdmin.notListed')}
-                    </div>
-                  </td>
+          <div className="overflow-x-auto">
+            <table className="w-full text-left text-sm">
+              <thead className="text-xs uppercase tracking-wide text-ink-muted">
+                <tr>
+                  <th className="px-4 py-2">{t('pharmacyAdmin.colName')}</th>
+                  <th className="px-4 py-2">{t('pharmacyAdmin.colLicence')}</th>
+                  <th className="px-4 py-2">{t('pharmacyAdmin.colProducts')}</th>
+                  <th className="px-4 py-2">{t('pharmacyAdmin.colHidden')}</th>
+                  <th className="px-4 py-2">{t('pharmacyAdmin.colStatus')}</th>
                 </tr>
-              ))}
-            </tbody>
-          </table>
+              </thead>
+              <tbody className="divide-y divide-line">
+                {q.data.items.map((p) => (
+                  <tr key={p.unitId}>
+                    <td className="px-4 py-3">
+                      <Link
+                        href={basePath + '/pharmacies/' + p.unitId}
+                        className="font-semibold text-brand-700 hover:underline"
+                      >
+                        {p.name}
+                      </Link>
+                      <div className="text-xs text-ink-muted">{p.city ?? '—'}</div>
+                    </td>
+                    <td className="px-4 py-3 text-ink">{p.licenceNumber ?? '—'}</td>
+                    <td className="px-4 py-3 tabular-nums">{p.productCount}</td>
+                    <td className="px-4 py-3 tabular-nums">{p.hiddenCount}</td>
+                    <td className="px-4 py-3">
+                      <StatusChip tone={unitStatusTone[p.status]}>
+                        {t(('unitStatus.' + p.status) as Parameters<typeof t>[0])}
+                      </StatusChip>
+                      <div className="mt-1 text-xs text-ink-muted">
+                        {t(p.listed ? 'pharmacyAdmin.listed' : 'pharmacyAdmin.notListed')}
+                      </div>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
         )}
       </Panel>
     </>
@@ -389,67 +391,69 @@ export function PharmacyAdminDetail({
           ) : rows.length === 0 ? (
             <p className="text-sm text-ink-muted">{t('pharmacyAdmin.noProducts')}</p>
           ) : (
-            <table className="w-full text-left text-sm">
-              <thead className="text-xs uppercase tracking-wide text-ink-muted">
-                <tr>
-                  <th className="py-2 pr-3">{t('pharmacyAdmin.colProduct')}</th>
-                  <th className="py-2 pr-3 text-right">{t('pharmacyAdmin.colPrice')}</th>
-                  <th className="py-2 pr-3">{t('pharmacyAdmin.colState')}</th>
-                  <th className="py-2" />
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-line">
-                {rows.map((p) => (
-                  <tr key={p.id}>
-                    <td className="py-3 pr-3">
-                      <span className="font-medium text-ink">{p.name}</span>
-                      {p.prescriptionRequired && (
-                        <span className="ml-2">
-                          <StatusChip tone="warning">{t('pharmacyAdmin.rx')}</StatusChip>
-                        </span>
-                      )}
-                    </td>
-                    <td className="py-3 pr-3 text-right tabular-nums">{rupees(p.pricePaise)}</td>
-                    <td className="py-3 pr-3">
-                      {p.hidden ? (
-                        <>
-                          <StatusChip tone="danger">{t('pharmacyAdmin.hiddenBy')}</StatusChip>
-                          <p className="mt-1 text-xs text-ink-muted">
-                            {t('pharmacyAdmin.hiddenReasonLine', { reason: p.hidden.reason })}
-                          </p>
-                        </>
-                      ) : (
-                        <StatusChip tone={p.visible ? 'success' : 'neutral'}>
-                          {t(p.visible ? 'pharmacyAdmin.visible' : 'pharmacyAdmin.shopHidden')}
-                        </StatusChip>
-                      )}
-                    </td>
-                    <td className="py-3 text-right">
-                      {p.hidden ? (
-                        <Button
-                          size="sm"
-                          variant="outline"
-                          aria-label={t('pharmacyAdmin.restoreLabel', { name: p.name })}
-                          disabled={restore.isPending}
-                          onClick={() => (setNotice(undefined), restore.mutate(p.id))}
-                        >
-                          {t('pharmacyAdmin.restore')}
-                        </Button>
-                      ) : (
-                        <Button
-                          size="sm"
-                          variant="outline"
-                          aria-label={t('pharmacyAdmin.hideLabel', { name: p.name })}
-                          onClick={() => (setNotice(undefined), setReason(''), setTarget(p))}
-                        >
-                          {t('pharmacyAdmin.hide')}
-                        </Button>
-                      )}
-                    </td>
+            <div className="overflow-x-auto">
+              <table className="w-full text-left text-sm">
+                <thead className="text-xs uppercase tracking-wide text-ink-muted">
+                  <tr>
+                    <th className="py-2 pr-3">{t('pharmacyAdmin.colProduct')}</th>
+                    <th className="py-2 pr-3 text-right">{t('pharmacyAdmin.colPrice')}</th>
+                    <th className="py-2 pr-3">{t('pharmacyAdmin.colState')}</th>
+                    <th className="py-2" />
                   </tr>
-                ))}
-              </tbody>
-            </table>
+                </thead>
+                <tbody className="divide-y divide-line">
+                  {rows.map((p) => (
+                    <tr key={p.id}>
+                      <td className="py-3 pr-3">
+                        <span className="font-medium text-ink">{p.name}</span>
+                        {p.prescriptionRequired && (
+                          <span className="ml-2">
+                            <StatusChip tone="warning">{t('pharmacyAdmin.rx')}</StatusChip>
+                          </span>
+                        )}
+                      </td>
+                      <td className="py-3 pr-3 text-right tabular-nums">{rupees(p.pricePaise)}</td>
+                      <td className="py-3 pr-3">
+                        {p.hidden ? (
+                          <>
+                            <StatusChip tone="danger">{t('pharmacyAdmin.hiddenBy')}</StatusChip>
+                            <p className="mt-1 text-xs text-ink-muted">
+                              {t('pharmacyAdmin.hiddenReasonLine', { reason: p.hidden.reason })}
+                            </p>
+                          </>
+                        ) : (
+                          <StatusChip tone={p.visible ? 'success' : 'neutral'}>
+                            {t(p.visible ? 'pharmacyAdmin.visible' : 'pharmacyAdmin.shopHidden')}
+                          </StatusChip>
+                        )}
+                      </td>
+                      <td className="py-3 text-right">
+                        {p.hidden ? (
+                          <Button
+                            size="sm"
+                            variant="outline"
+                            aria-label={t('pharmacyAdmin.restoreLabel', { name: p.name })}
+                            disabled={restore.isPending}
+                            onClick={() => (setNotice(undefined), restore.mutate(p.id))}
+                          >
+                            {t('pharmacyAdmin.restore')}
+                          </Button>
+                        ) : (
+                          <Button
+                            size="sm"
+                            variant="outline"
+                            aria-label={t('pharmacyAdmin.hideLabel', { name: p.name })}
+                            onClick={() => (setNotice(undefined), setReason(''), setTarget(p))}
+                          >
+                            {t('pharmacyAdmin.hide')}
+                          </Button>
+                        )}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
           )}
           {products.hasNextPage && (
             <Button

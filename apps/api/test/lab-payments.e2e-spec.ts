@@ -322,4 +322,22 @@ describe('lab booking online payment', () => {
       spy.mockRestore();
     }
   });
+
+  it('a saved payment window applies to new bookings only (AD-06)', async () => {
+    const patient = await login(app);
+    const before = await book(patient);
+    await db.collection('platformSettings').insertOne({ key: 'platform', labPaymentWindowMinutes: 30 });
+    try {
+      const after = await book(patient);
+      const minutes = async (b: LabBooking) =>
+        (Date.parse(b.onlinePayment!.payBy!) - (await stored(b.id))!['createdAt'].getTime()) / 60_000;
+      expect(await minutes(after)).toBe(30);
+      const old = LabBookingSchema.parse(
+        (await http().get(`/api/v1/me/lab-bookings/${before.id}`).set('Authorization', patient.auth).expect(200)).body,
+      );
+      expect(await minutes(old)).toBe(LAB_PAYMENT_WINDOW_MINUTES);
+    } finally {
+      await db.collection('platformSettings').deleteMany({});
+    }
+  });
 });

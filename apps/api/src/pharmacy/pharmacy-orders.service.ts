@@ -38,6 +38,7 @@ import {
   type PaymentProvider,
 } from '../integrations';
 import { ParamSealer } from '../notifications/seal';
+import { PlatformSettingsReader } from '../settings/platform-settings.reader';
 import { PharmacyAddressesService } from './pharmacy-addresses.service';
 import { PharmacyDeliveryFeeService } from './pharmacy-delivery-fee.service';
 import { PharmacyCart } from './pharmacy-cart.schema';
@@ -189,6 +190,7 @@ export function toPatientOrder(
       status: o.payment.status,
       paidAt: o.payment.paidAt ? o.payment.paidAt.toISOString() : null,
       refundedPaise: o.payment.refundedPaise,
+      ...(o.payment.windowMinutes ? { windowMinutes: o.payment.windowMinutes } : {}),
     },
     note: o.note ?? null,
     reason: o.reason ?? null,
@@ -260,6 +262,8 @@ export class PharmacyOrdersService {
     @Optional() private readonly ledger?: PharmacyLedgerService,
     @Optional() private readonly notifications?: PharmacyNotificationsService,
     @Optional() private readonly fees?: PharmacyDeliveryFeeService,
+    /** The saved payment window (AD-06). */
+    @Optional() private readonly settings?: PlatformSettingsReader,
   ) {
     this.sealer = new ParamSealer(`pharmacy-delivery-otp:${config.get('HASH_PEPPER')}`);
   }
@@ -457,6 +461,7 @@ export class PharmacyOrdersService {
       ),
     }));
 
+    const windowMinutes = await this.settings?.paymentWindow('pharmacy');
     let created: PharmacyOrderDocument | undefined;
     for (let attempt = 0; attempt < NUMBER_ATTEMPTS && !created; attempt += 1) {
       try {
@@ -498,6 +503,7 @@ export class PharmacyOrdersService {
             paymentId: null,
             paidAt: null,
             refundedPaise: 0,
+            ...(windowMinutes ? { windowMinutes } : {}),
           },
           cod: isCod
             ? {

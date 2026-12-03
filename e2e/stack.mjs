@@ -82,10 +82,14 @@ function appEnv(mongoUri) {
     DEMO_STORAGE_DIR: path.join(tmp, 'storage'),
     LAB_REPORTS_ENABLED: 'true',
     LAB_ONLINE_PAYMENTS_ENABLED: 'true',
+    LAB_INVOICES_ENABLED: 'true',
     PHARMACY_ENABLED: 'true',
     DEMO_ADMIN_PHONE: '',
-    // Blank is not a valid name; with ADMIN_EMAIL blank no team account is made from it.
     ADMIN_NAME: 'Doqto Admin',
+    // A team super admin of its own for the admin check (AD-08): it sets up an authenticator,
+    // which must not change how the demo account of the other journeys signs in.
+    ADMIN_EMAIL: 'journey.admin@doqto.test',
+    ADMIN_PASSWORD: 'JourneyAdmin2026',
     VAPID_SUBJECT: 'mailto:journey@doqto.test',
   };
 }
@@ -204,7 +208,27 @@ async function main() {
   // `test` makes the API skip every `.env` file (config.module.ts); demo mode still applies.
   const apiEnv = { ...env, NODE_ENV: 'test' };
   const webEnv = nextEnv(env, urls.web);
-  const consoleEnv = nextEnv(env, urls.console);
+  // The pharmacy screens of the console use mocks unless each is pointed at the API.
+  const consoleEnv = {
+    ...nextEnv(env, urls.console),
+    NEXT_PUBLIC_PHARMACY_ENABLED: 'true',
+    NEXT_PUBLIC_PHARMACY_API: 'true',
+    ...Object.fromEntries(
+      [
+        'ALERTS',
+        'CASH',
+        'CATEGORIES',
+        'DELIVERY',
+        'DELIVERY_FEES',
+        'DISPUTES',
+        'ORDERS',
+        'PRODUCTS',
+        'REVENUE',
+        'SETTLEMENTS',
+        'STOCK',
+      ].map((name) => [`NEXT_PUBLIC_PHARMACY_${name}_API`, 'real']),
+    ),
+  };
 
   if (!skipBuild) {
     // A shell, because pnpm is a script on Windows.
@@ -251,7 +275,13 @@ async function main() {
   try {
     await step('Browser tests', process.execPath, [cli, 'test', ...testArgs], {
       cwd: here,
-      env: { ...osEnv, JOURNEY_WEB_URL: urls.web, JOURNEY_CONSOLE_URL: urls.console },
+      env: {
+        ...osEnv,
+        JOURNEY_WEB_URL: urls.web,
+        JOURNEY_CONSOLE_URL: urls.console,
+        // Where the admin check puts its screenshots; blank means the system's temp folder.
+        JOURNEY_SHOTS_DIR: process.env.JOURNEY_SHOTS_DIR ?? '',
+      },
     });
   } catch (error) {
     console.error(`\nServer logs: ${logDir}`);

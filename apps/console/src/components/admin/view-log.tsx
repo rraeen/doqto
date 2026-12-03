@@ -66,7 +66,7 @@ export function ViewLog() {
             <li key={`${row.accountId}-${row.orderId}-${row.field}-${row.at}`} className="px-4 py-3 text-sm">
               <p className="font-medium text-ink">{row.accountName}</p>
               <p className="text-ink-muted">
-                {row.subject === 'labBooking' ? t('views.booking') : t('views.order')} {row.orderId} ·{' '}
+                {row.subject ? t('views.booking') : t('views.order')} {row.orderId} ·{' '}
                 {t(`views.${row.field}`)} ·{' '}
                 {row.at}
               </p>

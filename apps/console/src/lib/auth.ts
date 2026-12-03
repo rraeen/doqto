@@ -58,6 +58,7 @@ import {
   type Workspace,
   type WorkspaceDetail,
   type WorkspaceType,
+  platformPermissionsFor,
 } from '@doqto/shared';
 import { z } from 'zod';
 import { apiRequest } from './api';
@@ -120,7 +121,11 @@ export const resendCode = (identifier: string): Promise<CodeSentResponse> =>
     noRefresh: true,
   });
 
-export const login = (identifier: string, password: string, totp?: string): Promise<ConsoleSession> =>
+export const login = (
+  identifier: string,
+  password: string,
+  totp?: string,
+): Promise<ConsoleSession> =>
   apiRequest(paths.login, {
     method: 'POST',
     body: { identifier, password, ...(totp ? { totp } : {}) },
@@ -515,7 +520,21 @@ export function landingForAccount(account: {
 }): string {
   if (account.mustChangePassword) return changePasswordPath;
   if (needsAuthenticatorSetup(account)) return '/admin/authenticator';
-  return isPlatformTeam(account) ? adminPath : landingFor(account.workspaces);
+  return isPlatformTeam(account) ? teamLanding(account) : landingFor(account.workspaces);
+}
+
+/** The dashboard, or My deliveries for someone who may deliver but not open the dashboard. */
+function teamLanding(account: {
+  platformRole: 'admin' | null;
+  platformRoles?: readonly string[];
+}): string {
+  const may = platformPermissionsFor([
+    ...(account.platformRole ? [account.platformRole] : []),
+    ...(account.platformRoles ?? []),
+  ]);
+  return !may.includes('reports.totals') && may.includes('orders.deliver')
+    ? `${adminPath}/my-deliveries`
+    : adminPath;
 }
 
 /**

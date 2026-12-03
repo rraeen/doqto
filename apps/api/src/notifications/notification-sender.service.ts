@@ -133,7 +133,10 @@ export class NotificationSender implements OnModuleInit {
         )
         .exec();
     } catch (e) {
-      const final = e instanceof ProviderInputError || row.attempts >= NOTIFICATION_MAX_ATTEMPTS;
+      const final =
+        e instanceof ProviderInputError ||
+        row.attempts >= NOTIFICATION_MAX_ATTEMPTS ||
+        Boolean(row.retriedAt);
       this.logger.warn(
         `Notification ${row._id.toHexString()} (${row.template}) failed, attempt ${row.attempts}${final ? ', giving up' : ''}`,
       );

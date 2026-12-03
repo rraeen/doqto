@@ -147,3 +147,16 @@ describe('sign-in by username', () => {
     expect(isValidIdentifier('meena.desk')).toBe(false);
   });
 });
+
+describe('landing of a delivery person (AD-08)', () => {
+  const land = (platformRoles: string[]) =>
+    landingForAccount({ platformRole: null, platformRoles, workspaces: [] });
+
+  it('is My deliveries, since the dashboard is closed to them', () => {
+    expect(land(['delivery'])).toBe('/admin/my-deliveries');
+  });
+
+  it('stays the dashboard when another role of theirs may open it', () => {
+    expect(land(['delivery', 'dispatcher'])).toBe('/admin');
+  });
+});

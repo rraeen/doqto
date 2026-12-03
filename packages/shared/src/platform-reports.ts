@@ -41,3 +41,25 @@ export const PlatformZoneTotalsSchema = z
   .object({ items: z.array(PlatformZoneTotalsRowSchema) })
   .strict();
 export type PlatformZoneTotals = z.infer<typeof PlatformZoneTotalsSchema>;
+
+/** One kind of provider. `total` also holds those that are neither of the three (rejected, say). */
+export const PlatformProviderCountsSchema = z
+  .object({
+    total: z.number().int().nonnegative(),
+    pending: z.number().int().nonnegative(),
+    verified: z.number().int().nonnegative(),
+    suspended: z.number().int().nonnegative(),
+  })
+  .strict();
+export type PlatformProviderCounts = z.infer<typeof PlatformProviderCountsSchema>;
+
+/** `GET /platform/reports/providers`. Counts only, within the caller's zones (AD-07). */
+export const PlatformProviderTotalsSchema = z
+  .object({
+    doctors: PlatformProviderCountsSchema,
+    clinics: PlatformProviderCountsSchema,
+    labs: PlatformProviderCountsSchema,
+    pharmacies: PlatformProviderCountsSchema,
+  })
+  .strict();
+export type PlatformProviderTotals = z.infer<typeof PlatformProviderTotalsSchema>;

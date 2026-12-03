@@ -1,6 +1,6 @@
-import { ProviderDetail } from '@/components/admin/provider-detail';
+import { ClinicDirectoryDetail } from '@/components/admin/clinic-directory';
 
 export default async function Page({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
-  return <ProviderDetail kind="clinics" id={id} />;
+  return <ClinicDirectoryDetail id={id} />;
 }

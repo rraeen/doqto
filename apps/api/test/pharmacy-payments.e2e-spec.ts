@@ -385,4 +385,25 @@ describe('pharmacy order payment', () => {
     expect((await stored(order.id))?.['status']).toBe('placed');
     expect(await payments.reconcile(captures)).toEqual({ fixed: 0, refunded: 0, ignored: 3 });
   });
+
+  it('a saved payment window applies to new orders only (AD-06)', async () => {
+    const before = await place();
+    await db.collection('platformSettings').insertOne({ key: 'platform', pharmacyPaymentWindowMinutes: 30 });
+    try {
+      const after = await place();
+      expect(after.order.payment.windowMinutes).toBe(30);
+      expect(before.order.payment.windowMinutes).toBeUndefined();
+      expect((await stored(before.order.id))?.['payment'].windowMinutes).toBeUndefined();
+      const old = new Date(Date.now() - 20 * 60_000);
+      for (const o of [before, after]) {
+        await db
+          .collection('pharmacyOrders')
+          .updateOne({ _id: new Types.ObjectId(o.order.id) }, { $set: { createdAt: old } });
+      }
+      await http().post(`${ORDERS}/${before.order.id}/pay/retry`).set('Authorization', before.s.auth).expect(409);
+      await http().post(`${ORDERS}/${after.order.id}/pay/retry`).set('Authorization', after.s.auth).expect(200);
+    } finally {
+      await db.collection('platformSettings').deleteMany({});
+    }
+  });
 });

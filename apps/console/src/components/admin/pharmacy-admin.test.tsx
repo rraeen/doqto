@@ -115,3 +115,19 @@ describe('admin pharmacy detail', () => {
     ).toBeTruthy();
   });
 });
+
+describe('pharmacy tables on a phone (AD-08)', () => {
+  const box = () => document.querySelector('table')!.parentElement!.className;
+
+  it('the list table scrolls inside its own box', async () => {
+    wrap(<PharmacyAdminList client={new MockPharmacyAdmin()} />);
+    await screen.findByText('Sharma Medical Store');
+    expect(box()).toContain('overflow-x-auto');
+  });
+
+  it('so does the product table of one pharmacy', async () => {
+    wrap(<PharmacyAdminDetail unitId={UNIT} client={new MockPharmacyAdmin()} />);
+    await waitFor(() => expect(document.querySelector('table')).not.toBeNull());
+    expect(box()).toContain('overflow-x-auto');
+  });
+});

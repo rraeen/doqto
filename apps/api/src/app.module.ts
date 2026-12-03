@@ -12,6 +12,7 @@ import { HealthModule } from './health/health.module';
 import { IntegrationsModule } from './integrations';
 import { AccountModule } from './account/account.module';
 import { AdminModule } from './admin/admin.module';
+import { AdminBookingsModule } from './appointments/admin-bookings.module';
 import { AppointmentsModule } from './appointments/appointments.module';
 import { AuthModule } from './auth/auth.module';
 import { ConsoleAuthModule } from './console-auth/console-auth.module';
@@ -19,7 +20,10 @@ import { ZonesModule } from './zones/zones.module';
 import { ClinicsModule } from './clinics/clinics.module';
 import { DoctorsModule } from './doctors/doctors.module';
 import { JobsModule } from './jobs/jobs.module';
+import { NotificationMonitorModule } from './notifications/notification-monitor.module';
+import { PlatformSettingsModule } from './settings/platform-settings.module';
 import { NotificationsModule } from './notifications/notifications.module';
+import { AdminPaymentsModule } from './payments/admin-payments.module';
 import { PaymentsModule } from './payments/payments.module';
 import { ChatModule } from './chat/chat.module';
 import { QueueModule } from './queue/queue.module';
@@ -81,7 +85,11 @@ import { UsersModule } from './users/users.module';
     ChatModule,
     StatusModule,
     NotificationsModule,
+    NotificationMonitorModule,
+    PlatformSettingsModule,
     PaymentsModule,
+    AdminPaymentsModule,
+    AdminBookingsModule,
     ReviewsModule,
     RecordsModule,
     LabsModule,

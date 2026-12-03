@@ -6,6 +6,8 @@ export const API_PREFIX = '/api/v1';
 
 export const ENDPOINTS = {
   health: '/health',
+  /** `GET` (public, AD-06): the patient support phone and email the team has set. */
+  supportContact: '/support-contact',
   auth: {
     otpRequest: '/auth/otp/request',
     otpVerify: '/auth/otp/verify',
@@ -35,6 +37,8 @@ export const ENDPOINTS = {
     reportsTotals: '/platform/reports/totals',
     /** `GET`: the same totals, one row per zone. */
     reportsZones: '/platform/reports/zones',
+    /** `GET`: providers by kind and status, within the caller's zones (AD-07). */
+    reportsProviders: '/platform/reports/providers',
     /** `GET`: bookings, time to answer and expired share, by lab and by zone (LB-24). */
     reportsLabs: '/platform/reports/labs',
     applications: '/platform/applications',
@@ -187,8 +191,38 @@ export const ENDPOINTS = {
     labTestHide: (unitId: string, testId: string) => `/platform/labs/${unitId}/tests/${testId}/hide`,
     labTestUnhide: (unitId: string, testId: string) =>
       `/platform/labs/${unitId}/tests/${testId}/unhide`,
+    /** `GET` `?q=&status=&cursor=`: doctors in the caller's zones (AD-01). */
+    doctorListings: '/platform/doctors',
+    doctorListing: (id: string) => `/platform/doctors/${id}`,
+    /** `POST` with a reason: take a doctor off search and new bookings, or restore them. */
+    doctorSuspend: (id: string) => `/platform/doctors/${id}/suspend`,
+    doctorRestore: (id: string) => `/platform/doctors/${id}/restore`,
+    /** `GET` `?q=&status=&cursor=`: hospitals and clinics in the caller's zones (AD-02). */
+    clinicListings: '/platform/clinics',
+    clinicListing: (id: string) => `/platform/clinics/${id}`,
+    /** `POST` with a reason: take a hospital or clinic off the site and new bookings, or restore. */
+    clinicSuspend: (id: string) => `/platform/clinics/${id}/suspend`,
+    clinicRestore: (id: string) => `/platform/clinics/${id}/restore`,
+    /** `GET` `?status=&day=&cursor=`: appointment payments with totals, owed refunds first (AD-04). */
+    payments: '/platform/payments',
+    payment: (id: string) => `/platform/payments/${id}`,
+    /** `POST { reason }`: send an owed refund to the gateway again. */
+    paymentRefundRetry: (id: string) => `/platform/payments/${id}/retry-refund`,
+    /** `GET` `?doctorId=&status=&day=&cursor=`: doctor bookings in the caller's zones (AD-03). */
+    bookings: '/platform/bookings',
+    booking: (id: string) => `/platform/bookings/${id}`,
+    /** `POST { reason }`: cancel an upcoming booking and refund the fee in full. */
+    bookingCancel: (id: string) => `/platform/bookings/${id}/cancel`,
     /** `GET`/`PUT`: idle minutes (default 30) and how long a rider keeps patient details (default 2 hours). */
     securitySettings: '/platform/security-settings',
+    /** `GET`/`PUT { ...values, reason }`: switch status, editable business values, history (AD-06). */
+    settings: '/platform/settings',
+    /** `GET`: outbox counts by status and channel (AD-05). */
+    notificationsSummary: '/platform/notifications/summary',
+    /** `GET` `?view=failed|stuck&channel=&cursor=`: messages that did not go out. */
+    notifications: '/platform/notifications',
+    /** `POST`: one more attempt for a failed message, with a reason. */
+    notificationRetry: (id: string) => `/platform/notifications/${id}/retry`,
   },
   /** The services (clinic, lab, pharmacy) an account applied for, with their approval status. */
   consoleWorkspaces: '/console/workspaces',

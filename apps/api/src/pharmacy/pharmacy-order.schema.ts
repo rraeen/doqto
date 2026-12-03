@@ -111,6 +111,8 @@ export class OrderPayment {
   /** Set when the payment is captured (PH-44). */
   @Prop({ type: String, default: null }) paymentId: string | null;
   @Prop({ type: Date, default: null }) paidAt: Date | null;
+  /** The payment window saved by the team when the order was made (AD-06); absent: built-in. */
+  @Prop({ type: Number }) windowMinutes?: number;
   /** Refunded so far (processed refunds only). */
   @Prop({ default: 0 }) refundedPaise: number;
   /** Asked of the gateway so far (never above `amountPaise`): the cap for the next refund. */

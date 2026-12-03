@@ -99,6 +99,10 @@ export class Doctor {
   @Prop() city?: string;
   /** Set the first time the doctor is listed; the slug never changes after that. */
   @Prop({ default: false }) slugLocked: boolean;
+  /** Doqto's suspension (AD-01). While set the doctor is never listed, whatever they save. */
+  @Prop() adminSuspendedAt?: Date;
+  @Prop() adminSuspendedReason?: string;
+  @Prop({ type: Types.ObjectId, ref: 'Account' }) adminSuspendedBy?: Types.ObjectId;
   @Prop({ default: false }) isDemo: boolean;
 
   createdAt: Date;

@@ -31,13 +31,35 @@ export function respondDeadline(o: PharmacyOrderDocument): Date {
 }
 
 /**
- * When an unpaid order must have been paid by: `PHARMACY_PAYMENT_WINDOW_MINUTES` (15, the
- * contract constant; the plan's 30 minutes is superseded) after the order was made. The same
- * limit `retry` (pay again) uses.
+ * When an unpaid order must have been paid by: its own window (AD-06), else
+ * `PHARMACY_PAYMENT_WINDOW_MINUTES` (15, the contract constant; the plan's 30 minutes is
+ * superseded), after the order was made. The same limit `retry` (pay again) uses.
  */
 export function paymentDeadline(o: PharmacyOrderDocument): Date {
-  return new Date(stamp(o).getTime() + PHARMACY_PAYMENT_WINDOW_MINUTES * 60_000);
+  const minutes = o.payment.windowMinutes ?? PHARMACY_PAYMENT_WINDOW_MINUTES;
+  return new Date(stamp(o).getTime() + minutes * 60_000);
 }
+
+/** Orders whose `paymentDeadline` has come, as a query. */
+const unpaidPast = (now: Date) => ({
+  status: 'payment_pending',
+  $expr: {
+    $lte: [
+      {
+        $add: [
+          '$createdAt',
+          {
+            $multiply: [
+              { $ifNull: ['$payment.windowMinutes', PHARMACY_PAYMENT_WINDOW_MINUTES] },
+              60_000,
+            ],
+          },
+        ],
+      },
+      now,
+    ],
+  },
+});
 
 /**
  * The jobs that end orders nobody acted on (PH-45): a paid `placed` order the shop did not answer
@@ -80,9 +102,8 @@ export class PharmacyExpiryService {
 
   /** Orders still unpaid after the payment window. */
   expireUnpaid(now: Date = new Date(), limit = EXPIRY_BATCH): Promise<ExpiryResult> {
-    const cutoff = new Date(now.getTime() - PHARMACY_PAYMENT_WINDOW_MINUTES * 60_000);
     return this.run(
-      { status: 'payment_pending', createdAt: { $lte: cutoff } },
+      unpaidPast(now),
       { createdAt: 1 },
       limit,
       'The payment was not completed in time',

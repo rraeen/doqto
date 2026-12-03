@@ -20,9 +20,12 @@ export function missingRequirements(
   return missing;
 }
 
-/** BE-06: `isListed` is true only when verified and the profile is complete. */
+/** BE-06: `isListed` is true only when verified, complete and not suspended by Doqto (AD-01). */
 export function computeIsListed(
-  d: Parameters<typeof missingRequirements>[0] & Pick<Doctor, 'verification'>,
+  d: Parameters<typeof missingRequirements>[0] &
+    Pick<Doctor, 'verification'> &
+    Partial<Pick<Doctor, 'adminSuspendedAt'>>,
 ): boolean {
+  if (d.adminSuspendedAt) return false;
   return d.verification?.status === 'verified' && missingRequirements(d).length === 0;
 }

@@ -15,6 +15,8 @@ describe('listing rules', () => {
     expect(computeIsListed(complete)).toBe(true);
     expect(computeIsListed({ ...complete, verification: { status: 'pending' } })).toBe(false);
     expect(computeIsListed({ ...complete, clinicIds: [] })).toBe(false);
+    // Suspended by Doqto (AD-01): nothing the doctor saves lists them again.
+    expect(computeIsListed({ ...complete, adminSuspendedAt: new Date() })).toBe(false);
   });
 
   it('reports what is missing', () => {

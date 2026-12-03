@@ -1,6 +1,9 @@
 import { METHOD_METADATA } from '@nestjs/common/constants';
 import { Reflector } from '@nestjs/core';
 import { Types } from 'mongoose';
+import { PlatformClinicsController } from '../admin/platform-clinics.controller';
+import { PlatformDoctorsController } from '../admin/platform-doctors.controller';
+import { PlatformProviderTotalsController } from '../admin/platform-provider-totals.controller';
 import { PharmacyCashController } from '../pharmacy/pharmacy-cash.controller';
 import { PharmacyAdminController } from '../pharmacy/pharmacy-admin.controller';
 import { PharmacyAdminOrdersController } from '../pharmacy/pharmacy-admin-orders.controller';
@@ -18,6 +21,10 @@ import {
 } from '../labs/lab-settlements.controller';
 import { PlatformLabListingsController } from '../labs/lab-moderation.controller';
 import { LabNumbersController } from '../labs/lab-numbers.controller';
+import { PlatformNotificationsController } from '../notifications/notification-monitor.controller';
+import { PlatformSettingsController } from '../settings/platform-settings.controller';
+import { AdminPaymentsController } from '../payments/admin-payments.controller';
+import { AdminBookingsController } from '../appointments/admin-bookings.controller';
 import { PlatformAuthGuard } from './platform-auth.guard';
 import { PlatformMeController } from './platform-me.controller';
 import { PLATFORM_ANY_ROLE_KEY, PLATFORM_PERMISSION_KEY } from './platform-permission';
@@ -39,6 +46,11 @@ const EXPECTED: Record<string, { permission: string; allow: string; deny: string
   'PlatformMeController.me': { permission: 'any', allow: 'delivery', deny: 'none' },
   'LabNumbersController.read': { permission: 'reports.totals', allow: 'analyst', deny: 'delivery' },
   'PlatformReportsController.totals': {
+    permission: 'reports.totals',
+    allow: 'analyst',
+    deny: 'delivery',
+  },
+  'PlatformProviderTotalsController.providers': {
     permission: 'reports.totals',
     allow: 'analyst',
     deny: 'delivery',
@@ -348,6 +360,45 @@ const EXPECTED: Record<string, { permission: string; allow: string; deny: string
     allow: 'verifier',
     deny: 'finance',
   },
+  'PlatformNotificationsController.summary': {
+    permission: 'settings.manage',
+    allow: 'super_admin',
+    deny: 'analyst',
+  },
+  'PlatformNotificationsController.list': {
+    permission: 'settings.manage',
+    allow: 'super_admin',
+    deny: 'support',
+  },
+  'PlatformNotificationsController.retry': {
+    permission: 'settings.manage',
+    allow: 'super_admin',
+    deny: 'finance',
+  },
+  'AdminBookingsController.list': { permission: 'orders.read', allow: 'dispatcher', deny: 'finance' },
+  'AdminBookingsController.one': { permission: 'orders.read', allow: 'support', deny: 'verifier' },
+  'AdminBookingsController.cancel': { permission: 'orders.cancel', allow: 'support', deny: 'dispatcher' },
+  'AdminPaymentsController.list': { permission: 'payments.read', allow: 'finance', deny: 'support' },
+  'AdminPaymentsController.one': { permission: 'payments.read', allow: 'finance', deny: 'verifier' },
+  'AdminPaymentsController.retry': { permission: 'settlements.manage', allow: 'finance', deny: 'analyst' },
+  'PlatformClinicsController.list': { permission: 'providers.read', allow: 'support', deny: 'finance' },
+  'PlatformClinicsController.one': { permission: 'providers.read', allow: 'moderator', deny: 'analyst' },
+  'PlatformClinicsController.suspend': { permission: 'providers.suspend', allow: 'verifier', deny: 'support' },
+  'PlatformClinicsController.restore': { permission: 'providers.suspend', allow: 'verifier', deny: 'moderator' },
+  'PlatformDoctorsController.list': { permission: 'providers.read', allow: 'support', deny: 'finance' },
+  'PlatformDoctorsController.one': { permission: 'providers.read', allow: 'moderator', deny: 'analyst' },
+  'PlatformDoctorsController.suspend': { permission: 'providers.suspend', allow: 'verifier', deny: 'support' },
+  'PlatformDoctorsController.restore': { permission: 'providers.suspend', allow: 'verifier', deny: 'moderator' },
+  'PlatformSettingsController.get': {
+    permission: 'settings.manage',
+    allow: 'super_admin',
+    deny: 'finance',
+  },
+  'PlatformSettingsController.save': {
+    permission: 'settings.manage',
+    allow: 'super_admin',
+    deny: 'analyst',
+  },
   'PlatformSecurityController.get': {
     permission: 'settings.manage',
     allow: 'super_admin',
@@ -361,9 +412,16 @@ const EXPECTED: Record<string, { permission: string; allow: string; deny: string
 };
 
 const CONTROLLERS = [
+  PlatformSettingsController,
+  PlatformClinicsController,
+  AdminPaymentsController,
+  AdminBookingsController,
+  PlatformDoctorsController,
+  PlatformNotificationsController,
   LabNumbersController,
   PlatformMeController,
   PlatformReportsController,
+  PlatformProviderTotalsController,
   ZonesController,
   PlatformApplicationsController,
   PlatformProfileChangesController,

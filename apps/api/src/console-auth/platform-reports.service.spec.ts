@@ -127,3 +127,39 @@ describe('PlatformReportsService (AN-01)', () => {
     expect(text).not.toContain(unitA);
   });
 });
+
+describe('day totals for a person limited to zones (AD-08)', () => {
+  const order = (unitId: string, totalPaise: number) => ({
+    unitId,
+    createdAt: new Date('2026-11-28T04:00:00.000Z'),
+    status: 'delivered',
+    bill: { totalPaise },
+  });
+  const source = [order('mine', 100), order('theirs', 900)];
+  const orders = {
+    find: () => ({ select: () => ({ lean: () => ({ exec: async () => source }) }) }),
+  };
+  const scope = { visibleUnitIds: async () => ['mine'] };
+  const service = new PlatformReportsService(
+    orders as never,
+    undefined,
+    undefined,
+    scope as never,
+  );
+
+  it('counts only the orders of their shops', async () => {
+    const viewer = {
+      id: 'v',
+      name: 'v',
+      roles: ['support'],
+      scope: { mode: 'scoped' as const, zoneIds: ['z'], shopUnitIds: [] },
+    };
+    const out = await service.totals(viewer);
+    expect(out.items).toMatchObject([{ orderCount: 1, revenuePaise: 100 }]);
+  });
+
+  it('counts every order for someone who is not limited', async () => {
+    const out = await service.totals({ id: 'v', name: 'v', roles: ['super_admin'] });
+    expect(out.items).toMatchObject([{ orderCount: 2, revenuePaise: 1000 }]);
+  });
+});

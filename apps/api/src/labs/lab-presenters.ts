@@ -44,6 +44,13 @@ export function toCatalogue(
   };
 }
 
+/** When an online booking must have been paid by: its own window (AD-06), else the built-in one. */
+export function labPaymentDeadline(b: LabBookingDocument): Date {
+  const createdAt = (b as unknown as { createdAt: Date }).createdAt;
+  const minutes = b.onlinePayment?.windowMinutes ?? LAB_PAYMENT_WINDOW_MINUTES;
+  return new Date(createdAt.getTime() + minutes * 60_000);
+}
+
 /**
  * The online payment (LB-35). `checkout` (the gateway order to pay) only for the patient and only
  * while the booking waits for the payment; `keyId` is the Razorpay public key, `null` in demo.
@@ -55,14 +62,11 @@ export function toOnlinePayment(
   const p = b.onlinePayment;
   if (!p) return null;
   const waiting = b.status === 'payment_pending';
-  const createdAt = (b as unknown as { createdAt: Date }).createdAt;
   return {
     status: p.status,
     amountPaise: p.amountPaise,
     paidAt: p.paidAt ? p.paidAt.toISOString() : null,
-    payBy: waiting
-      ? new Date(createdAt.getTime() + LAB_PAYMENT_WINDOW_MINUTES * 60_000).toISOString()
-      : null,
+    payBy: waiting ? labPaymentDeadline(b).toISOString() : null,
     checkout:
       waiting && checkout
         ? {

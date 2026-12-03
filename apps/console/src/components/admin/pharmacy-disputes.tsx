@@ -67,7 +67,7 @@ export function PharmacyDisputeQueue({
       <div
         role="tablist"
         aria-label={t('areas.pharmacyDisputes.title')}
-        className="mb-3 flex gap-2"
+        className="mb-3 flex flex-wrap gap-2"
       >
         {TABS.map((k) => (
           <button

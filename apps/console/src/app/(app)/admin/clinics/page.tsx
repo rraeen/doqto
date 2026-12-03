@@ -1,5 +1,5 @@
-import { ProviderList } from '@/components/admin/provider-list';
+import { ClinicDirectoryList } from '@/components/admin/clinic-directory';
 
 export default function Page() {
-  return <ProviderList kind="clinics" />;
+  return <ClinicDirectoryList />;
 }

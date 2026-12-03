@@ -29,32 +29,36 @@ export function AdminZoneTotals({ rows }: { rows?: PlatformZoneTotalsRow[] }) {
       ) : !items || items.length === 0 ? (
         <p className="text-sm text-ink-muted">{t('dashboard.totalsEmpty')}</p>
       ) : (
-        <table className="w-full text-sm">
-          <thead>
-            <tr className="text-left text-ink-muted">
-              <th className="py-2 pr-3 font-medium">{t('dashboard.zoneName')}</th>
-              <th className="py-2 pr-3 font-medium">{t('dashboard.totalsOrders')}</th>
-              <th className="py-2 pr-3 font-medium">{t('dashboard.totalsRevenue')}</th>
-              <th className="py-2 pr-3 font-medium">{t('dashboard.totalsDelivery')}</th>
-              <th className="py-2 font-medium">{t('dashboard.totalsApproval')}</th>
-            </tr>
-          </thead>
-          <tbody>
-            {items.map((row) => (
-              <tr key={row.zoneId} className="border-t border-line">
-                <td className="py-2 pr-3 text-ink">{row.zoneName || t('dashboard.noZone')}</td>
-                <td className="py-2 pr-3 tabular-nums text-ink">{row.orderCount}</td>
-                <td className="py-2 pr-3 tabular-nums text-ink">{formatRupees(row.revenuePaise)}</td>
-                <td className="py-2 pr-3 tabular-nums text-ink">
-                  {row.averageDeliveryMinutes ?? t('dashboard.totalsNone')}
-                </td>
-                <td className="py-2 tabular-nums text-ink">
-                  {row.averageApprovalMinutes ?? t('dashboard.totalsNone')}
-                </td>
+        <div className="overflow-x-auto">
+          <table className="w-full text-sm">
+            <thead>
+              <tr className="text-left text-ink-muted">
+                <th className="py-2 pr-3 font-medium">{t('dashboard.zoneName')}</th>
+                <th className="py-2 pr-3 font-medium">{t('dashboard.totalsOrders')}</th>
+                <th className="py-2 pr-3 font-medium">{t('dashboard.totalsRevenue')}</th>
+                <th className="py-2 pr-3 font-medium">{t('dashboard.totalsDelivery')}</th>
+                <th className="py-2 font-medium">{t('dashboard.totalsApproval')}</th>
               </tr>
-            ))}
-          </tbody>
-        </table>
+            </thead>
+            <tbody>
+              {items.map((row) => (
+                <tr key={row.zoneId} className="border-t border-line">
+                  <td className="py-2 pr-3 text-ink">{row.zoneName || t('dashboard.noZone')}</td>
+                  <td className="py-2 pr-3 tabular-nums text-ink">{row.orderCount}</td>
+                  <td className="py-2 pr-3 tabular-nums text-ink">
+                    {formatRupees(row.revenuePaise)}
+                  </td>
+                  <td className="py-2 pr-3 tabular-nums text-ink">
+                    {row.averageDeliveryMinutes ?? t('dashboard.totalsNone')}
+                  </td>
+                  <td className="py-2 tabular-nums text-ink">
+                    {row.averageApprovalMinutes ?? t('dashboard.totalsNone')}
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
       )}
     </Panel>
   );

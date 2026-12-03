@@ -5,6 +5,7 @@ import {
   canTransition,
   type PharmacyAdminOrder,
   type PharmacyOrderStatus,
+  OBJECT_ID_REGEX,
 } from '@doqto/shared';
 
 /** What Doqto delivery staff can do to an order in the admin console (actor `doqto_delivery`). */
@@ -112,4 +113,13 @@ export function deliveryError(e: unknown): DeliveryError {
   if (isApiError(e, 'NOT_FOUND')) return { kind: 'not_found' };
   if (isApiError(e, 'VALIDATION_FAILED')) return { kind: 'invalid' };
   return { kind: 'other' };
+}
+
+/** At most this many orders on one sheet. */
+export const SHEET_MAX = 50;
+
+/** The order ids of `?ids=a,b,c`: only well-formed ids, no repeats, at most `SHEET_MAX`. */
+export function parseSheetIds(raw: string | undefined): string[] {
+  const ids = (raw ?? '').split(',').filter((x) => OBJECT_ID_REGEX.test(x));
+  return [...new Set(ids)].slice(0, SHEET_MAX);
 }

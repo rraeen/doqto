@@ -2,6 +2,9 @@ import { METHOD_METADATA } from '@nestjs/common/constants';
 import { PLATFORM_ROLES, platformPermissionsFor, type PlatformRole } from '@doqto/shared';
 import { Reflector } from '@nestjs/core';
 import { Types } from 'mongoose';
+import { PlatformClinicsController } from '../admin/platform-clinics.controller';
+import { PlatformDoctorsController } from '../admin/platform-doctors.controller';
+import { PlatformProviderTotalsController } from '../admin/platform-provider-totals.controller';
 import { PharmacyCashController } from '../pharmacy/pharmacy-cash.controller';
 import { PharmacyAdminController } from '../pharmacy/pharmacy-admin.controller';
 import { PharmacyAdminOrdersController } from '../pharmacy/pharmacy-admin-orders.controller';
@@ -15,6 +18,10 @@ import {
   PlatformLabCommissionsController,
   PlatformLabSettlementsController,
 } from '../labs/lab-settlements.controller';
+import { PlatformNotificationsController } from '../notifications/notification-monitor.controller';
+import { PlatformSettingsController } from '../settings/platform-settings.controller';
+import { AdminPaymentsController } from '../payments/admin-payments.controller';
+import { AdminBookingsController } from '../appointments/admin-bookings.controller';
 import { PlatformAuthGuard } from './platform-auth.guard';
 import { PlatformMeController } from './platform-me.controller';
 import { PLATFORM_ANY_ROLE_KEY, PLATFORM_PERMISSION_KEY } from './platform-permission';
@@ -37,9 +44,16 @@ import { TeamController } from './team.controller';
  * zone A cannot match zone B.
  */
 const CONTROLLERS = [
+  PlatformSettingsController,
+  PlatformClinicsController,
+  AdminPaymentsController,
+  AdminBookingsController,
+  PlatformDoctorsController,
+  PlatformNotificationsController,
   LabNumbersController,
   PlatformMeController,
   PlatformReportsController,
+  PlatformProviderTotalsController,
   ZonesController,
   PlatformApplicationsController,
   PlatformProfileChangesController,

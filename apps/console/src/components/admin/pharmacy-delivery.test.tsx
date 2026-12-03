@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import { ApiError } from '@doqto/api-client';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
@@ -5,7 +6,8 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { createMockPharmacyDeliveryClient } from '@/lib/api/pharmacy-delivery';
 import { PharmacyDeliveryDetail } from './pharmacy-delivery-detail';
 import { PharmacyDeliveryQueue, sheetHref } from './pharmacy-delivery-queue';
-import { PharmacyDeliverySheet, parseSheetIds } from './pharmacy-delivery-sheet';
+import { parseSheetIds } from '@/lib/api/pharmacy-delivery-logic';
+import { PharmacyDeliverySheet } from './pharmacy-delivery-sheet';
 
 vi.mock('@/i18n/admin', () => ({
   useT: () => (key: string, params?: Record<string, unknown>) =>
@@ -197,10 +199,7 @@ describe('an order, for the delivery staff', () => {
     expect(screen.getAllByText(/Meena/).length).toBeGreaterThan(1);
     fireEvent.click(screen.getByRole('button', { name: 'pharmacyDelivery.showPhone' }));
     await waitFor(() =>
-      expect(get).toHaveBeenCalledWith(
-        ID.deliveredToday,
-        expect.objectContaining({ phone: true }),
-      ),
+      expect(get).toHaveBeenCalledWith(ID.deliveredToday, expect.objectContaining({ phone: true })),
     );
     expect(await screen.findByText(base.patientPhone)).toBeTruthy();
     expect(screen.queryByText('+91******3210')).toBeNull();
@@ -492,5 +491,16 @@ describe('the printable delivery sheet', () => {
     cleanup();
     setup((c) => <PharmacyDeliverySheet ids={[]} client={c} printedAt={NOW} />);
     expect(screen.getByText('pharmacyDelivery.sheetNone')).toBeTruthy();
+  });
+});
+
+describe('print sheet page (AD-08)', () => {
+  // The page runs on the server: it may not call a function exported by a client module.
+  it('reads the ids with a function from a module that also runs on the server', () => {
+    const read = (file: string) => readFileSync(`${process.cwd()}/src/${file}`, 'utf8');
+    expect(read('app/(app)/admin/pharmacy-orders/sheet/page.tsx')).toMatch(
+      /parseSheetIds \} from '@\/lib\/api\/pharmacy-delivery-logic'/,
+    );
+    expect(read('lib/api/pharmacy-delivery-logic.ts')).not.toContain("'use client'");
   });
 });

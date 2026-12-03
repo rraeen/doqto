@@ -6,6 +6,7 @@ import { AppException } from '../common/http/app-exception';
 import { zodCheck } from '../common/http/zod-check';
 import { addDays, istDate } from '../common/time/ist';
 import { Doctor } from '../doctors/doctor.schema';
+import { Facility } from '../facilities/facility.schema';
 import { SchedulesService } from '../schedules/schedules.service';
 import { blocksFor, expandSlots, onlineSlots, type Slot } from '../schedules/slots';
 import { Appointment } from './appointment.schema';
@@ -33,6 +34,7 @@ export class SlotsService {
   constructor(
     @InjectModel(Appointment.name) private readonly appointments: Model<Appointment>,
     @InjectModel(Doctor.name) private readonly doctors: Model<Doctor>,
+    @InjectModel(Facility.name) private readonly facilities: Model<Facility>,
     private readonly schedules: SchedulesService,
   ) {}
 
@@ -48,6 +50,28 @@ export class SlotsService {
       throw AppException.notFound('Doctor not found');
     }
     return { _id: d._id, bookingFee: d.bookingFee ?? 0 };
+  }
+
+  /** A doctor Doqto has suspended (AD-01) takes nothing new; bookings already made stay. */
+  async assertNotSuspended(doctorId: Types.ObjectId): Promise<void> {
+    if (await this.doctors.exists({ _id: doctorId, adminSuspendedAt: { $ne: null } }).exec()) {
+      throw new AppException(
+        HttpStatus.CONFLICT,
+        'CONFLICT',
+        'This doctor is not taking new bookings',
+      );
+    }
+  }
+
+  /** Nothing new at a place of a Hospital / Clinic that Doqto has suspended (AD-02). */
+  async assertPlaceNotSuspended(placeId: Types.ObjectId): Promise<void> {
+    if (await this.facilities.exists({ placeIds: placeId, adminSuspendedAt: { $ne: null } }).exec()) {
+      throw new AppException(
+        HttpStatus.CONFLICT,
+        'CONFLICT',
+        'This hospital or clinic is not taking new bookings',
+      );
+    }
   }
 
   /** Slots offered online on `date` (free ones only), earliest first. */
@@ -111,6 +135,7 @@ export class SlotsService {
     slotStart: string,
     now = new Date(),
   ): Promise<Slot & { date: string }> {
+    await this.assertPlaceNotSuspended(clinicId);
     const start = new Date(slotStart);
     const date = istDate(start);
     const schedule = await this.schedules.forDoctorAtClinic(doctorId, clinicId);

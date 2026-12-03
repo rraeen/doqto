@@ -257,7 +257,8 @@ export class UnitPublishingService {
     const existing = await this.facilities.findOne({ unitId: unit._id }).exec();
     if (existing) {
       // The address of a listing never changes under patients' feet: the slug stays.
-      existing.set(fields);
+      // A suspension by Doqto (AD-02) outlives any approval of the owner's edits.
+      existing.set({ ...fields, isListed: !existing.adminSuspendedAt });
       await existing.save();
     } else {
       await retryOnSlugConflict(async () => {

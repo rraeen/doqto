@@ -1,6 +1,5 @@
 'use client';
 
-import { OBJECT_ID_REGEX } from '@doqto/shared';
 import { Button } from '@doqto/ui/button';
 import { useQueries } from '@tanstack/react-query';
 import Link from 'next/link';
@@ -11,15 +10,6 @@ import {
   pharmacyDeliveryKey,
   type PharmacyDeliveryClient,
 } from '@/lib/api/pharmacy-delivery';
-
-/** At most this many orders on one sheet. */
-export const SHEET_MAX = 50;
-
-/** The order ids of `?ids=a,b,c`: only well-formed ids, no repeats, at most `SHEET_MAX`. */
-export function parseSheetIds(raw: string | undefined): string[] {
-  const ids = (raw ?? '').split(',').filter((x) => OBJECT_ID_REGEX.test(x));
-  return [...new Set(ids)].slice(0, SHEET_MAX);
-}
 
 /**
  * A plain page to print before a round (PH-52): one block per order with where to collect, where

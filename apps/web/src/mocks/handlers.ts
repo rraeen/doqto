@@ -8,6 +8,7 @@ import {
   OtpVerifyResponseSchema,
   RefreshRequestSchema,
   RefreshResponseSchema,
+  SupportContactSchema,
   UpdateMeRequestSchema,
   type TokenPair,
 } from '@doqto/shared';
@@ -33,6 +34,10 @@ function tokenPair(): TokenPair {
 }
 
 const handlersV0 = [
+  http.get(url(ENDPOINTS.supportContact), () =>
+    ok(SupportContactSchema, { phone: null, email: null }),
+  ),
+
   http.get(url(ENDPOINTS.health), () =>
     ok(HealthResponseSchema, { status: 'ok', version: 'mock', providerMode: 'demo' }),
   ),

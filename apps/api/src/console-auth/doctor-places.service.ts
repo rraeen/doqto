@@ -10,6 +10,12 @@ import { AffiliationDoc } from './affiliation.schema';
 import { WorkspacesService } from './workspaces.service';
 
 /**
+ * Listed, or suspended by Doqto (AD-02): a doctor still runs the bookings already made at a
+ * suspended place; new ones are refused where they are made.
+ */
+const REACHABLE = { $or: [{ isListed: true }, { adminSuspendedAt: { $ne: null } }] };
+
+/**
  * The places a doctor works at: their own practice, and the Hospitals / Clinics they have an active
  * link with (ADR 0009). Schedule and queue routes use it to turn an optional `placeId` into a place
  * the doctor really works at; anything else looks like it does not exist.
@@ -39,7 +45,7 @@ export class DoctorPlacesService {
     const link = await this.affiliations
       .exists({ doctorId, placeId: pid, status: 'active' })
       .exec();
-    const listed = link && (await this.facilities.exists({ placeIds: pid, isListed: true }).exec());
+    const listed = link && (await this.facilities.exists({ placeIds: pid, ...REACHABLE }).exec());
     if (!listed) throw AppException.notFound('Place not found');
     return pid;
   }
@@ -62,7 +68,7 @@ export class DoctorPlacesService {
       .exec();
     const facilities = links.length
       ? await this.facilities
-          .find({ placeIds: { $in: links.map((l) => l.placeId) }, isListed: true })
+          .find({ placeIds: { $in: links.map((l) => l.placeId) }, ...REACHABLE })
           .lean()
           .exec()
       : [];

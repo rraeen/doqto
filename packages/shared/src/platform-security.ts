@@ -32,8 +32,8 @@ export const ViewLogItemSchema = z
     accountId: z.string(),
     accountName: z.string(),
     orderId: z.string(),
-    /** Set when `orderId` is a lab booking id. */
-    subject: z.literal('labBooking').optional(),
+    /** Set when `orderId` is a lab booking id or a doctor booking (appointment) id. */
+    subject: z.enum(['labBooking', 'appointment']).optional(),
     field: z.enum(['phone', 'address', 'name']),
     at: z.string().datetime(),
   })

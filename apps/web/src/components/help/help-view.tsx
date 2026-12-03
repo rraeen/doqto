@@ -4,6 +4,7 @@ import { ChevronDown, LifeBuoy } from 'lucide-react';
 import Link from 'next/link';
 import { buttonVariants } from '@/components/ui/button';
 import { useT } from '@/i18n/provider';
+import { SupportContactLinks } from './support-contact';
 
 const FAQ = [
   ['help.q1', 'help.a1'],
@@ -45,6 +46,7 @@ export function HelpView() {
         <div>
           <h2 className="font-bold text-ink">{t('help.stillTitle')}</h2>
           <p className="mt-1 text-sm text-ink-muted">{t('help.stillBody')}</p>
+          <SupportContactLinks />
         </div>
       </section>
       <Link

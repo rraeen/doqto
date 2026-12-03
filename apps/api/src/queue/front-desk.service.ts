@@ -18,6 +18,7 @@ import { SchedulesService } from '../schedules/schedules.service';
 import { expandSlots } from '../schedules/slots';
 import { DoctorStatusService, toDoctorStatus } from '../status/doctor-status.service';
 import { UsersService } from '../users/users.service';
+import { Facility } from '../facilities/facility.schema';
 
 /** Manual bookings can be entered up to this many days ahead (the schedule window is for online). */
 export const MANUAL_BOOKING_DAYS_MAX = 30;
@@ -38,6 +39,7 @@ export class FrontDeskService {
     private readonly status: DoctorStatusService,
     private readonly users: UsersService,
     private readonly config: AppConfig,
+    @InjectModel(Facility.name) private readonly facilities: Model<Facility>,
   ) {}
 
   async daySheet(userId: string, q: DaySheetQuery): Promise<DaySheetResponse> {
@@ -66,6 +68,20 @@ export class FrontDeskService {
   async create(userId: string, raw: unknown, now = new Date()): Promise<DaySheetItem> {
     const body = zodCheck(CreateClinicAppointmentRequestSchema, raw);
     const { clinic, doctor } = await this.access.require(userId, body.clinicId, body.doctorId);
+    if (doctor.adminSuspendedAt) {
+      throw new AppException(
+        HttpStatus.CONFLICT,
+        'CONFLICT',
+        'Doqto has suspended this doctor: no new bookings',
+      );
+    }
+    if (await this.facilities.exists({ placeIds: clinic._id, adminSuspendedAt: { $ne: null } })) {
+      throw new AppException(
+        HttpStatus.CONFLICT,
+        'CONFLICT',
+        'Doqto has suspended this hospital or clinic: no new bookings',
+      );
+    }
     const today = istDate(now);
     const date = body.date ?? today;
     if (body.source === 'walk_in' && date !== today)

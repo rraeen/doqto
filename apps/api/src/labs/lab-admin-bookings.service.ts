@@ -30,7 +30,7 @@ const NEEDS: Record<LabAdminRevealField, PlatformPermission> = {
   name: 'pii.phone',
 };
 
-function maskPhone(phone: string): string {
+export function maskPhone(phone: string): string {
   const masked = maskIndianPhone(phone);
   return masked === phone ? `******${phone.slice(-4)}` : masked;
 }

@@ -2,6 +2,7 @@
 
 import type { LabProblemKind } from '@doqto/shared';
 import { useState } from 'react';
+import { SupportContactLinks } from '@/components/help/support-contact';
 import { Button } from '@/components/ui/button';
 import { toast } from '@/components/ui/toast';
 import { useI18n } from '@/i18n/provider';
@@ -40,6 +41,7 @@ export function LabProblemSection({ id }: { id: string }) {
           ))}
         </ul>
       )}
+      <SupportContactLinks />
       {!reportUntil && <p className="text-sm text-ink-muted">{t('labs.problemOver')}</p>}
       {offered.length > 0 && (
         <form

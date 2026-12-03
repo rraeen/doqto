@@ -32,6 +32,8 @@ export class Notification {
   /** While `sending`: when another sender may take it over. */
   @Prop() lockedUntil?: Date;
   @Prop() sentAt?: Date;
+  /** A team member pressed retry (AD-05): from then on a failure is final, one press one try. */
+  @Prop() retriedAt?: Date;
   @Prop() deliveredAt?: Date;
   /** When the patient opened the inbox after this arrived. */
   @Prop() readAt?: Date;

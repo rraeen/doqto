@@ -1,5 +1,5 @@
-import { PlannedScreen } from '@/components/admin/admin-planned-screen';
+import { NotificationsMonitor } from '@/components/admin/notifications';
 
 export default function Page() {
-  return <PlannedScreen area="notifications" />;
+  return <NotificationsMonitor />;
 }

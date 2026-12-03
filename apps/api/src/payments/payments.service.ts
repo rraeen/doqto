@@ -26,6 +26,9 @@ import { NotificationsService } from '../notifications/notifications.service';
 import { Doctor } from '../doctors/doctor.schema';
 import { Payment, PaymentDocument } from './payment.schema';
 
+/** How long one caller owns a refund. Far longer than the gateway's own 10 second timeout. */
+export const REFUND_CLAIM_MS = 5 * 60_000;
+
 const isDuplicateKey = (e: unknown) => (e as { code?: unknown } | null)?.code === 11000;
 
 const history = (status: string, note: string, at: Date) => ({
@@ -286,18 +289,44 @@ export class PaymentsService implements PaymentEventHandler, OnModuleInit {
 
   /**
    * Returns the booking fee of `a` through the gateway (full amount; Phase 1 has no partial
-   * refunds). Safe to call twice: the gateway call is keyed by the payment, and an already
-   * refunded payment is left alone. `null` when the booking was never paid.
+   * refunds). Safe to call twice, also at the same moment: only the caller that claims the payment
+   * reaches the gateway, the gateway call is keyed by the payment, and an already refunded payment
+   * is left alone. `null` when nothing was refunded by this call: never paid, already refunded,
+   * being sent by someone else, or refused by the gateway (then it stays owed).
    */
   async refundPayment(
     a: Pick<AppointmentDocument, '_id' | 'doctorId'>,
     reason: string,
-    opts: { lateApology?: boolean; notify?: boolean } = {},
+    opts: { lateApology?: boolean; notify?: boolean; paymentId?: Types.ObjectId } = {},
   ): Promise<{ amount: number } | null> {
     const payment = await this.payments
-      .findOne({ appointmentId: a._id, status: { $in: ['paid', 'refund_pending'] } })
+      .findOne({
+        appointmentId: a._id,
+        status: { $in: ['paid', 'refund_pending'] },
+        ...(opts.paymentId ? { _id: opts.paymentId } : {}),
+      })
       .exec();
     if (!payment?.gatewayPaymentId || payment.refund?.id) return null;
+    // One atomic update decides who sends it. The debt is recorded before the call, so a process
+    // that dies here leaves it for the job once the claim is old.
+    const claimedAt = new Date();
+    const claim = await this.payments
+      .updateOne(
+        {
+          _id: payment._id,
+          status: { $in: ['paid', 'refund_pending'] },
+          'refund.id': { $exists: false },
+          $or: [
+            { refundClaimedAt: { $exists: false } },
+            { refundClaimedAt: { $lte: new Date(claimedAt.getTime() - REFUND_CLAIM_MS) } },
+          ],
+        },
+        {
+          $set: { status: 'refund_pending', refundOwedReason: reason, refundClaimedAt: claimedAt },
+        },
+      )
+      .exec();
+    if (claim.modifiedCount !== 1) return null;
     let result;
     try {
       result = await this.provider.refund({
@@ -307,14 +336,15 @@ export class PaymentsService implements PaymentEventHandler, OnModuleInit {
         idempotencyKey: `refund:${payment.id}`,
       });
     } catch (e) {
-      // The booking is already cancelled: record that money is owed and let the job retry.
+      // The booking is already cancelled and the money stays on record as owed: give up the claim
+      // so the job (or a person) can try again.
       this.logger.error(
         `Refund of payment ${payment.id} failed: ${e instanceof Error ? e.name : 'error'}`,
       );
       await this.payments
         .updateOne(
-          { _id: payment._id, status: 'paid' },
-          { $set: { status: 'refund_pending', refundOwedReason: reason } },
+          { _id: payment._id, refundClaimedAt: claimedAt },
+          { $unset: { refundClaimedAt: 1 } },
         )
         .exec();
       return null;
@@ -327,7 +357,7 @@ export class PaymentsService implements PaymentEventHandler, OnModuleInit {
             status: result.status === 'processed' ? 'refunded' : 'refund_pending',
             refund: { id: result.refundId, amount: result.amountPaise, reason, at: new Date() },
           },
-          $unset: { refundOwedReason: 1 },
+          $unset: { refundOwedReason: 1, refundClaimedAt: 1 },
         },
       )
       .exec();
@@ -336,6 +366,17 @@ export class PaymentsService implements PaymentEventHandler, OnModuleInit {
       else await this.notifyRefund(payment, result.amountPaise);
     }
     return { amount: result.amountPaise };
+  }
+
+  /** Sends one owed refund now: the same path, reason and claim as the job. */
+  async retryOwedRefund(payment: {
+    _id: Types.ObjectId;
+    appointmentId: Types.ObjectId;
+    refundOwedReason?: string;
+  }): Promise<{ amount: number } | null> {
+    const a = await this.appointments.findById(payment.appointmentId, { doctorId: 1 }).exec();
+    if (!a) return null;
+    return this.refundPayment(a, payment.refundOwedReason ?? 'retry', { paymentId: payment._id });
   }
 
   /** Job: retries refunds whose gateway call failed (the booking was cancelled regardless). */
@@ -347,9 +388,7 @@ export class PaymentsService implements PaymentEventHandler, OnModuleInit {
       .exec();
     let done = 0;
     for (const p of owed) {
-      const a = await this.appointments.findById(p.appointmentId, { doctorId: 1 }).exec();
-      if (!a) continue;
-      if (await this.refundPayment(a, p.refundOwedReason ?? 'retry')) done++;
+      if (await this.retryOwedRefund(p)) done++;
     }
     return done;
   }

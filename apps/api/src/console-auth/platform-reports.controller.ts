@@ -20,8 +20,8 @@ export class PlatformReportsController {
     description:
       'PlatformTotals. One row per IST day: order count, revenue, average delivery minutes, average approval minutes. No names, phones, addresses, or order ids.',
   })
-  totals(): Promise<PlatformTotals> {
-    return this.reports.totals();
+  totals(@CurrentPlatformUser() user: PlatformUser): Promise<PlatformTotals> {
+    return this.reports.totals(user);
   }
 
   @Get('zones')

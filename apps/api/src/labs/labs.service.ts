@@ -24,6 +24,7 @@ import { zodCheck } from '../common/http/zod-check';
 import { addDays, istDate } from '../common/time/ist';
 import { AppConfig } from '../config/app-config.service';
 import { STORAGE_PROVIDER, type StorageProvider } from '../integrations';
+import { PlatformSettingsReader } from '../settings/platform-settings.reader';
 import { RecordsService } from '../records/records.service';
 import { User } from '../users/user.schema';
 import { LabNotificationsService } from './lab-notifications.service';
@@ -81,6 +82,8 @@ export class LabsService {
     @Optional() private readonly payments?: LabPaymentsService,
     /** Refunds of online payments (LB-36). Optional for the same reason. */
     @Optional() private readonly refunds?: LabRefundService,
+    /** The saved payment window (AD-06). Optional for the same reason. */
+    @Optional() private readonly settings?: PlatformSettingsReader,
   ) {}
 
   // ---- browsing (public) ---------------------------------------------------------------------
@@ -232,15 +235,36 @@ export class LabsService {
   }
 
   /**
-   * Bookings not paid online within `LAB_PAYMENT_WINDOW_MINUTES` end as `expired` (LB-35, the same
+   * Bookings not paid online within their window (their own saved one, AD-06, else
+   * `LAB_PAYMENT_WINDOW_MINUTES`) end as `expired` (LB-35, the same
    * rule as pharmacy orders). The lab never saw them, so nobody is told. A conditional update, so a
    * payment that lands at the same moment wins or loses cleanly; a capture after this is recorded
    * on the booking by `LabPaymentsService` and owed back (LB-36).
    */
   async expireUnpaid(now = new Date(), limit = LAB_EXPIRY_BATCH): Promise<number> {
-    const cutoff = new Date(now.getTime() - LAB_PAYMENT_WINDOW_MINUTES * 60_000);
     const candidates = await this.bookings
-      .find({ status: 'payment_pending', createdAt: { $lt: cutoff } }, { _id: 1 })
+      .find(
+        {
+          status: 'payment_pending',
+          $expr: {
+            $lt: [
+              {
+                $add: [
+                  '$createdAt',
+                  {
+                    $multiply: [
+                      { $ifNull: ['$onlinePayment.windowMinutes', LAB_PAYMENT_WINDOW_MINUTES] },
+                      60_000,
+                    ],
+                  },
+                ],
+              },
+              now,
+            ],
+          },
+        },
+        { _id: 1 },
+      )
       .sort({ createdAt: 1 })
       .limit(limit)
       .lean()
@@ -384,6 +408,7 @@ export class LabsService {
       });
     }
     const bookingCode = code();
+    const windowMinutes = online ? await this.settings?.paymentWindow('lab') : undefined;
     const gateway = online ? await this.payments!.openOrder(totalPaise, bookingCode) : null;
     const first: LabBookingStatus = online ? 'payment_pending' : 'requested';
     const created = await this.bookings.create({
@@ -413,6 +438,7 @@ export class LabsService {
               amountPaise: gateway.amountPaise,
               paymentId: null,
               paidAt: null,
+              ...(windowMinutes ? { windowMinutes } : {}),
             },
           }
         : {}),

@@ -31,6 +31,7 @@ export * from './lab-invoices';
 export * from './lab-admin';
 export * from './lab-problems';
 export * from './lab-moderation';
+export * from './provider-directory';
 export * from './lab-numbers';
 export * from './pharmacy';
 export * from './pharmacy-public';
@@ -49,9 +50,13 @@ export * from './zones';
 export * from './chat';
 export * from './profile-change';
 export * from './notifications';
+export * from './notification-monitor';
+export * from './payment-admin';
+export * from './platform-settings';
+export * from './booking-admin';
 export * from './endpoints';
 export * from './platform-roles';
 export * from './platform-team';
 
 /** Contract version. Bumped by BE with every contract story (v0 = BE-02). */
-export const CONTRACT_VERSION = '6.42.0';
+export const CONTRACT_VERSION = '6.45.0';

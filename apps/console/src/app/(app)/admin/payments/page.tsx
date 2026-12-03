@@ -1,5 +1,5 @@
-import { PlannedScreen } from '@/components/admin/admin-planned-screen';
+import { PaymentList } from '@/components/admin/payments';
 
 export default function Page() {
-  return <PlannedScreen area="payments" />;
+  return <PaymentList />;
 }

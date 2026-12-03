@@ -1,5 +1,4 @@
 import {
-  PHARMACY_PAYMENT_WINDOW_MINUTES,
   VerifyPharmacyPaymentRequestSchema,
   type CreatePharmacyOrderResponse,
   type PharmacyOrder as PharmacyOrderDto,
@@ -19,6 +18,7 @@ import {
   type PaymentWebhookEvent,
   type PaymentWebhooks,
 } from '../integrations';
+import { paymentDeadline } from './pharmacy-expiry.service';
 import { PharmacyOrder, type PharmacyOrderDocument } from './pharmacy-order.schema';
 import { PharmacyOrdersService } from './pharmacy-orders.service';
 import { PharmacyRefundService } from './pharmacy-refund.service';
@@ -116,8 +116,7 @@ export class PharmacyPaymentsService implements PaymentEventHandler, OnModuleIni
   ): Promise<CreatePharmacyOrderResponse> {
     const order = await this.own(userId, orderId);
     if (order.status !== 'payment_pending') throw conflict('This order is not waiting for payment');
-    const placedAt = (order as unknown as { createdAt: Date }).createdAt;
-    if (now.getTime() > placedAt.getTime() + PHARMACY_PAYMENT_WINDOW_MINUTES * 60_000) {
+    if (now.getTime() > paymentDeadline(order).getTime()) {
       throw conflict('The time to pay for this order has passed');
     }
     if (order.payment.status !== 'failed') return this.ordersService.checkoutResponse(order);

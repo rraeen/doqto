@@ -85,7 +85,9 @@ export function PaymentRetryPanel({
         {t('pharmacy.checkout.payNotDoneTitle')}
       </h2>
       <p className="text-sm text-ink-muted">
-        {t('pharmacy.checkout.payNotDoneBody', { minutes: PHARMACY_PAYMENT_WINDOW_MINUTES })}
+        {t('pharmacy.checkout.payNotDoneBody', {
+          minutes: order.payment.windowMinutes ?? PHARMACY_PAYMENT_WINDOW_MINUTES,
+        })}
       </p>
       {message && (
         <p role="alert" className="text-sm font-medium text-danger">

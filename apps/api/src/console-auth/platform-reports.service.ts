@@ -130,11 +130,13 @@ export class PlatformReportsService {
     @Optional() private readonly scope?: PlatformScopeService,
   ) {}
 
-  async totals(): Promise<PlatformTotals> {
-    const rows = await this.orders
+  /** Day totals. A limited person only counts the orders of their shops. */
+  async totals(viewer?: PlatformUser): Promise<PlatformTotals> {
+    const rows = (await this.orders
       .find({})
       .select({
         _id: 0,
+        unitId: 1,
         createdAt: 1,
         status: 1,
         'bill.totalPaise': 1,
@@ -143,8 +145,16 @@ export class PlatformReportsService {
         'statusHistory.at': 1,
       })
       .lean()
-      .exec();
-    return totalsFromOrders(rows as unknown as TotalsSource[]);
+      .exec()) as unknown as TotalsSource[];
+    return totalsFromOrders(await this.inScope(rows, viewer));
+  }
+
+  private async inScope(rows: TotalsSource[], viewer?: PlatformUser): Promise<TotalsSource[]> {
+    if (!this.scope || unrestricted(viewer)) return rows;
+    const ids = await this.scope.visibleUnitIds(viewer);
+    if (ids === 'all') return rows;
+    const allowed = new Set(ids);
+    return rows.filter((r) => allowed.has(String(r.unitId)));
   }
 
   /** The same four numbers, one row per zone (AN-02). A limited person only sees their shops. */
@@ -163,12 +173,7 @@ export class PlatformReportsService {
       })
       .lean()
       .exec()) as unknown as TotalsSource[];
-    let allowed: Set<string> | null = null;
-    if (this.scope && !unrestricted(viewer)) {
-      const ids = await this.scope.visibleUnitIds(viewer);
-      if (ids !== 'all') allowed = new Set(ids);
-    }
-    const visible = allowed ? rows.filter((r) => allowed!.has(String(r.unitId))) : rows;
+    const visible = await this.inScope(rows, viewer);
     const unitIds = [
       ...new Set(visible.map((r) => String(r.unitId ?? '')).filter((id) => Types.ObjectId.isValid(id))),
     ];

@@ -20,6 +20,12 @@ import {
   Unit,
   UnitSchema,
 } from '../console-auth/organization.schema';
+import {
+  PlatformSettingsChange,
+  PlatformSettingsChangeSchema,
+  PlatformSettingsDoc,
+  PlatformSettingsSchema,
+} from '../settings/platform-settings.schema';
 import { Clinic, ClinicSchema } from '../clinics/clinic.schema';
 import { AffiliationDoc, AffiliationSchema } from '../console-auth/affiliation.schema';
 import { Facility, FacilitySchema } from '../facilities/facility.schema';
@@ -164,4 +170,6 @@ export const MODELS: ModelDefinition[] = [
   { name: Zone.name, schema: ZoneSchema },
   { name: TeamInvite.name, schema: TeamInviteSchema },
   { name: AdminViewLog.name, schema: AdminViewLogSchema },
+  { name: PlatformSettingsDoc.name, schema: PlatformSettingsSchema },
+  { name: PlatformSettingsChange.name, schema: PlatformSettingsChangeSchema },
 ];

@@ -1340,6 +1340,7 @@ const en = {
     q6: 'What should I do in an emergency?',
     a6: 'Do not use the app. Call 108 for an ambulance or 112 right away.',
     stillTitle: 'Still need help?',
+    contactLabel: 'Contact Doqto support',
     stillBody:
       'Tell your clinic at the front desk, or ask the Doqto team through the contact details on our website.',
     backHome: 'Back to home',

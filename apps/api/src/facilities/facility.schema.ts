@@ -30,6 +30,10 @@ export class Facility {
   @Prop({ type: [Types.ObjectId], ref: 'Clinic', default: [] }) placeIds: Types.ObjectId[];
   /** True while the service is approved. Patients only see listed facilities. */
   @Prop({ default: false }) isListed: boolean;
+  /** Doqto's suspension (AD-02). While set the facility is never listed, whatever is approved. */
+  @Prop() adminSuspendedAt?: Date;
+  @Prop() adminSuspendedReason?: string;
+  @Prop({ type: Types.ObjectId, ref: 'Account' }) adminSuspendedBy?: Types.ObjectId;
   @Prop({ default: false }) isDemo: boolean;
 
   createdAt: Date;

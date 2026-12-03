@@ -306,6 +306,8 @@ export const PharmacyOrderPaymentSchema = z.object({
   paidAt: IsoDateTimeSchema.nullable(),
   /** What has been refunded so far. */
   refundedPaise: PaiseSchema,
+  /** This order's own payment window (AD-06); absent means `PHARMACY_PAYMENT_WINDOW_MINUTES`. */
+  windowMinutes: z.number().int().positive().optional(),
 });
 export type PharmacyOrderPayment = z.infer<typeof PharmacyOrderPaymentSchema>;
 

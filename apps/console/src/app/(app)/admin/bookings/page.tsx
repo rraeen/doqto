@@ -1,5 +1,5 @@
-import { PlannedScreen } from '@/components/admin/admin-planned-screen';
+import { BookingList } from '@/components/admin/bookings';
 
 export default function Page() {
-  return <PlannedScreen area="bookings" />;
+  return <BookingList />;
 }

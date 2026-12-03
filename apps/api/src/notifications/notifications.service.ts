@@ -48,8 +48,8 @@ export interface NotifyResult {
 const SECRET_MASK = '••••';
 const isDuplicateKey = (e: unknown) => (e as { code?: unknown } | null)?.code === 11000;
 
-const encodeCursor = (id: Types.ObjectId) => Buffer.from(id.toHexString()).toString('base64url');
-function decodeCursor(cursor: string | undefined): Types.ObjectId | undefined {
+export const encodeCursor = (id: Types.ObjectId) => Buffer.from(id.toHexString()).toString('base64url');
+export function decodeCursor(cursor: string | undefined): Types.ObjectId | undefined {
   if (!cursor) return undefined;
   const hex = Buffer.from(cursor, 'base64url').toString();
   if (!isValidObjectId(hex) || hex.length !== 24) {

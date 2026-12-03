@@ -57,9 +57,7 @@ describe('pharmacy disputes queue (PH-64)', () => {
         total: 2,
       }),
     };
-    wrap(
-      <PharmacyDisputeQueue client={client as never} now={now} />,
-    );
+    wrap(<PharmacyDisputeQueue client={client as never} now={now} />);
     const oldRow = (await screen.findByText('PH-OLD')).closest('li');
     const newRow = screen.getByText('PH-NEW').closest('li');
     expect(oldRow?.textContent).toContain('pharmacyDisputes.aged');
@@ -145,5 +143,12 @@ describe('commission and suspension on the pharmacy page (PH-64)', () => {
     fireEvent.click(await screen.findByRole('button', { name: 'pharmacyControls.reinstate' }));
     expect(screen.getByText(/Licence check failed/)).toBeTruthy();
     expect(await screen.findByLabelText('pharmacyControls.reason')).toBeTruthy();
+  });
+});
+
+describe('dispute tabs on a phone (AD-08)', () => {
+  it('wrap onto a second line', () => {
+    wrap(<PharmacyDisputeQueue client={createMockPharmacyDisputesClient()} />);
+    expect(screen.getByRole('tablist').className).toContain('flex-wrap');
   });
 });
