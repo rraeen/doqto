@@ -1,0 +1,530 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="day" data-view="home" data-organ="heart">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Doqto home, 2030 health concept</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Outfit:wght@400..800&display=swap" rel="stylesheet">
+<style>
+:root{
+  --page:#f4f1fd; --ink:#1c1530; --soft:#625b7c; --violet:#6d3be8; --violet-deep:#4a22b8; --violet-soft:#9b79f6;
+  --red:#d92c45; --ok:#0f7a4d; --amber:#8f5600;
+  --glass:rgba(255,255,255,.50); --inner:rgba(255,255,255,.68); --edge:rgba(255,255,255,.95); --line:rgba(80,46,170,.12);
+  --shade:0 22px 48px -28px rgba(74,34,184,.34);
+  --on-violet:#fff; --sys:#5a2fd0; --dia:#a27cf5;
+  --halo-1:#cdbcff; --halo-2:#e6dcff; --halo-3:#ffd3dc;
+}
+[data-theme="night"]{
+  --page:#120d22; --ink:#f2eeff; --soft:#b6add3; --violet:#a98bff; --violet-deep:#d3c2ff; --violet-soft:#8a68ee;
+  --red:#ff6f82; --ok:#6fe0a8; --amber:#ffc66b;
+  --glass:rgba(52,38,92,.46); --inner:rgba(84,62,138,.42); --edge:rgba(215,198,255,.18); --line:rgba(215,198,255,.14);
+  --shade:0 24px 50px -28px rgba(0,0,0,.8);
+  --on-violet:#190c40; --sys:#9d7df2; --dia:#6f47cf;
+  --halo-1:#46288f; --halo-2:#2a1b59; --halo-3:#5a1f3e;
+}
+*{box-sizing:border-box;margin:0;padding:0}
+body{font:400 15px/1.45 'Outfit','Noto Sans Devanagari',system-ui,sans-serif;color:var(--ink);min-height:100vh;overflow-x:hidden;
+  background:radial-gradient(46vw 40vw at 50% 22vw,var(--halo-1),transparent 70%),radial-gradient(40vw 36vw at 0 0,var(--halo-2),transparent 70%),radial-gradient(30vw 30vw at 100% 45vw,var(--halo-3),transparent 70%),var(--page);
+  background-attachment:fixed}
+h1,h2,h3{line-height:1.12;font-weight:600;letter-spacing:-.015em}
+h2{font-size:1.35rem}
+h3{font-size:1.02rem}
+a{color:inherit;text-decoration:none}
+button,input{font:inherit;color:inherit}
+button{cursor:pointer;border:0;background:none}
+:focus-visible{outline:3px solid var(--violet);outline-offset:2px}
+svg.i{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round;flex:none}
+.soft{color:var(--soft)}
+.wrap{width:min(1400px,100% - 32px);margin-inline:auto}
+
+.glass{position:relative;background:linear-gradient(150deg,var(--inner),var(--glass) 52%);border:1px solid var(--edge);box-shadow:var(--shade),inset 0 1px 0 var(--edge);
+  -webkit-backdrop-filter:blur(22px) saturate(1.45);backdrop-filter:blur(22px) saturate(1.45)}
+.card{border-radius:24px;padding:18px}
+.round{width:42px;height:42px;border-radius:50%;display:grid;place-items:center;background:var(--inner);box-shadow:inset 0 0 0 1px var(--line);flex:none;position:relative}
+.round.sm{width:36px;height:36px}
+button.round:hover{box-shadow:inset 0 0 0 1.5px var(--violet)}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:.5rem;min-height:46px;padding:0 1.15rem;border-radius:999px;font-weight:600;white-space:nowrap}
+.btn:active{transform:scale(.98)}
+.solid{background:var(--violet);color:var(--on-violet);box-shadow:0 12px 22px -14px var(--violet)}
+.solid:hover{filter:brightness(1.08)}
+.quiet{background:var(--inner);box-shadow:inset 0 0 0 1px var(--line);color:var(--violet-deep)}
+.chip{display:inline-block;background:var(--violet);color:var(--on-violet);border-radius:14px;padding:0 .35em .04em;transform:rotate(-2deg)}
+.cardhead{display:flex;align-items:center;gap:10px}
+.cardhead h3{flex:1}
+
+/* ---- top bar ---- */
+header{position:sticky;top:10px;z-index:30;margin-top:12px;display:flex;align-items:center;gap:12px}
+.logo{display:flex;align-items:center;gap:10px;padding:7px 20px 7px 8px;border-radius:999px;font-weight:700;font-size:1.25rem}
+.logo i{width:36px;height:36px;border-radius:50%;display:grid;place-items:center;background:var(--violet);color:var(--on-violet);font-style:normal}
+nav.main{display:flex;gap:6px;margin-inline:auto}
+nav.main a{padding:10px 18px;border-radius:999px;font-weight:500;background:var(--glass);border:1px solid var(--edge);-webkit-backdrop-filter:blur(18px);backdrop-filter:blur(18px)}
+nav.main a:hover{background:var(--inner)}
+nav.main a.on{background:var(--violet);color:var(--on-violet);border-color:transparent;box-shadow:0 12px 22px -14px var(--violet)}
+.tools{display:flex;gap:8px;align-items:center}
+.badge{position:absolute;top:9px;right:10px;width:9px;height:9px;border-radius:50%;background:var(--red)}
+.seg{display:flex;padding:3px;border-radius:999px}
+.seg button{width:36px;height:36px;border-radius:50%;display:grid;place-items:center}
+.seg button[aria-pressed="true"]{background:var(--violet);color:var(--on-violet)}
+.user{display:flex;align-items:center;gap:10px;padding:5px 16px 5px 5px;border-radius:999px;line-height:1.15}
+.user i{width:38px;height:38px;border-radius:50%;display:grid;place-items:center;background:linear-gradient(150deg,#e6dbff,#b698ff);color:#2c1270;font-weight:700;font-style:normal}
+.user small{display:block;color:var(--soft)}
+.login,[data-view="visitor"] .member,[data-view="visitor"] nav.main{display:none}
+[data-view="visitor"] .login{display:inline-flex}
+[data-view="visitor"] .tools{margin-left:auto}
+
+.view{display:none}
+[data-view="home"] #home,[data-view="visitor"] #visitor{display:block}
+
+/* ---- cockpit: three columns around the organ ---- */
+.cockpit{display:grid;grid-template-columns:306px minmax(0,1fr) 322px;grid-template-areas:"left stage right";gap:18px;padding-top:18px;align-items:start}
+.left{grid-area:left;display:grid;gap:14px}
+.right{grid-area:right;display:grid;gap:14px}
+.intro h1{font-size:2rem;margin:4px 0 6px;line-height:1.26}
+.intro .hi{font-weight:600}
+
+.visit .who{display:flex;gap:12px;align-items:center;margin-top:12px}
+.face{width:46px;height:46px;border-radius:16px;display:grid;place-items:center;font-weight:700;background:linear-gradient(150deg,#e6dbff,#b698ff);color:#2c1270;flex:none}
+.who b{display:block;font-weight:600}
+.who div span{display:block;color:var(--soft);font-size:.9rem}
+.state{display:inline-flex;align-items:center;gap:7px;font-size:.84rem;font-weight:600;color:var(--ok);white-space:nowrap}
+.state::before{content:'';width:8px;height:8px;border-radius:50%;background:currentColor}
+.state.late{color:var(--amber)} .state.away{color:var(--soft)}
+.big{font-size:2.5rem;font-weight:600;line-height:1;letter-spacing:-.02em}
+.big small{font-size:.9rem;font-weight:400;color:var(--soft);margin-left:5px;letter-spacing:0}
+.pair{display:flex;justify-content:space-between;align-items:flex-end;margin-top:14px}
+.pair > div > span{display:block;color:var(--soft);font-size:.85rem;margin-bottom:5px}
+.queue{display:flex;justify-content:space-between;gap:6px;list-style:none;margin:14px 0;padding:6px;border-radius:999px;background:var(--line)}
+.queue li{width:34px;height:34px;border-radius:50%;display:grid;place-items:center;font-size:.85rem;font-weight:600;background:var(--inner);transition:.35s}
+.queue li.past{opacity:.4}
+.queue li.now{background:var(--ink);color:var(--page)}
+.queue li.me{background:var(--violet);color:var(--on-violet);box-shadow:0 0 0 4px color-mix(in srgb,var(--violet) 24%,transparent)}
+.leaveline{font-weight:600;margin-bottom:12px}
+.leaveline span{color:var(--red)}
+.row{display:flex;gap:8px}
+.row .btn{flex:1;padding:0 .7rem}
+.demo{display:block;width:100%;margin-top:8px;color:var(--soft);text-decoration:underline;text-underline-offset:4px;font-size:.84rem;min-height:30px}
+
+.legend{display:flex;gap:16px;margin-top:6px;font-size:.84rem;color:var(--soft)}
+.legend span{display:flex;align-items:center;gap:6px}
+.legend i{width:10px;height:10px;border-radius:3px;background:var(--sys)}
+.legend span + span i{background:var(--dia)}
+.chart{position:relative;margin-top:8px}
+.chart svg{display:block;width:100%;height:auto;overflow:visible}
+.chart text{fill:var(--soft);font-size:11px;font-family:inherit}
+.chart .grid{stroke:var(--line);stroke-width:1}
+.chart .hit{fill:transparent;cursor:pointer}
+.chart .hit:hover{fill:var(--line)}
+.tooltip{position:absolute;pointer-events:none;translate:-50% -100%;background:var(--ink);color:var(--page);border-radius:10px;padding:6px 10px;font-size:.8rem;white-space:nowrap;opacity:0;transition:opacity .12s}
+details{margin-top:8px;font-size:.84rem;color:var(--soft)}
+summary{cursor:pointer}
+details table{width:100%;border-collapse:collapse;margin-top:6px;font-variant-numeric:tabular-nums}
+details td,details th{text-align:left;padding:3px 0;border-top:1px solid var(--line);font-weight:400}
+
+/* ---- the organ stage ---- */
+.stage{grid-area:stage;position:relative;display:flex;flex-direction:column;align-items:center;min-width:0}
+.organ{position:relative;width:min(520px,82%,58vh + 40px);aspect-ratio:880/1040;margin-top:14px}
+.organ::before{content:'';position:absolute;inset:6% -8%;border-radius:50%;background:radial-gradient(closest-side,rgba(255,255,255,.85),transparent);z-index:-1}
+[data-theme="night"] .organ::before{background:radial-gradient(closest-side,rgba(169,139,255,.28),transparent)}
+.organ img{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;opacity:0;scale:.94;transition:opacity .45s,scale .45s;filter:drop-shadow(0 30px 34px rgba(150,30,70,.30))}
+.organ img.on{opacity:1;scale:1}
+[data-organ="heart"] .organ img.on{animation:lubdub 1.7s ease-in-out infinite;transform-origin:48% 66%}
+@keyframes lubdub{0%,42%,100%{transform:scale(1)}9%{transform:scale(1.028)}18%{transform:scale(.996)}27%{transform:scale(1.018)}}
+.leads{position:absolute;inset:0;width:100%;height:100%;overflow:visible;pointer-events:none}
+.leads path{fill:none;stroke:rgba(255,255,255,.95);stroke-width:2;vector-effect:non-scaling-stroke}
+[data-theme="night"] .leads path{stroke:var(--violet-deep)}
+.spot{position:absolute;width:30px;height:30px;translate:-50% -50%;border-radius:50%;background:rgba(255,255,255,.55);box-shadow:0 0 0 1px #fff,0 0 20px 6px rgba(155,121,246,.75);transition:left .45s,top .45s}
+.spot::after{content:'';position:absolute;inset:8px;border-radius:50%;background:#7c4dff;box-shadow:0 0 0 3px #fff}
+.spot[aria-pressed="true"]{scale:1.3}
+.callout{position:absolute;border-radius:18px;padding:11px 15px 11px 11px;display:flex;gap:10px;align-items:center;min-width:164px;transition:box-shadow .2s;z-index:2}
+.callout.on{box-shadow:var(--shade),0 0 0 2px var(--violet)}
+.callout span{display:block;font-size:.84rem;color:var(--soft);line-height:1.2}
+.callout strong{font-size:1.55rem;font-weight:600;line-height:1.15}
+.callout strong small{font-size:.78rem;font-weight:400;color:var(--soft);margin-left:4px}
+.c0{left:-13%;top:23%} .c1{right:-15%;top:66%} .c2{left:-11%;top:83%}
+.picker{display:flex;gap:12px;margin-top:6px}
+.picker button{width:84px;height:80px;border-radius:22px;display:grid;place-items:center;padding:8px}
+.picker img{height:56px;width:62px;object-fit:contain}
+.picker button[aria-pressed="true"]{background:#fff;box-shadow:var(--shade),0 0 0 2px var(--violet)}
+
+.ecgbox > svg{display:block;width:100%;height:76px;margin-top:6px}
+.ecgbox path{fill:none;stroke:var(--violet);stroke-width:2;stroke-linejoin:round;stroke-linecap:round;vector-effect:non-scaling-stroke}
+.ecgbox .trace{stroke-dasharray:100;animation:sweep 3.4s linear infinite}
+.ecgbox .ghost{opacity:.22}
+@keyframes sweep{from{stroke-dashoffset:100}to{stroke-dashoffset:-100}}
+
+.assist{border-radius:28px;text-align:center;padding:16px}
+.orb{width:116px;height:116px;margin:6px auto 12px;border-radius:50%;position:relative;overflow:hidden;
+  background:radial-gradient(circle at 32% 26%,#fff,#d9c8ff 28%,#8f66f4 62%,#4d22c4);box-shadow:0 18px 40px -14px rgba(109,59,232,.75),inset 0 -10px 24px rgba(60,10,150,.35)}
+.orb::before,.orb::after{content:'';position:absolute;inset:-22%;border-radius:44%;background:conic-gradient(from 0deg,transparent,rgba(255,180,235,.9),transparent 28%,transparent 52%,rgba(150,210,255,.85),transparent 78%);filter:blur(7px);animation:spin 9s linear infinite}
+.orb::after{animation-duration:14s;animation-direction:reverse;scale:.78;border-radius:38%}
+@keyframes spin{to{rotate:360deg}}
+.assist h2{font-size:1.5rem;line-height:1.45}
+.ask{margin-top:12px;text-align:left;border-radius:20px;padding:10px;background:var(--inner);box-shadow:inset 0 0 0 1px var(--line)}
+.ask:focus-within{box-shadow:inset 0 0 0 2px var(--violet)}
+.ask input{width:100%;border:0;background:none;outline:0;padding:2px 4px 10px}
+.ask input::placeholder{color:var(--soft)}
+.ask .bar{display:flex;gap:6px}
+.ask .send{margin-left:auto;background:var(--violet);color:var(--on-violet)}
+.chat{text-align:left;display:grid;gap:6px;margin-top:10px;max-height:150px;overflow:auto}
+.chat:empty{display:none}
+.chat p{padding:8px 12px;border-radius:14px;font-size:.9rem;background:var(--inner)}
+.chat p.you{justify-self:end;background:var(--violet);color:var(--on-violet)}
+.suggest{display:flex;gap:6px;justify-content:center;flex-wrap:wrap;margin-top:10px}
+.suggest button{padding:6px 11px;border-radius:999px;font-size:.84rem;background:var(--inner);box-shadow:inset 0 0 0 1px var(--line)}
+
+/* ---- below the cockpit ---- */
+.more{display:grid;grid-template-columns:repeat(12,minmax(0,1fr));gap:14px;padding-top:30px}
+.title{grid-column:1/-1;display:flex;justify-content:space-between;align-items:baseline;gap:12px;margin-top:10px;flex-wrap:wrap}
+.title a{color:var(--violet-deep);font-weight:600}
+.day{grid-column:1/-1;list-style:none;display:grid;grid-template-columns:repeat(4,1fr);gap:14px}
+.day li{border-radius:20px;padding:15px 17px}
+.day time{display:block;font-size:1.5rem;font-weight:600}
+.day b{display:block;font-weight:600}
+.day li p{color:var(--soft);font-size:.9rem}
+.day li.next{box-shadow:var(--shade),0 0 0 2px var(--red)}
+.day li.next time{color:var(--red)}
+.quick{grid-column:1/-1;display:grid;grid-template-columns:repeat(6,1fr);gap:14px}
+.quick a{border-radius:20px;padding:15px;display:flex;gap:11px;align-items:center;font-weight:600;line-height:1.25}
+.quick a:first-child{background:var(--violet);color:var(--on-violet)}
+.quick a:hover{translate:0 -2px}
+.person{grid-column:span 4}
+.person .who{display:flex;gap:12px;align-items:center}
+.person .who > div{flex:1;min-width:0}
+.person .pair{margin:16px 0 12px;align-items:center}
+.person .btn{width:100%}
+
+/* ---- visitor ---- */
+.hero{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:30px;align-items:center;padding:44px 0}
+.hero h1{font-size:clamp(2.8rem,6vw,5rem);line-height:1.16}
+.hero > div > p{font-size:1.2rem;color:var(--soft);max-width:32rem;margin:20px 0 28px}
+.hero .btn{min-height:54px;padding:0 1.7rem;margin:0 8px 8px 0}
+.heroart{position:relative;width:min(500px,92%);margin-inline:auto}
+.heroart img{display:block;width:100%;filter:drop-shadow(0 30px 34px rgba(150,30,70,.30))}
+.heroart .float{position:absolute;left:-6%;bottom:8%;width:240px}
+.float .pair{margin-top:10px}
+.steps{display:grid;grid-template-columns:repeat(3,1fr);gap:16px;list-style:none;counter-reset:s;margin-top:18px}
+.steps li{counter-increment:s;border-radius:24px;padding:24px}
+.steps li::before{content:counter(s);display:grid;place-items:center;width:42px;height:42px;border-radius:50%;background:var(--violet);color:var(--on-violet);font-weight:700;margin-bottom:16px}
+.steps p{color:var(--soft);margin-top:4px}
+
+footer{padding:44px 0 110px;text-align:center;color:var(--soft);font-size:.86rem}
+.switch{position:fixed;right:14px;bottom:14px;z-index:40;display:flex;gap:4px;padding:5px;border-radius:999px;font-size:.86rem}
+.switch button{padding:.4rem .85rem;border-radius:999px;font-weight:600}
+.switch button[aria-pressed="true"]{background:var(--ink);color:var(--page)}
+.dock{display:none}
+
+@media (max-width:1220px){
+  .cockpit{grid-template-columns:minmax(0,1fr) minmax(0,1fr);grid-template-areas:"stage stage" "left right"}
+  .organ{width:min(500px,68%)}
+  nav.main{display:none}.tools{margin-left:auto}
+  .quick{grid-template-columns:repeat(3,1fr)}
+  .day{grid-template-columns:repeat(2,1fr)}
+}
+@media (max-width:760px){
+  .wrap{width:calc(100% - 24px)}
+  .cockpit{grid-template-columns:minmax(0,1fr);grid-template-areas:"left" "stage" "right"}
+  .tools .wide,.user div{display:none}
+  .user{padding:4px}
+  .logo{font-size:1.1rem;padding-right:14px}
+  .tools{gap:6px}
+  .organ{width:78%;margin-top:78px}
+  .callout{min-width:0;padding:8px 11px 8px 8px}
+  .callout .round{display:none}
+  .callout strong{font-size:1.2rem}
+  .c0{left:-14%;top:-12%} .c1{right:-14%;top:80%} .c2{left:-14%;top:91%}
+  .leads{display:none}
+  .picker{margin-top:46px}
+  .person{grid-column:1/-1}
+  .hero{grid-template-columns:minmax(0,1fr);padding:30px 0}
+  .heroart{margin-bottom:34px}
+  .heroart .float{left:0;bottom:-30px;width:210px}
+  .steps{grid-template-columns:minmax(0,1fr)}
+  .dock{position:fixed;left:12px;right:12px;bottom:calc(10px + env(safe-area-inset-bottom));z-index:30;display:grid;grid-template-columns:repeat(4,1fr);padding:5px;border-radius:999px}
+  .dock a{display:grid;justify-items:center;padding:7px 0;border-radius:999px;font-size:.75rem;font-weight:600;color:var(--soft)}
+  .dock a.on{background:var(--violet);color:var(--on-violet)}
+  [data-view="visitor"] .dock{display:none}
+  .switch{bottom:82px}
+  footer{padding-bottom:150px}
+}
+@media (max-width:420px){.seg{display:none}}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+@supports not ((backdrop-filter:blur(2px)) or (-webkit-backdrop-filter:blur(2px))){.glass{background:var(--inner)}}
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <symbol id="heart" viewBox="0 0 24 24"><path d="M12 20S4 15 4 9.5A4.2 4.2 0 0 1 12 7a4.2 4.2 0 0 1 8 2.5C20 15 12 20 12 20Z"/></symbol>
+  <symbol id="plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+  <symbol id="bell" viewBox="0 0 24 24"><path d="M6 9a6 6 0 0 1 12 0c0 6 2 7 2 7H4s2-1 2-7M10 20a2 2 0 0 0 4 0"/></symbol>
+  <symbol id="chat" viewBox="0 0 24 24"><path d="M4 12a8 8 0 1 1 3.5 6.6L4 20l1.2-3.6A8 8 0 0 1 4 12Z"/></symbol>
+  <symbol id="sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4 12H2M22 12h-2M5 5l1.5 1.5M17.5 17.5 19 19M19 5l-1.5 1.5M6.5 17.5 5 19"/></symbol>
+  <symbol id="moon" viewBox="0 0 24 24"><path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5Z"/></symbol>
+  <symbol id="cal" viewBox="0 0 24 24"><rect x="4" y="5" width="16" height="16" rx="4"/><path d="M8 3v4M16 3v4M4 11h16"/></symbol>
+  <symbol id="file" viewBox="0 0 24 24"><path d="M7 3h7l5 5v11a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2ZM14 3v5h5M9 13h6M9 17h4"/></symbol>
+  <symbol id="flask" viewBox="0 0 24 24"><path d="M9 3h6M10 3v6l-5 9a2 2 0 0 0 2 3h10a2 2 0 0 0 2-3l-5-9V3M7.5 15h9"/></symbol>
+  <symbol id="pill" viewBox="0 0 24 24"><path d="m10.5 20.5 10-10a5 5 0 0 0-7-7l-10 10a5 5 0 0 0 7 7ZM8.5 8.5l7 7"/></symbol>
+  <symbol id="pin" viewBox="0 0 24 24"><path d="M12 21s7-5.5 7-11a7 7 0 0 0-14 0c0 5.5 7 11 7 11Z"/><circle cx="12" cy="10" r="2.5"/></symbol>
+  <symbol id="pulse" viewBox="0 0 24 24"><path d="M3 12h4l3-7 4 14 3-7h4"/></symbol>
+  <symbol id="drop" viewBox="0 0 24 24"><path d="M12 3s6 6.5 6 11a6 6 0 0 1-12 0c0-4.500 6-11 6-11Z"/></symbol>
+  <symbol id="mic" viewBox="0 0 24 24"><rect x="9" y="3" width="6" height="12" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></symbol>
+  <symbol id="send" viewBox="0 0 24 24"><path d="M21 3 3 10.5l7 3 3 7ZM10 13.5 21 3"/></symbol>
+  <symbol id="house" viewBox="0 0 24 24"><path d="m4 11 8-7 8 7v8a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2Z"/></symbol>
+  <symbol id="user" viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></symbol>
+</svg>
+
+<header class="wrap">
+  <a class="logo glass" href="#"><i><svg class="i"><use href="#pulse"/></svg></i>Doqto</a>
+  <nav class="main" aria-label="Main">
+    <a class="on" href="#">Overview</a><a href="#">Doctors</a><a href="#">Appointments</a><a href="#">Records</a><a href="#">Lab tests</a><a href="#">Pharmacy</a>
+  </nav>
+  <div class="tools">
+    <button class="round glass member wide" aria-label="Messages"><svg class="i"><use href="#chat"/></svg></button>
+    <button class="round glass member" aria-label="Notifications, 1 new"><svg class="i"><use href="#bell"/></svg><span class="badge"></span></button>
+    <div class="seg glass" role="group" aria-label="Theme">
+      <button data-t="night" aria-pressed="false" aria-label="Night theme"><svg class="i"><use href="#moon"/></svg></button>
+      <button data-t="day" aria-pressed="true" aria-label="Day theme"><svg class="i"><use href="#sun"/></svg></button>
+    </div>
+    <div class="user glass member"><i>R</i><div><b>Riya</b><small>Patient</small></div></div>
+    <button class="btn solid login">Log in</button>
+  </div>
+</header>
+
+<main>
+<!-- ================= SIGNED IN ================= -->
+<div class="view wrap" id="home">
+  <div class="cockpit">
+    <div class="left">
+      <div class="intro">
+        <p class="hi">Good evening, Riya</p>
+        <h1><span class="chip">Smarter</span> care,<br>shorter waits</h1>
+        <p class="soft">Your next visit and your health in one place.</p>
+      </div>
+
+      <section class="visit card glass" aria-label="Your next visit">
+        <div class="cardhead"><h3>Your next visit</h3><span class="state">Doctor is in</span></div>
+        <div class="who"><span class="face" aria-hidden="true">AS</span><div><b>Dr. Ananya Sharma</b><span>Sunrise Clinic, today 5:40 PM</span></div></div>
+        <div class="pair" aria-live="polite">
+          <div><span>Your turn in</span><p class="big"><em class="mins" style="font-style:normal">24</em><small>min</small></p></div>
+          <div><span>Your token</span><p class="big">15</p></div>
+        </div>
+        <ol class="queue" aria-label="Queue"></ol>
+        <p class="leaveline"><span class="leave">Leave by 5:28</span>, 12 minutes by road</p>
+        <div class="row"><button class="btn solid"><svg class="i"><use href="#pin"/></svg>Directions</button><button class="btn quiet">View booking</button></div>
+        <button class="demo" id="advance">Demo: call next patient</button>
+      </section>
+
+      <section class="card glass" aria-label="Blood pressure this week">
+        <div class="cardhead"><span class="round sm"><svg class="i"><use href="#drop"/></svg></span><h3>Blood pressure</h3></div>
+        <p class="big" style="margin-top:12px">118/76<small>mmHg today</small></p>
+        <div class="legend"><span><i></i>Systolic range</span><span><i></i>Diastolic range</span></div>
+        <div class="chart"><svg id="bp" viewBox="0 0 270 150" role="img" aria-label="Daily blood pressure ranges for the past week"></svg><div class="tooltip"></div></div>
+        <details><summary>Show as table</summary><table id="bptable"><tr><th>Day</th><th>Systolic</th><th>Diastolic</th></tr></table></details>
+      </section>
+    </div>
+
+    <section class="stage" aria-label="Body overview">
+      <div class="organ">
+        <img class="on" data-o="heart" src="heart.webp" alt="3D model of a heart">
+        <img data-o="lungs" src="lungs.webp" alt="3D model of lungs">
+        <img data-o="brain" src="brain.webp" alt="3D model of a brain">
+        <svg class="leads" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true"><path/><path/><path/></svg>
+        <button class="spot" data-i="0" aria-pressed="false"></button>
+        <button class="spot" data-i="1" aria-pressed="false"></button>
+        <button class="spot" data-i="2" aria-pressed="false"></button>
+        <div class="callout glass c0"><i class="round sm"><svg class="i"><use href="#heart"/></svg></i><div><span></span><strong></strong></div></div>
+        <div class="callout glass c1"><i class="round sm"><svg class="i"><use href="#flask"/></svg></i><div><span></span><strong></strong></div></div>
+        <div class="callout glass c2"><i class="round sm"><svg class="i"><use href="#pulse"/></svg></i><div><span></span><strong></strong></div></div>
+      </div>
+      <div class="picker" role="group" aria-label="Choose an organ">
+        <button class="glass" data-o="lungs" aria-pressed="false" aria-label="Lungs"><img src="lungs.webp" alt=""></button>
+        <button class="glass" data-o="heart" aria-pressed="true" aria-label="Heart"><img src="heart.webp" alt=""></button>
+        <button class="glass" data-o="brain" aria-pressed="false" aria-label="Brain"><img src="brain.webp" alt=""></button>
+      </div>
+    </section>
+
+    <div class="right">
+      <section class="card glass ecgbox" aria-label="Heart rate">
+        <div class="cardhead"><span class="round sm"><svg class="i"><use href="#heart"/></svg></span><h3>Heart rate</h3><span class="state">Normal</span></div>
+        <p class="big" style="margin-top:12px">72<small>bpm, resting</small></p>
+        <svg viewBox="0 0 280 76" preserveAspectRatio="none" aria-hidden="true">
+          <path class="ghost" d="M0 44h20l6-7 6 7h9l5 6 6-38 7 50 6-18h14l8-10 9 10h20l6-7 6 7h9l5 6 6-38 7 50 6-18h14l8-10 9 10h20l6-7 6 7h52"/>
+          <path class="trace" pathLength="100" d="M0 44h20l6-7 6 7h9l5 6 6-38 7 50 6-18h14l8-10 9 10h20l6-7 6 7h9l5 6 6-38 7 50 6-18h14l8-10 9 10h20l6-7 6 7h52"/>
+        </svg>
+      </section>
+
+      <section class="assist glass" aria-label="Assistant">
+        <div class="orb" aria-hidden="true"></div>
+        <h2>Hi Riya, I'm the<br><span class="chip">Doqto</span> assistant</h2>
+        <p class="soft">How can I help you today?</p>
+        <div class="chat" aria-live="polite"></div>
+        <div class="suggest"><button>When should I leave?</button><button>Show my reports</button></div>
+        <form class="ask">
+          <input aria-label="Type your question" placeholder="Type your question">
+          <div class="bar">
+            <button type="button" class="round sm" aria-label="Attach a file"><svg class="i"><use href="#plus"/></svg></button>
+            <button type="button" class="round sm" aria-label="Speak"><svg class="i"><use href="#mic"/></svg></button>
+            <button class="round sm send" aria-label="Send"><svg class="i"><use href="#send"/></svg></button>
+          </div>
+        </form>
+      </section>
+    </div>
+  </div>
+
+  <div class="more">
+    <div class="title"><h2>Your day</h2><a href="#">Manage reminders</a></div>
+    <ol class="day">
+      <li class="glass"><time>10:00</time><b>Vitamin D3, 2000 IU</b><p>Taken this morning</p></li>
+      <li class="glass next"><time class="leaveT">5:28</time><b>Leave for the clinic</b><p>Updates if the doctor runs late</p></li>
+      <li class="glass"><time>5:40</time><b>Visit with Dr. Sharma</b><p>Token 15</p></li>
+      <li class="glass"><time>9:00</time><b>Evening medicine</b><p>Reminder on WhatsApp</p></li>
+    </ol>
+    <nav class="quick" aria-label="Quick actions">
+      <a class="glass" href="#"><svg class="i"><use href="#cal"/></svg>Book a visit</a>
+      <a class="glass" href="#"><svg class="i"><use href="#pin"/></svg>Find a clinic</a>
+      <a class="glass" href="#"><svg class="i"><use href="#chat"/></svg>Talk to a doctor</a>
+      <a class="glass" href="#"><svg class="i"><use href="#file"/></svg>Health records</a>
+      <a class="glass" href="#"><svg class="i"><use href="#flask"/></svg>Lab tests</a>
+      <a class="glass" href="#"><svg class="i"><use href="#pill"/></svg>Pharmacy</a>
+    </nav>
+    <div class="title"><h2>Doctors near you</h2><a href="#">See all doctors</a></div>
+    <article class="person card glass"><div class="who"><span class="face" aria-hidden="true">VM</span><div><b>Dr. Vikram Mehta</b><span>Child specialist</span></div></div><div class="pair"><p class="big">10<small>min wait</small></p><span class="state">Doctor is in</span></div><button class="btn quiet">Book 6:15 PM today</button></article>
+    <article class="person card glass"><div class="who"><span class="face" aria-hidden="true">FK</span><div><b>Dr. Farah Khan</b><span>Skin specialist</span></div></div><div class="pair"><p class="big">45<small>min wait</small></p><span class="state late">Running late</span></div><button class="btn quiet">Book 7:30 PM today</button></article>
+    <article class="person card glass"><div class="who"><span class="face" aria-hidden="true">JI</span><div><b>Dr. Joseph Iyer</b><span>Dentist</span></div></div><div class="pair"><p class="big">9:30<small>next opening</small></p><span class="state away">Back tomorrow</span></div><button class="btn quiet">Book tomorrow</button></article>
+  </div>
+</div>
+
+<!-- ================= VISITOR ================= -->
+<div class="view wrap" id="visitor">
+  <section class="hero">
+    <div>
+      <h1><span class="chip">Know</span> before<br>you go</h1>
+      <p>See whether your doctor is in, how long the queue is and when to leave home. Then book your place.</p>
+      <button class="btn solid">Find a doctor</button><a class="btn quiet" href="#how">See how it works</a>
+    </div>
+    <div class="heroart">
+      <img src="heart.webp" alt="3D model of a heart">
+      <div class="float card glass"><div class="cardhead"><h3>Dr. Sharma</h3><span class="state">Is in</span></div><div class="pair"><div><span>Wait right now</span><p class="big">24<small>min</small></p></div></div><p class="soft" style="font-size:.8rem;margin-top:8px">Example with sample data</p></div>
+    </div>
+  </section>
+  <section id="how">
+    <h2>How a visit works</h2>
+    <ol class="steps">
+      <li class="glass"><h3>Find a verified doctor</h3><p>Search by name, speciality or clinic near you.</p></li>
+      <li class="glass"><h3>Book and track the queue</h3><p>Your token moves on screen as patients are seen.</p></li>
+      <li class="glass"><h3>Visit, then review</h3><p>Only people who visited can leave a review.</p></li>
+    </ol>
+  </section>
+</div>
+</main>
+
+<footer class="wrap">Concept mock with sample people, readings and replies. Not connected to the app and not medical information.</footer>
+
+<nav class="dock glass" aria-label="Tabs">
+  <a class="on" href="#"><svg class="i"><use href="#house"/></svg>Home</a>
+  <a href="#"><svg class="i"><use href="#user"/></svg>Doctors</a>
+  <a href="#"><svg class="i"><use href="#cal"/></svg>Visits</a>
+  <a href="#"><svg class="i"><use href="#file"/></svg>Records</a>
+</nav>
+<div class="switch glass" role="group" aria-label="Mock view">
+  <button data-v="home" aria-pressed="true">Signed in</button>
+  <button data-v="visitor" aria-pressed="false">Visitor</button>
+</div>
+
+<script>
+const root = document.documentElement;
+const $ = s => document.querySelector(s), $$ = s => [...document.querySelectorAll(s)];
+const press = (list, el) => list.forEach(x => x.setAttribute('aria-pressed', String(x === el)));
+
+/* queue */
+let serving = 11;
+function leaveText() {
+  const mins = (15 - serving) * 6, leave = 16 + mins - 12; // time now is 5:16 PM, drive is 12 min
+  return { mins, at: leave > 16 ? '5:' + String(leave).padStart(2, '0') : null };
+}
+function drawQueue() {
+  const q = $('.queue'); q.textContent = '';
+  for (let n = 10; n <= 16; n++) {
+    const li = document.createElement('li');
+    li.textContent = n;
+    li.className = n === 15 ? 'me' : n === serving ? 'now' : n < serving ? 'past' : '';
+    li.setAttribute('aria-label', 'Token ' + n + (n === 15 ? ', you' : n === serving ? ', with the doctor' : ''));
+    q.append(li);
+  }
+  const { mins, at } = leaveText();
+  $('.mins').textContent = mins;
+  $('.leave').textContent = at ? 'Leave by ' + at : mins ? 'Leave now' : 'It is your turn';
+  $('.leaveT').textContent = at || 'Now';
+}
+$('#advance').onclick = () => { serving = serving >= 15 ? 11 : serving + 1; drawQueue(); };
+
+/* organ stage: hotspot positions in % of the image, and where each leader line meets its card */
+const ORGANS = {
+  heart: [['Heart rate', '72', 'bpm', 28, 47, 6, 31], ['Cholesterol', '162', 'mg/dL', 74, 62, 94, 70], ['HRV score', '78', 'ms', 36, 74, 12, 85]],
+  lungs: [['Blood oxygen', '98', '%', 27, 48, 6, 31], ['Breathing rate', '15', '/min', 74, 62, 94, 70], ['Peak flow', '430', 'L/min', 30, 70, 12, 85]],
+  brain: [['Sleep', '7.4', 'hours', 25, 37, 6, 31], ['Stress', 'Low', '', 71, 55, 94, 70], ['Focus', '81', '/100', 44, 60, 12, 85]]
+};
+function showOrgan(name) {
+  root.dataset.organ = name;
+  $$('.organ img').forEach(i => i.classList.toggle('on', i.dataset.o === name));
+  ORGANS[name].forEach(([label, value, unit, x, y, cx, cy], i) => {
+    const card = $('.c' + i), spot = $$('.spot')[i];
+    card.querySelector('span').textContent = label;
+    card.querySelector('strong').innerHTML = value + '<small>' + unit + '</small>';
+    spot.style.left = x + '%'; spot.style.top = y + '%';
+    spot.setAttribute('aria-label', label + ' ' + value + ' ' + unit);
+    $$('.leads path')[i].setAttribute('d', `M${x} ${y}L${(x + cx) / 2} ${cy}H${cx}`);
+  });
+  press($$('.picker button'), $(`.picker [data-o="${name}"]`));
+}
+$$('.picker button').forEach(b => b.onclick = () => showOrgan(b.dataset.o));
+$$('.spot').forEach(s => s.onclick = () => { press($$('.spot'), s); $$('.callout').forEach((c, i) => c.classList.toggle('on', i === +s.dataset.i)); });
+
+/* blood pressure: daily low and high, one mmHg axis */
+const BP = [['Mon', 112, 124, 72, 80], ['Tue', 114, 128, 74, 83], ['Wed', 116, 134, 76, 86], ['Thu', 110, 122, 70, 79], ['Fri', 115, 138, 75, 88], ['Sat', 111, 126, 71, 81], ['Sun', 113, 121, 72, 78]];
+const NS = 'http://www.w3.org/2000/svg', svg = $('#bp'), tip = $('.tooltip');
+const y = v => 128 - (v - 60) * 1.4;
+function el(tag, attrs, text) { const e = document.createElementNS(NS, tag); for (const k in attrs) e.setAttribute(k, attrs[k]); if (text != null) e.textContent = text; svg.append(e); return e; }
+[60, 90, 120, 150].forEach(v => { el('line', { class: 'grid', x1: 26, x2: 270, y1: y(v), y2: y(v) }); el('text', { x: 0, y: y(v) + 4 }, v); });
+BP.forEach(([d, sl, sh, dl, dh], i) => {
+  const x = 43 + i * 35;
+  const hit = el('rect', { class: 'hit', x: x - 16, y: 0, width: 32, height: 132, rx: 8, tabindex: 0, 'aria-label': `${d}: systolic ${sl} to ${sh}, diastolic ${dl} to ${dh}` });
+  el('rect', { x: x - 4, y: y(sh), width: 8, height: y(sl) - y(sh), rx: 4, fill: 'var(--sys)', 'pointer-events': 'none' });
+  el('rect', { x: x - 4, y: y(dh), width: 8, height: y(dl) - y(dh), rx: 4, fill: 'var(--dia)', 'pointer-events': 'none' });
+  el('text', { x, y: 147, 'text-anchor': 'middle' }, d);
+  const show = () => { tip.textContent = `${d}: ${sl}–${sh} over ${dl}–${dh}`; tip.style.left = Math.min(72, Math.max(30, x / 2.7)) + '%'; tip.style.top = (y(sh) / 1.5 - 4) + '%'; tip.style.opacity = 1; };
+  const hide = () => tip.style.opacity = 0;
+  hit.onpointerenter = hit.onfocus = show; hit.onpointerleave = hit.onblur = hide;
+  const tr = $('#bptable').insertRow();
+  [d, `${sl}–${sh}`, `${dl}–${dh}`].forEach(t => tr.insertCell().textContent = t);
+});
+
+/* assistant: scripted replies only */
+function reply(q) {
+  const { mins, at } = leaveText(), s = q.toLowerCase();
+  if (s.includes('leave') || s.includes('wait')) return mins ? `Your turn is in about ${mins} minutes. ${at ? 'Leave by ' + at + '.' : 'Leave now.'}` : 'It is your turn now.';
+  if (s.includes('report')) return 'You have 1 lab report ready to view in Health records.';
+  return 'This mock only answers questions about leaving time and reports.';
+}
+function ask(q) {
+  const log = $('.chat');
+  [[q, 'you'], [reply(q), '']].forEach(([t, c]) => { const p = document.createElement('p'); p.textContent = t; p.className = c; log.append(p); });
+  log.scrollTop = log.scrollHeight;
+}
+$('.ask').onsubmit = e => { e.preventDefault(); const i = e.target.querySelector('input'); if (i.value.trim()) ask(i.value.trim()); i.value = ''; };
+$$('.suggest button').forEach(b => b.onclick = () => ask(b.textContent));
+
+/* mock controls */
+function setTheme(t) { root.dataset.theme = t; press($$('.seg button'), $(`.seg [data-t="${t}"]`)); }
+function setView(v) { root.dataset.view = v; press($$('.switch button'), $(`.switch [data-v="${v}"]`)); scrollTo(0, 0); }
+$$('.seg button').forEach(b => b.onclick = () => setTheme(b.dataset.t));
+$$('.switch button').forEach(b => b.onclick = () => setView(b.dataset.v));
+const params = new URLSearchParams(location.search);
+if (params.get('theme') === 'night') setTheme('night');
+if (params.get('view') === 'visitor') setView('visitor');
+drawQueue();
+showOrgan(ORGANS[params.get('organ')] ? params.get('organ') : 'heart');
+</script>
+</body>
+</html>
