@@ -10,13 +10,11 @@ const variants = cva(
     variants: {
       variant: {
         primary: 'neu-glow rounded-full hover:brightness-110',
-        secondary:
-          'neu-raised rounded-full text-brand-700 ring-1 ring-inset ring-brand-600/15 hover:brightness-105 active:neu-inset',
-        outline:
-          'neu-raised rounded-full text-ink ring-1 ring-inset ring-brand-600/15 hover:brightness-105 active:neu-inset',
+        secondary: 'neu-button rounded-full text-brand-700 hover:brightness-105 active:neu-inset',
+        outline: 'neu-button rounded-full text-ink hover:brightness-105 active:neu-inset',
         ghost: 'text-ink hover:brightness-105',
         danger:
-          'neu-raised rounded-full text-danger ring-1 ring-inset ring-danger/20 hover:brightness-105 active:neu-inset',
+          'neu-button rounded-full text-danger [--button-edge:rgb(180_35_24/0.35)] hover:brightness-105 active:neu-inset',
         link: 'h-auto px-0 text-brand-700 underline-offset-4 hover:underline',
       },
       size: {

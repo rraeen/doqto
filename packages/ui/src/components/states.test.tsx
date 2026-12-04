@@ -18,8 +18,10 @@ describe('the states of the redesigned primitives', () => {
     );
     expect(screen.getByRole('button', { name: 'Save' }).className).toContain('neu-glow');
     const cancel = screen.getByRole('button', { name: 'Cancel' });
-    // Soft shadows alone do not say "button": a ring does.
-    expect(cancel.className).toContain('ring-brand-600/15');
+    // Soft shadows alone do not say "button": an edge does. The computed shadow is checked in the
+    // browser tour, because class names alone cannot show one utility cancelling another.
+    expect(cancel.className).toContain('neu-button');
+    expect(cancel.className).not.toContain('ring-1');
     expect(cancel.className).toContain('active:neu-inset');
   });
 

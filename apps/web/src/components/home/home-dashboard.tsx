@@ -82,10 +82,7 @@ const nextVisitCardShell = 'h-full w-full lg:flex lg:min-h-0 lg:flex-1 lg:flex-c
 const cardAction =
   'inline-flex h-tap w-full select-none items-center justify-center gap-2 rounded-full px-3 text-sm font-semibold whitespace-nowrap sm:text-base transition-[box-shadow,filter,transform] hover:brightness-105 active:scale-[0.98]';
 
-const nextVisitActionClass = cn(
-  cardAction,
-  'neu-raised text-brand-700 ring-1 ring-inset ring-brand-600/15 active:neu-inset',
-);
+const nextVisitActionClass = cn(cardAction, 'neu-button text-brand-700 active:neu-inset');
 
 const nextVisitPrimaryActionClass = cn(cardAction, 'neu-glow');
 
@@ -409,7 +406,6 @@ export function HomeDashboard() {
   const upcoming = latestBookedFirst(visibleAppointments(all, 'upcoming', ''));
 
   const quick = [
-    { href: '/appointments/new', label: t('home.qaBook'), icon: CalendarPlus },
     { href: '/appointments', label: t('home.qaAppointments'), icon: CalendarDays },
     { href: '/consult', label: t('home.qaTalkShort'), icon: MessageCircle },
     { href: '/records', label: t('home.qaRecords'), icon: FileText },
@@ -499,7 +495,7 @@ export function HomeDashboard() {
                   href={q.href}
                   className={cn(
                     'group flex h-full flex-col items-center gap-2.5 rounded-3xl px-2 py-4 text-center transition-[translate,box-shadow] hover:-translate-y-0.5 active:translate-y-0',
-                    // The first one, booking, is the main thing to do from here.
+                    // The first one, the person's appointments, is the main thing to do from here.
                     i === 0 ? 'neu-glow' : 'neu-card active:neu-inset',
                   )}
                 >

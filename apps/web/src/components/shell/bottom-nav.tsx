@@ -65,7 +65,7 @@ export function TopNav({ items, label }: { items: NavItem[]; label: string }) {
   const pathname = usePathname();
   return (
     <nav aria-label={label}>
-      <ul className="flex items-center gap-1">
+      <ul className="flex items-center gap-0.5 lg:gap-1">
         {items.map((item) => {
           const active = isActive(pathname, item);
           const Icon = item.icon;
@@ -75,11 +75,11 @@ export function TopNav({ items, label }: { items: NavItem[]; label: string }) {
                 href={item.href}
                 aria-current={active ? 'page' : undefined}
                 className={cn(
-                  'flex h-10 items-center gap-2 rounded-full px-4 text-sm font-bold transition-shadow',
+                  'flex h-10 items-center gap-2 whitespace-nowrap rounded-full px-2 text-[0.8125rem] font-bold transition-shadow lg:px-3.5 lg:text-sm xl:px-3',
                   active ? 'neu-glow' : 'text-ink hover:bg-white/70 hover:text-brand-700',
                 )}
               >
-                <Icon className="size-4" aria-hidden />
+                <Icon className="hidden size-4 xl:block" aria-hidden />
                 {item.label}
               </Link>
             </li>

@@ -281,3 +281,80 @@ test('a dropdown on the registration form opens downwards and in the theme', asy
   await expect(select).toHaveValue(value);
   await context.close();
 });
+
+test('an outline button keeps its raised shadow and its edge', async ({ browser }) => {
+  const context = await browser.newContext({ baseURL: APPS.web, viewport: SIZES[3] });
+  const page = await context.newPage();
+  await page.goto('/', { waitUntil: 'networkidle' });
+  const shadow = await page
+    .locator('a[href="#how"].rounded-full')
+    .first()
+    .evaluate((el) => getComputedStyle(el).boxShadow);
+  expect(shadow, 'the soft drop shadow').toContain('4px 5px 11px -2px');
+  expect(shadow, 'the violet edge').toContain('0px 0px 0px 1px inset');
+  await context.close();
+});
+
+test('phones keep their own picker for dropdowns', async ({ browser }) => {
+  const context = await browser.newContext({
+    baseURL: APPS.web,
+    viewport: SIZES[1],
+    hasTouch: true,
+    isMobile: true,
+  });
+  await context.addCookies(await patient.cookies());
+  const page = await context.newPage();
+  await page.goto('/search', { waitUntil: 'networkidle' });
+  const appearance = await page
+    .locator('select')
+    .first()
+    .evaluate((el) => getComputedStyle(el).appearance);
+  expect(appearance).not.toBe('base-select');
+  await context.close();
+});
+
+test('a themed list stays on a narrow screen, and Escape closes only the list', async ({
+  browser,
+}) => {
+  const { page, close } = await open(browser, { app: 'web', signedIn: true }, SIZES[0]!, 'hi');
+  await page.goto('/records', { waitUntil: 'networkidle' });
+  // "Add report" opens a sheet with dropdowns in it.
+  await page.locator('main button:has(svg.lucide-plus)').first().click();
+  const dialog = page.getByRole('dialog');
+  const select = dialog.locator('select').first();
+  // A label as long as the longest Hindi ones, to prove a long option cannot run off the screen.
+  await select.evaluate((el: HTMLSelectElement) => {
+    el.options[0]!.textContent = 'बहुत लंबा विकल्प '.repeat(5);
+  });
+  await select.click();
+  const right = await select.evaluate((el: HTMLSelectElement) =>
+    Math.max(...[...el.options].map((o) => o.getBoundingClientRect().right)),
+  );
+  expect(right).toBeLessThanOrEqual(SIZES[0]!.width);
+  await page.keyboard.press('Escape');
+  await expect(dialog).toBeVisible();
+  expect(await select.evaluate((el) => el.matches(':open'))).toBe(false);
+  // With the list shut, Escape closes the sheet as before.
+  await page.keyboard.press('Escape');
+  await expect(dialog).toBeHidden();
+  await close();
+});
+
+for (const lang of LANGUAGES) {
+  test(`the top bar links fit inside the bar from tablet to laptop in ${lang}`, async ({
+    browser,
+  }) => {
+    const { page, close } = await open(browser, { app: 'web', signedIn: true }, SIZES[2]!, lang);
+    await page.goto('/profile', { waitUntil: 'networkidle' });
+    await page.evaluate(() => document.fonts.ready);
+    for (const width of [768, 1024, 1280, 1366]) {
+      await page.setViewportSize({ width, height: 900 });
+      const spare = await page.evaluate(() => {
+        const list = document.querySelector('header nav ul')!;
+        return list.closest('nav')!.parentElement!.clientWidth - list.scrollWidth;
+      });
+      expect(spare, `room left beside the links at ${width}px`).toBeGreaterThanOrEqual(0);
+    }
+    await close();
+  });
+}

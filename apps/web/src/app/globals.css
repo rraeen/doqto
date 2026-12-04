@@ -12,8 +12,8 @@
     z-index: -1;
     pointer-events: none;
     background:
-      radial-gradient(34rem 26rem at 0 0, #e6dcff 0%, transparent 70%),
-      radial-gradient(40rem 30rem at 72% 14rem, #cdbcff 0%, transparent 70%),
+      radial-gradient(34rem 26rem at 0 0, #ece4ff 0%, transparent 70%),
+      radial-gradient(40rem 30rem at 72% 14rem, #e6dcff 0%, transparent 70%),
       radial-gradient(30rem 30rem at 100% 82%, #ffd3dc 0%, transparent 70%);
   }
 }

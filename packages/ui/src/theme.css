@@ -28,7 +28,7 @@
   --color-canvas: #f4f1fd;
   --color-line: #e3dcf6;
   /* Decoration and "act now" only; statuses keep their own colours. */
-  --color-accent-red: #d92c45;
+  --color-accent-red: #c0243b;
 
   --color-success: #166534;
   --color-success-bg: #e8f6ed;
@@ -151,6 +151,18 @@
     -4px -4px 9px -2px var(--light),
     inset 0 0 0 1px var(--light);
 }
+/*
+ * A raised button with a violet edge, in one utility: a `ring-*` beside `neu-raised` would replace its
+ * whole `box-shadow`. `--button-edge` recolours the edge.
+ */
+@utility neu-button {
+  background-color: rgb(255 255 255 / 0.68);
+  background-image: linear-gradient(150deg, rgb(255 255 255 / 0.5), rgb(255 255 255 / 0) 52%);
+  box-shadow:
+    4px 5px 11px -2px var(--shade),
+    -4px -4px 9px -2px var(--light),
+    inset 0 0 0 1px var(--button-edge, rgb(109 59 232 / 0.32));
+}
 @utility neu-inset {
   background-color: rgb(255 255 255 / 0.55);
   box-shadow:
@@ -216,57 +228,66 @@
  */
 @supports (appearance: base-select) {
   @layer base {
-    select,
-    ::picker(select) {
-      appearance: base-select;
-    }
-    select {
-      display: inline-flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 0.5rem;
-      overflow: hidden;
-      white-space: nowrap;
-      cursor: pointer;
-    }
-    select::picker-icon {
-      color: var(--color-brand-600);
-    }
-    ::picker(select) {
-      /* Downwards, shrinking and scrolling to fit. It flips only when under 10rem is left below. */
-      position-area: block-end span-inline-end;
-      position-try-fallbacks: flip-block;
-      min-block-size: 10rem;
-      max-block-size: min(20rem, 100%);
-      min-inline-size: anchor-size(width);
-      overflow-y: auto;
-      margin-block: 0.375rem;
-      padding: 0.375rem;
-      border: 1px solid var(--color-line);
-      border-radius: 1.25rem;
-      background: #ffffff;
-      color: var(--color-ink);
-      box-shadow:
-        0 18px 40px -16px rgb(74 34 184 / 0.4),
-        0 4px 12px -6px var(--shade);
-    }
-    select option {
-      display: flex;
-      align-items: center;
-      gap: 0.5rem;
-      min-height: var(--spacing-tap);
-      padding: 0.5rem 0.875rem;
-      border-radius: 0.75rem;
-      cursor: pointer;
-    }
-    select option:hover,
-    select option:focus-visible {
-      background: var(--color-brand-50);
-      outline: none;
-    }
-    select option:checked {
-      background: var(--color-brand-600);
-      color: #ffffff;
+    /* Mouse and trackpad only: a phone's own full-screen picker is easier to use than any small list. */
+    @media (hover: hover) and (pointer: fine) {
+      select,
+      ::picker(select) {
+        appearance: base-select;
+      }
+      select {
+        display: inline-flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 0.5rem;
+        overflow: hidden;
+        white-space: nowrap;
+        cursor: pointer;
+      }
+      select::picker-icon {
+        color: var(--color-brand-600);
+      }
+      ::picker(select) {
+        /* Downwards, shrinking and scrolling to fit. It flips only when under 10rem is left below. */
+        position-area: block-end span-inline-end;
+        position-try-fallbacks:
+          flip-block,
+          flip-inline,
+          flip-block flip-inline;
+        min-block-size: 10rem;
+        max-block-size: min(20rem, 100%);
+        min-inline-size: anchor-size(width);
+        max-inline-size: calc(100vw - 1rem);
+        overflow-y: auto;
+        margin-block: 0.375rem;
+        padding: 0.375rem;
+        border: 1px solid var(--color-line);
+        border-radius: 1.25rem;
+        background: #ffffff;
+        color: var(--color-ink);
+        box-shadow:
+          0 18px 40px -16px rgb(74 34 184 / 0.4),
+          0 4px 12px -6px var(--shade);
+      }
+      select option {
+        display: flex;
+        align-items: center;
+        gap: 0.5rem;
+        min-height: var(--spacing-tap);
+        padding: 0.5rem 0.875rem;
+        /* The closed field is one line; a long choice in the list wraps. */
+        white-space: normal;
+        border-radius: 0.75rem;
+        cursor: pointer;
+      }
+      select option:hover,
+      select option:focus-visible {
+        background: var(--color-brand-50);
+        outline: none;
+      }
+      select option:checked {
+        background: var(--color-brand-600);
+        color: #ffffff;
+      }
     }
   }
 }
