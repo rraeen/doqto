@@ -237,3 +237,47 @@ for (const size of [SIZES[0]!, SIZES[3]!]) {
     expect(problems).toEqual([]);
   });
 }
+
+test('a dropdown on the registration form opens downwards and in the theme', async ({
+  browser,
+}) => {
+  const context = await browser.newContext({
+    baseURL: APPS.console,
+    viewport: { width: 1280, height: 720 },
+  });
+  const person = { identifier: 'tour.doctor@doqto.test', password: 'Tour2026pass' };
+  const made = await context.request.post('/api/v1/console/auth/register', {
+    data: { name: 'Tour Doctor', ...person, language: 'en' },
+  });
+  expect(made.ok(), await made.text()).toBeTruthy();
+  const verified = await context.request.post('/api/v1/console/auth/verify', {
+    data: { identifier: person.identifier, code: DEMO_OTP },
+  });
+  expect(verified.ok(), await verified.text()).toBeTruthy();
+
+  const page = await context.newPage();
+  await page.goto('/apply', { waitUntil: 'networkidle' });
+  await page.locator('label:has(input[type=checkbox])').first().click();
+  const select = page.locator('select').first();
+  // Put the field low on the screen, where the system list used to flip upwards.
+  await select.evaluate((el) => el.scrollIntoView({ block: 'end' }));
+  await page.evaluate(() => window.scrollBy(0, 220));
+  await select.click();
+  await page.screenshot({ path: path.join(SHOTS, 'console-apply-dropdown.png') });
+  const found = await select.evaluate((el: HTMLSelectElement) => {
+    const field = el.getBoundingClientRect();
+    const first = el.options[0]!.getBoundingClientRect();
+    return {
+      themed: getComputedStyle(el).appearance,
+      shown: first.height > 0,
+      below: first.top >= field.bottom - 1,
+    };
+  });
+  expect(found).toEqual({ themed: 'base-select', shown: true, below: true });
+  // Choosing from the list still fills the field.
+  await page.keyboard.press('Escape');
+  const value = await select.evaluate((el: HTMLSelectElement) => el.options[1]!.value);
+  await select.selectOption(value);
+  await expect(select).toHaveValue(value);
+  await context.close();
+});

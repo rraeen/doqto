@@ -208,6 +208,69 @@
   }
 }
 
+/*
+ * Dropdown lists drawn by the page, so they follow the theme. A native list is painted by the system:
+ * it ignores these colours and chooses on its own to open upwards. Browsers without
+ * `appearance: base-select` (Safari and Firefox today) keep their own list; the markup is plain
+ * `<select>` either way, so keyboard, forms and screen readers behave as before.
+ */
+@supports (appearance: base-select) {
+  @layer base {
+    select,
+    ::picker(select) {
+      appearance: base-select;
+    }
+    select {
+      display: inline-flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.5rem;
+      overflow: hidden;
+      white-space: nowrap;
+      cursor: pointer;
+    }
+    select::picker-icon {
+      color: var(--color-brand-600);
+    }
+    ::picker(select) {
+      /* Downwards, shrinking and scrolling to fit. It flips only when under 10rem is left below. */
+      position-area: block-end span-inline-end;
+      position-try-fallbacks: flip-block;
+      min-block-size: 10rem;
+      max-block-size: min(20rem, 100%);
+      min-inline-size: anchor-size(width);
+      overflow-y: auto;
+      margin-block: 0.375rem;
+      padding: 0.375rem;
+      border: 1px solid var(--color-line);
+      border-radius: 1.25rem;
+      background: #ffffff;
+      color: var(--color-ink);
+      box-shadow:
+        0 18px 40px -16px rgb(74 34 184 / 0.4),
+        0 4px 12px -6px var(--shade);
+    }
+    select option {
+      display: flex;
+      align-items: center;
+      gap: 0.5rem;
+      min-height: var(--spacing-tap);
+      padding: 0.5rem 0.875rem;
+      border-radius: 0.75rem;
+      cursor: pointer;
+    }
+    select option:hover,
+    select option:focus-visible {
+      background: var(--color-brand-50);
+      outline: none;
+    }
+    select option:checked {
+      background: var(--color-brand-600);
+      color: #ffffff;
+    }
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,
