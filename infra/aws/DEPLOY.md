@@ -1,23 +1,29 @@
-# Deploy Doqto on an AWS Linux EC2 (Docker)
+# Deploy Doqto on AWS EC2 (Docker)
 
 Three containers — **api**, **web** (patient), **console** — plus optional **Caddy** for HTTPS.  
 **MongoDB stays on Atlas.** Files in live mode use **Cloudflare R2**.
 
-Recommended first box: **Ubuntu 22.04**, **t3.medium**, **ap-south-1 (Mumbai)**, **30 GB gp3**, security group **22 / 80 / 443** (and **3000/3010/4000** only while testing without Caddy).
+**Use Ubuntu 22.04 or 24.04 LTS.** Do not use Amazon Linux for this guide.
 
-Approx cost: **~$35–50/month** EC2 + disk with **Atlas M0** (demo). See conversation notes for production Atlas.
+Recommended first box: **Ubuntu 22.04**, **t3.medium**, **ap-south-1 (Mumbai)** or **ap-southeast-2**, **30 GB gp3**, security group **22 / 80 / 443** (and **3000 / 3010 / 4000** only while testing without Caddy).
+
+SSH user is **`ubuntu`**:
+
+```powershell
+ssh -i "path\to\your.pem" ubuntu@YOUR_EC2_PUBLIC_IP
+```
+
+Approx cost: **~$35–50/month** EC2 + disk with **Atlas M0** (demo).
 
 ## 1. One-time: Atlas
 
-1. Create a cluster (Mumbai).
+1. Create a cluster (same region as EC2 when possible).
 2. Database user + password.
 3. Network Access: add the EC2 public IP (or temporarily `0.0.0.0/0` for a first smoke test).
 4. Copy the `mongodb+srv://…` URI.
 5. Use a database name starting with `doqto_demo` for demo mode, or `doqto_prod` for live.
 
-## 2. One-time: EC2 (Docker)
-
-**Ubuntu:**
+## 2. One-time: Ubuntu EC2 (Docker)
 
 ```bash
 sudo apt update && sudo apt install -y git ca-certificates curl
@@ -25,21 +31,7 @@ curl -fsSL https://get.docker.com | sudo sh
 sudo usermod -aG docker ubuntu
 ```
 
-**Amazon Linux 2023** (`ec2-user`):
-
-```bash
-sudo dnf update -y
-sudo dnf install -y git docker
-sudo systemctl enable --now docker
-sudo usermod -aG docker ec2-user
-# install Compose plugin if missing:
-sudo mkdir -p /usr/local/lib/docker/cli-plugins
-sudo curl -SL https://github.com/docker/compose/releases/latest/download/docker-compose-linux-x86_64 \
-  -o /usr/local/lib/docker/cli-plugins/docker-compose
-sudo chmod +x /usr/local/lib/docker/cli-plugins/docker-compose
-```
-
-Log out and SSH back in, then:
+Log out of SSH and reconnect as `ubuntu`, then verify:
 
 ```bash
 docker compose version
@@ -51,7 +43,7 @@ First time:
 
 ```bash
 sudo mkdir -p /opt/doqto
-sudo chown "$USER":"$USER" /opt/doqto
+sudo chown ubuntu:ubuntu /opt/doqto
 cd /opt/doqto
 git clone -b ui/glass-neumorphic https://github.com/rraeen/doqto.git .
 ```
@@ -59,7 +51,7 @@ git clone -b ui/glass-neumorphic https://github.com/rraeen/doqto.git .
 If the repo is private, use a PAT or SSH deploy key, e.g.:
 
 ```bash
-git clone -b ui/glass-neumorphic https://<GITHUB_USER>:<GITHUB_PAT>@github.com/rraeen/doqto.git .
+git clone -b ui/glass-neumorphic https://GITHUB_USER:GITHUB_PAT@github.com/rraeen/doqto.git .
 ```
 
 Later updates:
@@ -80,13 +72,13 @@ nano .env.aws   # set MONGODB_URI, secrets, domains, PROVIDER_MODE
 chmod 600 .env.aws
 ```
 
-For a **laptop smoke test** without domains:
+For a **first smoke test** by public IP (no domains / no Caddy):
 
-- `NEXT_PUBLIC_SITE_URL=http://localhost:3000`
-- `NEXT_PUBLIC_CONSOLE_URL=http://localhost:3010`
-- `API_PUBLIC_URL=http://localhost:4000`
-- `WEB_PUBLIC_URL=http://localhost:3000`
-- `CORS_ORIGINS=http://localhost:3000,http://localhost:3010`
+- `NEXT_PUBLIC_SITE_URL=http://YOUR_EC2_IP:3000`
+- `NEXT_PUBLIC_CONSOLE_URL=http://YOUR_EC2_IP:3010`
+- `API_PUBLIC_URL=http://YOUR_EC2_IP:4000`
+- `WEB_PUBLIC_URL=http://YOUR_EC2_IP:3000`
+- `CORS_ORIGINS=http://YOUR_EC2_IP:3000,http://YOUR_EC2_IP:3010`
 - `PROVIDER_MODE=demo`
 - Skip the Caddy profile
 
@@ -101,8 +93,8 @@ Check:
 
 ```bash
 curl -s http://127.0.0.1:4000/api/v1/health
-# open http://SERVER_IP:3000  (patient)
-# open http://SERVER_IP:3010  (console)
+# open http://YOUR_EC2_IP:3000  (patient)
+# open http://YOUR_EC2_IP:3010  (console)
 ```
 
 ## 5. HTTPS with Caddy (EC2 + DNS)
@@ -128,7 +120,7 @@ docker compose -f docker-compose.apps.yml --env-file .env.aws up -d --build api
 docker compose -f docker-compose.apps.yml --env-file .env.aws up -d --build web
 
 # Console only
-docker compose -f docker-compose.apps.yml --env-file .env.aws --profile caddy up -d --build console
+docker compose -f docker-compose.apps.yml --env-file .env.aws up -d --build console
 ```
 
 ## 7. Useful commands
