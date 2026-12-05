@@ -1,0 +1,23 @@
+# Reverse proxy for Doqto on EC2.
+# Set WEB_DOMAIN, CONSOLE_DOMAIN, API_DOMAIN in .env.aws (e.g. doqto.in, console.doqto.in, api.doqto.in).
+# Point DNS A records at the EC2 public IP before enabling the caddy profile.
+# Caddy obtains Let's Encrypt certificates automatically on ports 80/443.
+
+{
+	email {$ACME_EMAIL:admin@example.com}
+}
+
+{$WEB_DOMAIN} {
+	encode gzip
+	reverse_proxy web:3000
+}
+
+{$CONSOLE_DOMAIN} {
+	encode gzip
+	reverse_proxy console:3010
+}
+
+{$API_DOMAIN} {
+	encode gzip
+	reverse_proxy api:4000
+}

@@ -1,0 +1,134 @@
+# Doqto apps on Docker (no Mongo — use Atlas).
+#
+# Local:
+#   cp infra/aws/.env.aws.example .env.aws   # edit Atlas URI + URLs
+#   docker compose -f docker-compose.apps.yml --env-file .env.aws up -d --build
+#
+# Redeploy one app only (others keep running):
+#   docker compose -f docker-compose.apps.yml --env-file .env.aws up -d --build api
+#   docker compose -f docker-compose.apps.yml --env-file .env.aws up -d --build web
+#   docker compose -f docker-compose.apps.yml --env-file .env.aws up -d --build console
+#
+# EC2 with HTTPS (set DOMAINS in .env.aws, open 80/443):
+#   PROFILE=caddy docker compose -f docker-compose.apps.yml --env-file .env.aws --profile caddy up -d --build
+#
+# Existing docker-compose.yml remains local Mongo only (`pnpm db:up`).
+
+name: doqto
+
+services:
+  api:
+    image: doqto-api:local
+    build:
+      context: .
+      dockerfile: apps/api/Dockerfile
+    restart: unless-stopped
+    env_file:
+      - ${ENV_FILE:-.env.aws}
+    environment:
+      NODE_ENV: production
+      PORT: '4000'
+    ports:
+      - '${API_HOST_PORT:-4000}:4000'
+    networks:
+      - doqto
+    healthcheck:
+      test:
+        [
+          'CMD',
+          'node',
+          '-e',
+          "fetch('http://127.0.0.1:4000/api/v1/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))",
+        ]
+      interval: 30s
+      timeout: 5s
+      retries: 5
+      start_period: 45s
+
+  web:
+    image: doqto-web:local
+    build:
+      context: .
+      dockerfile: apps/web/Dockerfile
+      args:
+        NEXT_PUBLIC_SITE_URL: ${NEXT_PUBLIC_SITE_URL:-http://localhost:3000}
+        NEXT_PUBLIC_API_URL: ${NEXT_PUBLIC_API_URL:-/api/v1}
+        NEXT_PUBLIC_CONSOLE_URL: ${NEXT_PUBLIC_CONSOLE_URL:-http://localhost:3010}
+        NEXT_PUBLIC_DEMO_MODE: ${NEXT_PUBLIC_DEMO_MODE:-true}
+        NEXT_PUBLIC_API_MOCKS: ${NEXT_PUBLIC_API_MOCKS:-false}
+        NEXT_PUBLIC_BOOKING_API: ${NEXT_PUBLIC_BOOKING_API:-true}
+        NEXT_PUBLIC_PHARMACY_ENABLED: ${NEXT_PUBLIC_PHARMACY_ENABLED:-true}
+        API_PROXY_TARGET: ${API_PROXY_TARGET:-http://api:4000}
+    restart: unless-stopped
+    environment:
+      NODE_ENV: production
+      PORT: '3000'
+      HOSTNAME: 0.0.0.0
+      # Runtime proxy target (also baked at build for next.config rewrites).
+      API_PROXY_TARGET: ${API_PROXY_TARGET:-http://api:4000}
+    ports:
+      - '${WEB_HOST_PORT:-3000}:3000'
+    depends_on:
+      api:
+        condition: service_healthy
+    networks:
+      - doqto
+
+  console:
+    image: doqto-console:local
+    build:
+      context: .
+      dockerfile: apps/console/Dockerfile
+      args:
+        NEXT_PUBLIC_SITE_URL: ${NEXT_PUBLIC_SITE_URL:-http://localhost:3000}
+        NEXT_PUBLIC_API_URL: ${NEXT_PUBLIC_API_URL:-/api/v1}
+        NEXT_PUBLIC_CONSOLE_URL: ${NEXT_PUBLIC_CONSOLE_URL:-http://localhost:3010}
+        NEXT_PUBLIC_DEMO_MODE: ${NEXT_PUBLIC_DEMO_MODE:-true}
+        NEXT_PUBLIC_API_MOCKS: ${NEXT_PUBLIC_API_MOCKS:-false}
+        NEXT_PUBLIC_BOOKING_API: ${NEXT_PUBLIC_BOOKING_API:-true}
+        NEXT_PUBLIC_PHARMACY_ENABLED: ${NEXT_PUBLIC_PHARMACY_ENABLED:-true}
+        API_PROXY_TARGET: ${API_PROXY_TARGET:-http://api:4000}
+    restart: unless-stopped
+    environment:
+      NODE_ENV: production
+      PORT: '3010'
+      HOSTNAME: 0.0.0.0
+      API_PROXY_TARGET: ${API_PROXY_TARGET:-http://api:4000}
+    ports:
+      - '${CONSOLE_HOST_PORT:-3010}:3010'
+    depends_on:
+      api:
+        condition: service_healthy
+    networks:
+      - doqto
+
+  # Optional HTTPS reverse proxy for EC2. Enable with --profile caddy
+  caddy:
+    profiles: ['caddy']
+    image: caddy:2.9-alpine
+    restart: unless-stopped
+    ports:
+      - '80:80'
+      - '443:443'
+    environment:
+      WEB_DOMAIN: ${WEB_DOMAIN:-localhost}
+      CONSOLE_DOMAIN: ${CONSOLE_DOMAIN:-localhost}
+      API_DOMAIN: ${API_DOMAIN:-localhost}
+    volumes:
+      - ./infra/aws/Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy-data:/data
+      - caddy-config:/config
+    depends_on:
+      - web
+      - console
+      - api
+    networks:
+      - doqto
+
+networks:
+  doqto:
+    driver: bridge
+
+volumes:
+  caddy-data:
+  caddy-config:

@@ -16,6 +16,7 @@ next-env.d.ts
 .env
 .env.*
 !.env.example
+!infra/aws/.env.aws.example
 
 # local data
 .demo-storage/

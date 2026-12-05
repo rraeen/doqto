@@ -34,6 +34,10 @@ const photoHost = process.env.R2_PUBLIC_BASE_URL ? new URL(process.env.R2_PUBLIC
 const nextConfig: NextConfig = {
   // `NEXT_DIST_DIR` lets a production build sit beside a running dev server (testing the PWA).
   distDir: process.env.NEXT_DIST_DIR || '.next',
+  // Required for the production Docker image (copies `.next/standalone` only).
+  output: 'standalone',
+  // Monorepo: trace files from the repo root so standalone includes workspace packages.
+  outputFileTracingRoot: path.resolve(__dirname, '../..'),
   headers: async () => [
     {
       // The worker must always be fetched fresh so updates reach installed apps.

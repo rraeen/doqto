@@ -22,7 +22,12 @@
     "ci:local": "node scripts/ops/ci-local.mjs",
     "journey": "pnpm --filter @doqto/e2e run journey",
     "db:up": "docker compose up -d --wait mongo",
-    "db:down": "docker compose down"
+    "db:down": "docker compose down",
+    "docker:apps": "docker compose -f docker-compose.apps.yml --env-file .env.aws up -d --build",
+    "docker:apps:down": "docker compose -f docker-compose.apps.yml --env-file .env.aws --profile caddy down",
+    "docker:api": "docker compose -f docker-compose.apps.yml --env-file .env.aws up -d --build api",
+    "docker:web": "docker compose -f docker-compose.apps.yml --env-file .env.aws up -d --build web",
+    "docker:console": "docker compose -f docker-compose.apps.yml --env-file .env.aws up -d --build console"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",

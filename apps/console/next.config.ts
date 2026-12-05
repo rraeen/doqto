@@ -31,6 +31,10 @@ const securityHeaders = [
 
 const nextConfig: NextConfig = {
   distDir: process.env.NEXT_DIST_DIR || '.next',
+  // Required for the production Docker image (copies `.next/standalone` only).
+  output: 'standalone',
+  // Monorepo: trace files from the repo root so standalone includes workspace packages.
+  outputFileTracingRoot: path.resolve(__dirname, '../..'),
   headers: async () => [{ source: '/:path*', headers: securityHeaders }],
   allowedDevOrigins: devOrigins,
   // The doctor's screens moved from /clinic to /doctor (a Hospital / Clinic is a separate service
