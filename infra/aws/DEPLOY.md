@@ -1,11 +1,13 @@
 # Deploy Doqto on AWS EC2 (Docker)
 
-Three containers — **api**, **web** (patient), **console** — plus optional **Caddy** for HTTPS.  
+Three containers — **api**, **web** (patient), **console**.  
 **MongoDB stays on Atlas.** Files in live mode use **Cloudflare R2**.
 
 **Use Ubuntu 22.04 or 24.04 LTS.** Do not use Amazon Linux for this guide.
 
-Recommended first box: **Ubuntu 22.04**, **t3.medium**, **ap-south-1 (Mumbai)** or **ap-southeast-2**, **30 GB gp3**, security group **22 / 80 / 443** (and **3000 / 3010 / 4000** only while testing without Caddy).
+**No domain required for the first deploy.** Open the apps by EC2 public IP on ports **3000 / 3010 / 4000**. Add DNS + Caddy later (section 5).
+
+Recommended first box: **Ubuntu 22.04**, **t3.medium**, **30 GB gp3**, security group **22**, **3000**, **3010**, **4000** (add **80 / 443** only when you enable Caddy).
 
 SSH user is **`ubuntu`**:
 
@@ -63,26 +65,35 @@ git checkout ui/glass-neumorphic
 git pull origin ui/glass-neumorphic
 ```
 
-## 3. Env file
+## 3. Env file (IP only — no domain)
 
 ```bash
 cd /opt/doqto
 cp infra/aws/.env.aws.example .env.aws
-nano .env.aws   # set MONGODB_URI, secrets, domains, PROVIDER_MODE
+nano .env.aws
 chmod 600 .env.aws
 ```
 
-For a **first smoke test** by public IP (no domains / no Caddy):
+Replace `YOUR_EC2_IP` everywhere with the instance public IP (example `54.253.180.213`). Required values:
 
-- `NEXT_PUBLIC_SITE_URL=http://YOUR_EC2_IP:3000`
-- `NEXT_PUBLIC_CONSOLE_URL=http://YOUR_EC2_IP:3010`
-- `API_PUBLIC_URL=http://YOUR_EC2_IP:4000`
-- `WEB_PUBLIC_URL=http://YOUR_EC2_IP:3000`
-- `CORS_ORIGINS=http://YOUR_EC2_IP:3000,http://YOUR_EC2_IP:3010`
-- `PROVIDER_MODE=demo`
-- Skip the Caddy profile
+| Variable | Example (no domain) |
+| --- | --- |
+| `MONGODB_URI` | Atlas `mongodb+srv://…` |
+| `MONGODB_DB_NAME` | `doqto_demo` |
+| `PROVIDER_MODE` | `demo` |
+| `JWT_ACCESS_SECRET` / `HASH_PEPPER` | long random strings |
+| `NEXT_PUBLIC_SITE_URL` | `http://YOUR_EC2_IP:3000` |
+| `NEXT_PUBLIC_CONSOLE_URL` | `http://YOUR_EC2_IP:3010` |
+| `API_PUBLIC_URL` | `http://YOUR_EC2_IP:4000` |
+| `WEB_PUBLIC_URL` | `http://YOUR_EC2_IP:3000` |
+| `CORS_ORIGINS` | `http://YOUR_EC2_IP:3000,http://YOUR_EC2_IP:3010` |
+| `TRUST_PROXY` | `0` |
+| `COOKIE_DOMAIN` | leave empty |
+| `WEB_DOMAIN` / `CONSOLE_DOMAIN` / `API_DOMAIN` | leave as placeholders; unused without Caddy |
 
-## 4. Start apps
+Do **not** start the Caddy profile until you have a real domain.
+
+## 4. Start apps (IP access)
 
 ```bash
 cd /opt/doqto
@@ -93,33 +104,33 @@ Check:
 
 ```bash
 curl -s http://127.0.0.1:4000/api/v1/health
-# open http://YOUR_EC2_IP:3000  (patient)
-# open http://YOUR_EC2_IP:3010  (console)
+# browser: http://YOUR_EC2_IP:3000  (patient)
+# browser: http://YOUR_EC2_IP:3010  (console)
 ```
 
-## 5. HTTPS with Caddy (EC2 + DNS)
+Security group must allow inbound **TCP 3000, 3010, 4000** from your IP (or `0.0.0.0/0` while testing).
 
-1. Point DNS A records for `WEB_DOMAIN`, `CONSOLE_DOMAIN`, `API_DOMAIN` at the EC2 elastic IP.
-2. Security group: allow **80** and **443** from the internet.
-3. Set `ACME_EMAIL` in `.env.aws`.
-4. Start with the Caddy profile:
+## 5. Later: HTTPS with a domain (optional)
+
+Skip this until you own a domain and point DNS at the EC2 elastic IP.
+
+1. Set `WEB_DOMAIN`, `CONSOLE_DOMAIN`, `API_DOMAIN`, `ACME_EMAIL` in `.env.aws`.
+2. Switch public URLs to `https://…` and set `CORS_ORIGINS` to those HTTPS origins.
+3. Set `TRUST_PROXY=1`.
+4. Open security group **80** and **443**.
+5. Start with Caddy:
 
 ```bash
 docker compose -f docker-compose.apps.yml --env-file .env.aws --profile caddy up -d --build
 ```
 
-Patients use `https://doqto.in`, console `https://console.…`, API `https://api.…`.
+Rebuild **web** and **console** after any `NEXT_PUBLIC_*` change.
 
-## 6. Update one app only (no downtime for the others)
+## 6. Update one app only
 
 ```bash
-# API only
 docker compose -f docker-compose.apps.yml --env-file .env.aws up -d --build api
-
-# Patient web only (rebuild needed when NEXT_PUBLIC_* change)
 docker compose -f docker-compose.apps.yml --env-file .env.aws up -d --build web
-
-# Console only
 docker compose -f docker-compose.apps.yml --env-file .env.aws up -d --build console
 ```
 
@@ -140,8 +151,8 @@ docker compose -f docker-compose.apps.yml --env-file .env.aws restart api
 | `apps/console/Dockerfile` | Console image |
 | `docker-compose.apps.yml` | Orchestration (no Mongo) |
 | `docker-compose.yml` | Local Mongo only (`pnpm db:up`) |
-| `infra/aws/Caddyfile` | HTTPS reverse proxy |
-| `infra/aws/.env.aws.example` | Env template |
+| `infra/aws/Caddyfile` | HTTPS reverse proxy (optional, needs domain) |
+| `infra/aws/.env.aws.example` | Env template (IP-first defaults) |
 
 ## Live mode checklist
 
